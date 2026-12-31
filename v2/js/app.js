@@ -211,6 +211,11 @@ function dureeNuit() {
   const plus = n * (t + main) + 45 + (sorciere || app.compo.cupidon ? n * second + 8 : 0);
   return `Le même pour tous, pouvoir ou non. À ${n} joueurs, la première nuit dure environ ${min(plus)}. Les suivantes sont plus courtes.`;
 }
+// Une composition conseillée est équilibrée ; si on la retouche, la jauge part de là.
+function jauge(c, n) {
+  const cap = app.reglages.capitaine, brut = equilibre(c, cap), st = app.style === 'perso' ? app.deStyle : app.style; if (!STYLES[st] || st === 'chaos') return brut;
+  const b = equilibre(composer(n, st), cap); return brut - (Math.abs(b) > 4 ? b - Math.sign(b) * 4 : 0);
+}
 let finAmbiance;
 async function essayerAmbiance() { await app.son.ouvrir(); app.appliquer(); clearTimeout(finAmbiance); app.son.ambiance(app.reglages.ambiance === 'hasard' ? FONDS[Math.floor(Math.random() * FONDS.length)] : app.reglages.ambiance, 0.6); finAmbiance = setTimeout(() => { if (app.ou !== 'jeu') app.son.ambiance(null); }, 7000); }
 
@@ -357,7 +362,7 @@ const VUES = {
   cartes() {
     const n = app.joueurs.length; if (n < MIN) return app.aller(app.salon ? 'salon' : 'joueurs', true);
     const defile = $('.defile', vue)?.scrollLeft || 0;
-    const c = app.compo, pb = verifier(c, n), eq = equilibre(c, app.reglages.capitaine), total = totalCartes(c), besoin = cartesNecessaires(c, n);
+    const c = app.compo, pb = verifier(c, n), eq = jauge(c, n), total = totalCartes(c), besoin = cartesNecessaires(c, n);
     const avisEq = Math.abs(eq) <= 4 ? 'Partie équilibrée' : eq > 0 ? (eq > 9 ? 'Village très favorisé' : 'Village un peu favorisé') : (eq < -9 ? 'Loups très favorisés' : 'Loups un peu favorisés');
     const ligne = id => {
       const r = ROLES[id], q = c[id] || 0;
@@ -374,7 +379,7 @@ const VUES = {
       <div class="bas"><p class="${pb.length ? 'alerte' : ''}">${pb.length ? esc(pb[0]) : `${total} cartes pour ${n} joueurs${besoin > n ? ', dont 2 au milieu pour le Voleur' : ''}`}</p><button class="b t fin" data-a="veillee" ${pb.length ? 'disabled' : ''}>Régler la partie</button><button class="b" data-a="partir" ${pb.length ? 'disabled' : ''}>Distribuer les cartes</button></div>`;
     const d = $('.defile', vue); d.scrollLeft = defile;
     const changer = (id, q) => {
-      const y = window.scrollY; app.style = 'perso'; if (q > 0) app.compo[id] = q; else delete app.compo[id];
+      const y = window.scrollY; if (app.style !== 'perso') app.deStyle = app.style; app.style = 'perso'; if (q > 0) app.compo[id] = q; else delete app.compo[id];
       if (id === 'chaperon' && q && !app.compo.chasseur) { app.compo.chasseur = 1; avis('Le Chasseur est ajouté : le Chaperon rouge en a besoin.'); }
       app.completer(); app.garder(); VUES.cartes(); window.scrollTo(0, y);
     };

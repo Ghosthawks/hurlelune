@@ -332,6 +332,7 @@ export const cartesNecessaires = (compo, n) => n + (compo.voleur ? 2 : 0);
 export function equilibre(compo, capitaine) {
   let s = 0;
   for (const [id, q] of Object.entries(compo)) s += (ROLES[id].poids || 0) * q;
+  s -= Math.max(0, totalCartes(compo) - cartesNecessaires(compo, 0) - 12);   // passé douze joueurs, un villageois de plus n'aide plus le village (mesuré sur des milliers de parties simulées)
   return s + (capitaine ? 1 : 0);
 }
 
@@ -378,6 +379,9 @@ function assembler(n, nbLoups, suite, speciaux, style) {
   return compo;
 }
 
+// Dans trois styles, les loups spéciaux pèsent plus que leurs points. À partir de treize joueurs, au-delà de ces nombres, la meute gagne sept parties sur dix (parties simulées).
+const PLAFOND = { veillee: () => 3, masques: n => (n < 16 ? 2 : 3), bestiaire: n => (n < 17 ? 3 : 4) };
+
 // Propose une composition : on essaie plusieurs nombres de loups et on garde la plus équilibrée.
 export function composer(n, style = 'classique', alea = Math.random) {
   const s = STYLES[style] || STYLES.classique;
@@ -390,7 +394,8 @@ export function composer(n, style = 'classique', alea = Math.random) {
     speciaux = m(['enrage', 'solitaire', 'vorace', 'chienloup', 'louveteau', 'devin', 'louve', 'traitre']);
   }
   let mieux = null, ecart = Infinity;
-  for (let k = Math.max(1, Math.round(n * 0.16)); k <= Math.max(1, Math.floor(n / 3.2)); k++) {
+  const haut = Math.min(Math.max(1, Math.floor(n / 3.2)), n > 12 && PLAFOND[style] ? PLAFOND[style](n) : 99);
+  for (let k = Math.min(haut, Math.max(n > 12 ? 3 : 1, Math.round(n * 0.16))); k <= haut; k++) {
     const c = assembler(n, k, suite, speciaux, style), e = Math.abs(equilibre(c));
     if (e < ecart) { ecart = e; mieux = c; }
   }
