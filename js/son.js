@@ -223,10 +223,10 @@ export class Son {
   // ---------- Bruitages et ambiances ----------
   adresse(f) { return `audio/${f}?v=${this.liste ? this.liste.v || 1 : 1}`; }
   async fichier(f) { return this.decoder('son/' + f, async () => (await fetch(this.adresse(f))).arrayBuffer()); }
-  async preparer(effets) { try { const c = await this.catalogue(); await Promise.allSettled(effets.map(e => c.effets[e] && this.fichier(c.effets[e].f))); } catch { /* hors ligne sans cache */ } }
+  async preparer(effets) { try { const c = await this.catalogue(); await Promise.allSettled(effets.flatMap(e => c.effets[e] ? [].concat(c.effets[e].f) : []).map(f => this.fichier(f))); } catch { /* hors ligne sans cache */ } }
   async effet(nom, gain = 1) {
     if (!this.ctx || this.ctx.state !== 'running') return 0;
-    try { const e = (await this.catalogue()).effets[nom]; if (!e) return 0; const d = await this.fichier(e.f); this.jouer(d.b, 0, this.gFx, 1, gain); return d.b.duration; } catch { return 0; }
+    try { const e = (await this.catalogue()).effets[nom]; if (!e) return 0; const l = [].concat(e.f), d = await this.fichier(l[Math.floor(Math.random() * l.length)]); this.jouer(d.b, 0, this.gFx, 1, gain); return d.b.duration; } catch { return 0; }
   }
   async ambiance(nom, fondu = 1.6) {
     if (!this.ctx || this.ambNom === nom) return;

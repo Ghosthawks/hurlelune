@@ -24,6 +24,15 @@ Voix de synthèse produites avec [Kokoro 82M](https://huggingface.co/hexgrad/Kok
 
 ## Le reste
 
-Textes, contes, décors, ambiances, bruitages et musique ont été créés pour Hurlelune. Les ambiances et les bruitages sont entièrement synthétisés par `outils/fabriquer_sons.py`, sans aucun échantillon extérieur.
+Textes, contes, décors et musique ont été créés pour Hurlelune.
+
+## Vrais enregistrements
+
+Tirés de [Freesound](https://freesound.org) par le jeu de sons [ESC-50](https://github.com/karolpiczak/ESC-50) (Karol J. Piczak), coupés, égalisés et mélangés :
+
+- Chants du coq : « rooster_crows_inside.aif » de jsbarrett (CC0), « Rooster chicken calls_2.wav » de AGFX ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.fr)), « cock crows near and far » de soundmary (CC BY 3.0)
+- Oiseaux du matin : « binaural-birds-06-05-2013.flac » de dwareing (CC0)
+
+Les autres bruitages sont encore synthétisés par `outils/fabriquer_sons.py`.
 
 Le jeu s'inspire du jeu traditionnel du loup-garou, lui-même issu de Mafia (Dimitry Davidoff, 1986). Hurlelune est indépendant et n'est lié à aucun éditeur.

@@ -265,7 +265,7 @@ const VUES = {
     });
   },
   credits() {
-    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Silhouettes : Lorc, Delapouite, Skoll, DarkZaitzev, Caro Asercion, Cathelineau, Willdabeast et les contributeurs de game-icons.net, licence CC BY 3.0, recadrées et recolorées.</p><p>Voix : synthèse Kokoro 82M (Apache 2.0), dont la voix française vient du corpus SIWIS (CC BY 4.0).</p><p>Polices : Grenze Gotisch (Omnibus-Type) et Alegreya Sans (Huerta Tipográfica), licence OFL.</p><p>Textes, décors, ambiances, bruitages et musique : créés pour Hurlelune.</p></div>`;
+    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Silhouettes : Lorc, Delapouite, Skoll, DarkZaitzev, Caro Asercion, Cathelineau, Willdabeast et les contributeurs de game-icons.net, licence CC BY 3.0, recadrées et recolorées.</p><p>Voix : synthèse Kokoro 82M (Apache 2.0), dont la voix française vient du corpus SIWIS (CC BY 4.0).</p><p>Polices : Grenze Gotisch (Omnibus-Type) et Alegreya Sans (Huerta Tipográfica), licence OFL.</p><p>Coqs et oiseaux : enregistrements de jsbarrett et dwareing (CC0), AGFX et soundmary (CC BY 3.0), venus de Freesound.</p><p>Textes, décors et musique : créés pour Hurlelune.</p></div>`;
     vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
   },
 };
@@ -322,7 +322,7 @@ function ficheRole(id) {
 
 // ---------- Hors ligne et installation ----------
 async function toutTelecharger(avance) {
-  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].map(x => app.son.adresse(x.f)), voix = [...new Set(Object.values(NARRATEURS).map(n => n.piste))];
+  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).map(n => n.piste))];
   const lots = []; for (const v of voix) { const p = await app.son.prenoms(v + '-noms'); for (const l of Object.keys(p.octets)) lots.push([p, l]); }
   const total = sons.length + lots.length + voix.length * 25; let k = 0;
   for (const v of voix) { await app.son.piste(v, (r, t) => avance((k + (r / t) * 25) / total)); k += 25; avance(k / total); }
