@@ -27,7 +27,7 @@ const citrouille = (x, y, e) => `<g transform="translate(${x} ${y}) scale(${e})"
 const chauveSouris = (x, y, e, r) => `<path class="f3" transform="translate(${x} ${y}) rotate(${r}) scale(${e})" d="M0 4C-3 1-6 1-9 4C-9-1-14-5-22-5C-17-9-8-9-4-5L-3-9L0-6L3-9L4-5C8-9 17-9 22-5C14-5 9-1 9 4C6 1 3 1 0 4Z"/>`;
 const DECORS = {
   an: () => suspendre(13, 13, (x, y, k) => `<circle class="f${(k % 3) + 1}" cx="${x}" cy="${+y + 3}" r="2.7"/>`) + '<g transform="translate(268 219) rotate(-14)"><path class="f1" d="M-6 0L0-15L6 0Z"/><path class="f3" d="M-4.200-4.500L4.200-4.500L3-7.500L-3-7.500Z"/><circle class="f2" cy="-15.500" r="2.600"/></g>',
-  halloween: () => `${citrouille(66, 379, 1.05)}${citrouille(214, 377, 0.8)}${citrouille(330, 380, 1.2)}${citrouille(356, 384, 0.66)}${chauveSouris(92, 168, 0.95, -10)}${chauveSouris(318, 142, 0.7, 12)}${chauveSouris(206, 186, 0.5, 4)}<g transform="translate(267 220) rotate(-10)"><path class="f3" d="M-13 1Q0-4 13 1Q0 5-13 1ZM-6-1L2-19L6-1Z"/><path class="f1" d="M-5.400-3L5.600-3L5.100-6L-4.300-6Z"/></g>`,
+  halloween: () => `${citrouille(66, 361, 1.05)}${citrouille(214, 359, 0.8)}${citrouille(330, 362, 1.2)}${citrouille(356, 366, 0.66)}${chauveSouris(92, 168, 0.95, -10)}${chauveSouris(318, 142, 0.7, 12)}${chauveSouris(206, 186, 0.5, 4)}<g transform="translate(267 220) rotate(-10)"><path class="f3" d="M-13 1Q0-4 13 1Q0 5-13 1ZM-6-1L2-19L6-1Z"/><path class="f1" d="M-5.400-3L5.600-3L5.100-6L-4.300-6Z"/></g>`,
   noel: () => CAPUCHONS.map(([a, b, m, bas, haut]) => `<path class="neige" d="M${a} ${bas + 1}L${m} ${haut}L${b} ${bas + 1}"/>`).join('') + '<path class="neige" d="M126 262L139 208L152 262" stroke-width="3"/>' + suspendre(15, 15, (x, y, k) => `<circle class="f${(k % 3) + 1}" cx="${x}" cy="${+y + 3}" r="2.400"/>`)
     + '<g transform="translate(212 356)"><path class="sapin" d="M0-74L13-50H7L19-30H11L24-6H4V2H-4V-6H-24L-11-30H-19L-7-50H-13Z"/><path class="f1" d="M0-84L2.600-77.500L9.500-77L4.200-72.600L6-66L0-69.700L-6-66L-4.200-72.600L-9.500-77L-2.600-77.500Z"/><circle class="f2" cx="-6" cy="-40" r="2.600"/><circle class="f1" cx="6" cy="-46" r="2.200"/><circle class="f1" cx="-10" cy="-18" r="2.600"/><circle class="f2" cx="9" cy="-22" r="2.600"/><circle class="f3" cx="0" cy="-30" r="2.400"/><circle class="f3" cx="14" cy="-11" r="2.300"/></g><g transform="translate(267 220) rotate(-12)"><path class="f2" d="M-6 0Q-3-14 8-10Q3-8 5 0Z"/><rect class="blanc" x="-7.500" y="-1.500" width="14" height="3.600" rx="1.800"/><circle class="blanc" cx="8.500" cy="-9.500" r="2.500"/></g>',
   amour: () => suspendre(13, 17, (x, y, k) => coeur(x, +y + 4, 0.85, `f${(k % 2) + 1}`)) + [[61, 262], [229, 256], [357, 268]].map(([x, y]) => coeur(x + 2, y - 8, 0.9, 'f1', 0.95) + coeur(x + 9, y - 26, 1.4, 'f1', 0.8) + coeur(x + 2, y - 50, 2, 'f1', 0.55)).join(''),
@@ -42,12 +42,13 @@ const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches, TAU 
 const COULEURS = ['#ffd76a', '#ff9c86', '#cdbbff', '#93d6ff', '#fff3d6'];
 let enCours = 0;
 export function eteindre() { enCours++; const c = document.querySelector('#ciel-fete'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); }
-export function animer(f, secondes = 7, c = document.querySelector('#ciel-fete')) {
+// bas : sur l'accueil, le ciel du haut porte du texte ; les fusées éclatent plus bas, autour de la lune.
+export function animer(f, secondes = 7, c = document.querySelector('#ciel-fete'), bas = false) {
   if (!c || !f || calme()) return; const moi = ++enCours, d = Math.min(2, devicePixelRatio || 1), L = c.clientWidth || innerWidth, H = c.clientHeight || innerHeight, x = c.getContext('2d'); c.width = L * d; c.height = H * d;
   let l = [], avant = performance.now(), prochain = 0, reste = secondes;
   if (f === 'noel') l = Array.from({ length: 70 }, () => ({ x: au(0, L), y: au(-H * 0.9, H * 0.2), r: au(1.2, 3.4), v: au(34, 78), b: au(0, TAU) }));
   if (f === 'halloween') l = Array.from({ length: 6 }, (_, i) => ({ x: i % 2 ? L + au(20, 200) : -au(20, 200), y: au(H * 0.1, H * 0.4), v: (i % 2 ? -1 : 1) * au(70, 130), r: au(0.7, 1.3), b: au(0, TAU) }));
-  const tirer = () => { const px = au(L * 0.12, L * 0.88), py = au(H * 0.08, H * 0.4), k = COULEURS[Math.floor(Math.random() * COULEURS.length)], n = 44, e = au(0.8, 1.35); for (let i = 0; i < n; i++) { const a = (i / n) * TAU + au(-0.05, 0.05), v = au(150, 215) * e * (i % 2 ? 1 : 0.6); l.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, vie: au(1, 1.7), k }); } };
+  const tirer = () => { const px = au(L * 0.12, L * 0.88), py = bas ? au(H * 0.4, H * 0.56) : au(H * 0.08, H * 0.4), k = COULEURS[Math.floor(Math.random() * COULEURS.length)], n = 44, e = au(0.8, 1.35); for (let i = 0; i < n; i++) { const a = (i / n) * TAU + au(-0.05, 0.05), v = au(150, 215) * e * (i % 2 ? 1 : 0.6); l.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, vie: au(1, 1.7), k }); } };
   const image = t => {
     if (moi !== enCours) return; const dt = Math.min(0.05, (t - avant) / 1000); avant = t; reste -= dt; prochain -= dt; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, L, H); const fondu = Math.max(0, Math.min(1, reste + 1.4));
     if (f === 'an') {
@@ -85,4 +86,4 @@ export function guetterMinuit(app) {
   }, 900);
   app.minuit = s => { cible = Date.now() + s * 1000; pret = lance = false; };   // pour essayer sans attendre le 31 décembre
 }
-export const avantMinuit = () => { const d = new Date(), r = new Date(d.getFullYear() + 1, 0, 1) - d, m = Math.ceil(r / 60000); return r < 24 * 3600e3 ? (m >= 60 ? `minuit dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `minuit dans ${m} min`) : ''; };
+export const avantMinuit = () => { const d = new Date(), r = new Date(d.getFullYear() + 1, 0, 1) - d, m = Math.ceil(r / 60000); return r < 24 * 3600e3 ? (m >= 60 ? `minuit dans ${Math.floor(m / 60)}\u00a0h\u00a0${String(m % 60).padStart(2, '0')}` : `minuit dans ${m}\u00a0min`) : ''; };

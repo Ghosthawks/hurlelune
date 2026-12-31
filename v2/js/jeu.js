@@ -7,6 +7,7 @@ import { ICONES } from './icones.js';
 import { ecrire, oublier, lire } from './stockage.js';
 import { FONDS } from './son.js';
 import { animer } from './fetes.js';
+import { attribuer, listeBadges, vitrine, meilleurFlair } from './badges.js';
 import { vibrer } from './alertes.js';
 import { DEFIS, jouer as jouerDefi, images } from './defis.js';
 import { decider, voter, avis, direAvis, ecrireAvis } from './cerveau.js';
@@ -591,8 +592,8 @@ export class Jeu {
     ciel(s.gagnant === 'village' ? 'aube' : s.gagnant === 'loups' || s.gagnant === 'aucun' ? 'sang' : 'crepuscule', 'coin'); this.fini = true; this.cloturer(s); animer(this.app.fete(), 10);
     const jours = []; for (const e of s.journal) { const c = `${e.n}${e.m}`; if (!jours.length || jours[jours.length - 1].c !== c) jours.push({ c, t: e.m === 'soir' ? 'Avant la nuit' : e.m === 'nuit' ? `Nuit ${e.n}` : `Jour ${e.n}`, l: [] }); jours[jours.length - 1].l.push(e.x); }
     const g = new Set(s.vainqueurs), detail = p => [p.role !== p.carte ? `carte de départ : ${ROLES[p.carte].nom}` : '', p.infecte ? 'contaminé' : p.loup && !ROLES[p.role].loup ? 'passé chez les loups' : '', p.amour !== null ? `amoureux de ${s.joueurs[p.amour].nom}` : '', p.contrat ? 'contrat rempli' : '', p.vivant ? 'en vie' : p.fin ? (p.fin.cause === 'depart' ? `parti le jour ${p.fin.n}` : ['vote', 'bouc'].includes(p.fin.cause) ? `condamné le jour ${p.fin.n}` : NOCTURNES.includes(p.fin.cause) ? `mort la nuit ${p.fin.n}` : `mort le jour ${p.fin.n}`) : ''].filter(Boolean).join(', ');
-    const nez = meilleurFlair(s, this.cfg.robots), pts = s.points || this.points;
-    const p = this.page(`<h2>${T[s.gagnant]}</h2>${s.vainqueurs.length ? `<p class="gagnants">${esc(s.vainqueurs.map(i => s.joueurs[i].nom).join(', '))}</p>` : ''}${nez ? `<p>Meilleur flair : <b>${esc(nez.nom)}</b>, ${nez.flair[0]} ${nez.flair[0] > 1 ? 'soupçons justes' : 'soupçon juste'} sur ${nez.flair[1]}.</p>` : ''}<ul>${s.joueurs.slice().sort((a, b) => g.has(b.i) - g.has(a.i)).map(j => `<li class="j ${g.has(j.i) ? 'g' : ''}">${med(j.role)}<div><b>${esc(j.nom)}</b>, ${esc(nomRole(j.role, false))}<br><small>${esc(detail(j))}</small></div></li>`).join('')}</ul>${pts && pts.l.length ? `<section class="soiree"><h3>Scores de la soirée</h3><p class="doux">${pts.parties > 1 ? `Après ${pts.parties} parties.` : 'Première partie.'} Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(pts.l)}</section>` : ''}<details><summary>Lire le récit de la partie</summary><div class="recit">${jours.map(x => `<h3>${x.t}</h3>${x.l.map(l => `<p>${esc(l)}</p>`).join('')}`).join('')}</div></details>${this.basDeFin()}`, 'fin', s);
+    const nez = meilleurFlair(s, this.cfg.robots), pts = s.points || this.points, badges = listeBadges(s, s.badges || this.badges || {});
+    const p = this.page(`<h2>${T[s.gagnant]}</h2>${s.vainqueurs.length ? `<p class="gagnants">${esc(s.vainqueurs.map(i => s.joueurs[i].nom).join(', '))}</p>` : ''}${badges.length ? vitrine(badges) : ''}${nez ? `<p>Meilleur flair : <b>${esc(nez.nom)}</b>, ${nez.flair[0]} ${nez.flair[0] > 1 ? 'soupçons justes' : 'soupçon juste'} sur ${nez.flair[1]}.</p>` : ''}<ul>${s.joueurs.slice().sort((a, b) => g.has(b.i) - g.has(a.i)).map(j => `<li class="j ${g.has(j.i) ? 'g' : ''}">${med(j.role)}<div><b>${esc(j.nom)}</b>, ${esc(nomRole(j.role, false))}<br><small>${esc(detail(j))}</small></div></li>`).join('')}</ul>${pts && pts.l.length ? `<section class="soiree"><h3>Scores de la soirée</h3><p class="doux">${pts.parties > 1 ? `Après ${pts.parties} parties.` : 'Première partie.'} Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(pts.l)}</section>` : ''}<details><summary>Lire le récit de la partie</summary><div class="recit">${jours.map(x => `<h3>${x.t}</h3>${x.l.map(l => `<p>${esc(l)}</p>`).join('')}`).join('')}</div></details>${this.basDeFin()}`, 'fin', s);
     const haut = $('.boutons', this.vue); if (haut) haut.hidden = true;
     const sur = (q, f) => { const b = $(q, p); if (b) b.onclick = f; };
     sur('[data-encore]', () => { this.quitter(); this.app.demarrer(this.cfg.noms, this.cfg.compo); });
@@ -602,7 +603,9 @@ export class Jeu {
     if (await this.attendre(2600, jeton)) this.dire(s.dit, jeton);
   }
 
-  cloturer(s) { oublier('partie'); this.app.noterPartie(s, this.cfg); this.points = this.app.compterPoints(s, this.cfg); }
+  // Ce que le moteur ne sait pas : qui est capitaine à la fin, et qui a brillé ou triché aux mini-jeux.
+  bilanDesJeux() { const c = this.lien.table().find(p => p.capitaine); return { capitaine: c ? c.i : null, jeux: this.adresses, sabotages: this.sabotages }; }
+  cloturer(s) { oublier('partie'); this.badges = attribuer(s, this.cfg.robots, this.bilanDesJeux()); this.app.noterPartie(s, this.cfg, this.badges); this.points = this.app.compterPoints(s, this.cfg); }
   basDeFin() { return '<div class="bas"><button class="b" data-encore>Rejouer avec les mêmes</button><div class="deux"><button class="b s fin" data-cartes>Changer les cartes</button><button class="b s fin" data-accueil>Accueil</button></div></div>'; }
 
   // ---------- Pause ----------
@@ -668,7 +671,5 @@ export class Jeu {
 }
 
 
-// Celui dont les soupçons de la nuit ont le plus souvent visé un loup.
-export const meilleurFlair = (s, robots = []) => s.joueurs.filter(j => j.flair && j.flair[0] && !robots.includes(j.i)).sort((a, b) => b.flair[0] / b.flair[1] - a.flair[0] / a.flair[1] || b.flair[0] - a.flair[0])[0] || null;
 export const lignesDeScores = l => `<div class="lignes">${l.map(x => `<div><span><strong>${esc(x.n)}</strong>${x.g ? ` <span class="plus1">+${x.g}</span>` : ''}</span><b>${x.p} point${x.p > 1 ? 's' : ''}</b></div>`).join('')}</div>`;
 export function partieEnCours() { const p = lire('partie', null); return p && p.v === VERSION_MOTEUR && p.cfg && p.cfg.noms ? p : null; }

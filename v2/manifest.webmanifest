@@ -3,7 +3,7 @@
   "short_name": "Hurlelune V2",
   "description": "Le loup-garou avec un narrateur 100 % audio. Un seul téléphone ou chacun le sien, 4 à 20 joueurs, 58 personnages.",
   "lang": "fr",
-  "id": "./",
+  "id": "/hurlelune/v2/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -53,6 +53,13 @@
       "type": "image/png",
       "form_factor": "narrow",
       "label": "Le débat"
+    }
+  ],
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://ghosthawks.github.io/hurlelune/v2/manifest.webmanifest"
     }
   ]
 }

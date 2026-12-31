@@ -12,7 +12,8 @@ export const typo = t => t.replace(/'/g, '’').replace(/« /g, '«\u00a0').repl
 export function soigner(racine) { const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = typo(n.data); if (t !== n.data) n.data = t; } return racine; }
 
 const T = {
-  retour: '<path d="M15 5l-7 7 7 7"/>', pause: '<path d="M9 5v14M15 5v14"/>', croix: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', moins: '<path d="M5 12h14"/>',
+  qr: '<path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4M8 8h3v3H8zM13.500 13.500H16V16M8 14h2.500v2.500M14 8h2v2.500"/>', ajouter: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>', telephone: '<rect x="6.500" y="2.500" width="11" height="19" rx="2.500"/><path d="M12 7v6M9.500 11l2.500 2.500 2.500-2.500M10.500 18h3"/>',
+  retour: '<path d="M15 5l-7 7 7 7"/>', avant: '<path d="M9.500 6l6 6-6 6"/>', pause: '<path d="M9 5v14M15 5v14"/>', croix: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', moins: '<path d="M5 12h14"/>',
   poignee: '<path d="M6 9h12M6 15h12"/>', son: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500zM15.500 9a4.200 4.200 0 010 6M18.200 6.300a8 8 0 010 11.400"/>',
   micro: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0013 0M12 18v3"/>', coche: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   carte: '<rect x="6" y="3.500" width="12" height="17" rx="2.500"/><path d="M12 15.500c-2-1.400-3-2.600-3-4a1.600 1.600 0 013-.8 1.600 1.600 0 013 .8c0 1.400-1 2.600-3 4z"/>', partager: '<path d="M12 15V4M8 7.500L12 3.500l4 4M6 11.500v8h12v-8"/>',

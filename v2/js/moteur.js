@@ -121,6 +121,7 @@ export function* partie(cfg) {
   const J = noms.map((nom, i) => ({
     i, nom, surnom: surnoms[i], carte: main[i], role: main[i], loup: !!ROLES[main[i]].loup, vivant: true, infecte: false, amour: null,
     charme: false, muet: false, gestes: false, gagne: false, messages: [], soupcons: [], etat: etatNeuf(main[i]),
+    st: { vise: 0, sauve: 0, vu: 0, voix: 0, votes: 0, justes: 0, tir: 0 },   // pour les badges : attaqué, a sauvé, a vu un loup, voix reçues, votes, votes contre un loup, loups abattus
   }));
   const leurres = surnoms.slice(noms.length);
   let leurreSuivant = 0;
@@ -264,7 +265,7 @@ export function* partie(cfg) {
         }
       }
       if (p.role === 'chasseur' && cause !== 'depart' && !G.honte && V().length && gagnant() !== 'village') {
-        const r = yield S('cible', { role: 'chasseur', acteur: p.i, dit: [chacun ? 'tir_c' : 'tir'], jour: true, titre: 'Dernière balle', txt: `${p.nom}, choisis qui tu emportes avec toi.`, de: ids(V()), min: 1, max: 1, ok: 'Tirer', son: 'fusil' });
+        const r = yield S('cible', { role: 'chasseur', acteur: p.i, dit: [chacun ? 'tir_c' : 'tir'], jour: true, titre: 'Dernière balle', txt: `${p.nom}, choisis qui tu emportes avec toi.`, de: ids(V()), min: 1, max: 1, ok: 'Tirer', son: 'fusil' }); if (J[r[0]].loup) p.st.tir++;
         yield* trepas([{ p: J[r[0]], cause: 'balle' }], () => ['balle']);
       }
     }
@@ -334,8 +335,8 @@ export function* partie(cfg) {
     yield S('fin', {
       gagnant: w, vainqueurs: gagnants(w),
       dit: ['fin_' + w, { p: 700 }, ...(loups.length ? [loups.length > 1 ? 'les_loups' : 'le_loup', ...enListe(loups)] : []), { p: 500 }, ...(fete ? [`${fete.p}_fin`, { p: 400 }] : []), 'merci'],
-      joueurs: J.map(p => ({ i: p.i, nom: p.nom, carte: p.carte, role: p.role, camp: camp(p), loup: p.loup, infecte: p.infecte, vivant: p.vivant, fin: p.fin || null, amour: p.amour, charme: p.charme, contrat: p.gagne, flair: p.soupcons.length ? [p.soupcons.reduce((a, x) => a + x[1], 0), p.soupcons.length] : null })),
-      journal: G.journal, nuits: G.n, centre,
+      joueurs: J.map(p => ({ i: p.i, nom: p.nom, carte: p.carte, role: p.role, camp: camp(p), loup: p.loup, infecte: p.infecte, vivant: p.vivant, fin: p.fin || null, amour: p.amour, charme: p.charme, contrat: p.gagne, flair: p.soupcons.length ? [p.soupcons.reduce((a, x) => a + x[1], 0), p.soupcons.length] : null, st: p.st })),
+      journal: G.journal, nuits: G.n, centre, votes: !!G.votes,
     });
     return true;
   }
@@ -430,7 +431,7 @@ export function* partie(cfg) {
     // --- Ceux qui protègent, ceux qui savent ---
     * protecteur(p, dit, e) {
       const r = yield cible('protecteur', dit, { auto: 1, txt: 'Qui protèges-tu cette nuit ?', de: ids(V().filter(q => q.i !== e.dernier)), ok: 'Protéger', bloque: e.dernier !== null && e.dernier !== undefined && J[e.dernier].vivant ? { i: e.dernier, l: 'protégé la nuit dernière' } : null });
-      NU.abris.add(r[0]); e.dernier = r[0];
+      NU.abris.add(r[0]); NU.sauveurs.set(r[0], p.i); e.dernier = r[0];
       note(`${p.nom} protège ${r[0] === p.i ? 'sa propre maison' : nom(r[0])}.`, p.i);
     },
     * comedien(p, dit, e) {
@@ -450,7 +451,7 @@ export function* partie(cfg) {
     * voyante(p, dit) {
       const r = yield cible('voyante', dit, { txt: 'Quelle carte veux-tu voir ?', de: ids(autres(p)), ok: 'Voir sa carte' });
       const q = J[r[0]];
-      if (p.role === 'voyante') G.vision = q.role;
+      if (p.role === 'voyante') G.vision = q.role; if (q.loup) p.st.vu++;
       note(`${p.nom} découvre la carte de ${q.nom} : ${ROLES[q.role].nom}.`, p.i);
       yield S('info', { role: 'voyante', titre: q.nom, voit: q.role, txt: nomRole(q.role) });
     },
@@ -601,7 +602,7 @@ export function* partie(cfg) {
         role: 'sorciere', dit, titre: 'Potion de vie', txt: `Cette nuit, les loups ont attaqué ${victimes.map(i => (i === p.i ? 'ta maison' : nom(i))).join(' et ')}.`,
         choix: [{ v: 'non', l: 'Ne sauver personne' }, ...victimes.map(i => ({ v: String(i), l: i === p.i ? 'Me sauver' : `Sauver ${nom(i)}` }))],
       });
-      if (r !== 'non') { NU.sauve = +r; e.vie = 0; note(`${p.nom}, la Sorcière, sauve ${NU.sauve === p.i ? 'sa propre vie' : nom(NU.sauve)}.`, p.i); }
+      if (r !== 'non') { NU.sauve = +r; NU.sauveurs.set(+r, p.i); e.vie = 0; note(`${p.nom}, la Sorcière, sauve ${NU.sauve === p.i ? 'sa propre vie' : nom(NU.sauve)}.`, p.i); }
     },
     * mort(p, dit, e) {   // potion de mort
       const r = yield S('cible', { role: 'sorciere', dit, titre: 'Potion de mort', txt: 'Veux-tu empoisonner quelqu’un ? Tu n’as qu’une potion.', de: ids(autres(p)), min: 0, max: 1, sans: 'Garder la potion', ok: 'Empoisonner' });
@@ -628,7 +629,7 @@ export function* partie(cfg) {
       else if (r === 'mort') {
         const c = yield S('cible', { role: 'sorciere', auto: 1, titre: 'Potion de mort', txt: 'Qui veux-tu empoisonner ?', de: ids(autres(p)), min: 0, max: 1, sans: 'Garder la potion', ok: 'Empoisonner' });
         if (c.length) { NU.poison = c[0]; e.mort = 0; note(`${p.nom}, la Sorcière, empoisonne ${nom(c[0])}.`, p.i); }
-      } else if (r !== 'non') { NU.sauve = +r.slice(3); e.vie = 0; note(`${p.nom}, la Sorcière, sauve ${NU.sauve === p.i ? 'sa propre vie' : nom(NU.sauve)}.`, p.i); }
+      } else if (r !== 'non') { NU.sauve = +r.slice(3); NU.sauveurs.set(NU.sauve, p.i); e.vie = 0; note(`${p.nom}, la Sorcière, sauve ${NU.sauve === p.i ? 'sa propre vie' : nom(NU.sauve)}.`, p.i); }
     },
     * exorciste(p, dit, e) {
       if (!(yield* uneFois('exorciste', p, dit, e, 'Jeter l’eau bénite cette nuit ? Si tu te trompes, tu meurs.', 'Jeter l’eau bénite', 'Tu as déjà jeté l’eau bénite.'))) return;
@@ -671,7 +672,7 @@ export function* partie(cfg) {
     G.hurle = !!G.hurleDemain; G.hurleDemain = false;
     const chiens = G.chiens, lune = G.lune; G.chiens = false; G.lune = false;
     Object.assign(NU, {
-      barricade: false, abris: new Set(), sauve: null, poison: null, contamine: null, morsure: null, vorace: null, feu: null, exorcise: null, curieuse: null, attaques: [], voix: [], seule: null, assassine: null, couple: null, charmes: null, benie: null, prevenu: null, rumeur: [], egalite: null, arrete: false,
+      barricade: false, abris: new Set(), sauve: null, poison: null, contamine: null, morsure: null, vorace: null, feu: null, exorcise: null, curieuse: null, attaques: [], voix: [], seule: null, assassine: null, couple: null, charmes: null, benie: null, prevenu: null, rumeur: [], egalite: null, arrete: false, sauveurs: new Map(),
       chiens, lune, affames: !chiens && (lune || G.faim > 0),
     });
     if (!chiens) G.faim = 0;   // la vengeance du Louveteau attend le départ des chiens
@@ -769,7 +770,7 @@ export function* partie(cfg) {
   function benir() {
     if (NU.benie === null) return;
     const v = NU.attaques.find(i => i !== NU.contamine);
-    if (v !== undefined) { NU.sauve = v; J[NU.benie].etat.vie = 0; note(`${nom(NU.benie)}, la Sorcière, sauve ${v === NU.benie ? 'sa propre vie' : nom(v)}, sans le savoir.`, NU.benie); }
+    if (v !== undefined) { NU.sauve = v; NU.sauveurs.set(v, NU.benie); J[NU.benie].etat.vie = 0; note(`${nom(NU.benie)}, la Sorcière, sauve ${v === NU.benie ? 'sa propre vie' : nom(v)}, sans le savoir.`, NU.benie); }
   }
 
   // Le téléphone est dans la main de p. Le temps est compté par l'écran : à la fin, il répond « temps » et le passage s'arrête là.
@@ -917,13 +918,13 @@ export function* partie(cfg) {
     const tuer = (i, cause) => { if (!morts.has(i)) morts.set(i, { p: J[i], cause }); };
     for (const i of new Set(NU.attaques)) {
       const p = J[i];
-      if (NU.barricade || chiens) continue;
+      if (NU.barricade || chiens) continue; p.st.vise++;
       if (NU.feu === i) {   // les loups trouvent la maison en flammes : le plus proche brûle
         const n = J.length;
         for (let j = 1; j < n; j++) { const q = [J[(i - j + n) % n], J[(i + j) % n]].find(x => x.vivant && x.loup); if (q) { tuer(q.i, 'feu'); break; } }
         continue;
       }
-      if (NU.abris.has(i) || NU.sauve === i) continue;
+      if (NU.abris.has(i) || NU.sauve === i) { const q = NU.sauveurs.get(i); if (q !== undefined && q !== i) J[q].st.sauve++; continue; }
       if (i === NU.contamine || p.role === 'maudit') { nouveaux.push(p); continue; }
       if (p.role === 'assassin' && !p.infecte) { note(`${p.nom}, l'Assassin, échappe aux loups.`, i); continue; }
       if (!G.honte && !G.hurle) {
@@ -1101,7 +1102,7 @@ export function* partie(cfg) {
       if (!b || b.role !== 'barbier' || b.etat.pris) { if (b) yield S('voix', { titre: 'Le débat continue', txt: 'Ce joueur ne peut pas se servir du rasoir.', dit: ['barbier_faux'] }); ouverture = null; continue; }
       b.etat.pris = 1; G.epuise.barbier = true;
       const c = yield S('cible', { role: 'barbier', acteur: b.i, dit: [chacun ? 'barbier_c' : 'barbier_cible'], jour: true, titre: 'Le Barbier', txt: `${b.nom}, choisis ta victime.`, de: ids(V().filter(p => p !== b)), min: 1, max: 1, ok: 'Trancher' });
-      const loup = J[c[0]].loup;
+      const loup = J[c[0]].loup; if (loup) b.st.tir++;
       yield* trepas([{ p: J[c[0]], cause: 'rasoir' }], () => ['rasoir']);
       if (!loup && b.vivant) yield* trepas([{ p: b, cause: 'barbier' }], () => ['barbier_mort']);
       if (yield* verdict()) return true;
@@ -1141,6 +1142,7 @@ export function* partie(cfg) {
     const urne = {}; for (const i of v) { const x = (r[i] || [])[0]; if (x !== undefined) urne[x] = (urne[x] || 0) + 1; }
     const max = Math.max(0, ...Object.values(urne)); return max ? [auSort(Object.keys(urne).map(Number).filter(i => urne[i] === max))] : [];
   }
+  const compterVote = (p, i) => { G.votes = true; p.st.votes++; J[i].st.voix++; if (J[i].loup) p.st.justes++; };
   function* vote(restriction, tour, ev) {
     G.avantVote = false;
     const prives = new Set([...(G.honte ? [] : G.punis), ...(G.brule !== null ? [G.brule] : [])]);
@@ -1159,7 +1161,7 @@ export function* partie(cfg) {
     if (chacun) {
       const secret = opts.vote === 'secret' || ev === 'urne', urne = { ...marques }, votes = {};
       const r = yield S('scrutin', { titre: 'Le vote', txt: 'Qui est condamné ?', ok: 'Voter', blanc: 'Voter blanc', dit: [...dit, secret ? 'scrutin_secret' : 'scrutin'], de: candidats, votants: ids(votants), marques, capitaine: G.capitaine, secs: 30 });
-      for (const p of votants) { const v = (r[p.i] || [])[0]; votes[p.i] = v ?? null; if (v !== undefined) urne[v] = (urne[v] || 0) + (p.i === G.capitaine ? 2 : 1); }
+      for (const p of votants) { const v = (r[p.i] || [])[0]; votes[p.i] = v ?? null; if (v !== undefined) { urne[v] = (urne[v] || 0) + (p.i === G.capitaine ? 2 : 1); compterVote(p, v); } }
       const max = Math.max(0, ...Object.values(urne)), tete = Object.keys(urne).map(Number).filter(i => urne[i] === max);
       if (max > 0) { if (tete.length === 1) elu = tete[0]; else ex = tete; }
       note(`Vote : ${Object.entries(urne).sort((a, b) => b[1] - a[1]).map(([i, v]) => `${nom(i)} ${v}`).join(', ') || 'que des bulletins blancs'}.`);
@@ -1170,7 +1172,7 @@ export function* partie(cfg) {
       yield S('voix', { titre: 'Vote secret', txt: 'Faites passer le téléphone.', dit: [...dit, 'secret'] });
       for (const p of votants) {
         const r = yield S('bulletin', { p: p.i, dit: ['a_toi', N(p.i)], de: candidats.filter(i => i !== p.i), double: p.i === G.capitaine });
-        if (r.length) urne[r[0]] = (urne[r[0]] || 0) + (p.i === G.capitaine ? 2 : 1);
+        if (r.length) { urne[r[0]] = (urne[r[0]] || 0) + (p.i === G.capitaine ? 2 : 1); compterVote(p, r[0]); }
       }
       const max = Math.max(0, ...Object.values(urne));
       const tete = Object.keys(urne).map(Number).filter(i => urne[i] === max);
@@ -1185,7 +1187,7 @@ export function* partie(cfg) {
         de: candidats, marques, capitaine: G.capitaine, muets: ids(V().filter(p => !votants.includes(p))), titre: 'Le vote',
       });
       if (r === 'personne') { yield S('voix', { titre: 'Personne', txt: 'Aucun condamné aujourd’hui.', dit: ['personne'] }); note('Personne n’est condamné.'); return null; }
-      if (r === 'egalite') ex = candidats; else elu = r[0];
+      if (r === 'egalite') ex = candidats; else { elu = r[0]; J[elu].st.voix++; }
     }
     if (elu === null) {
       yield S('voix', { titre: 'Égalité', txt: 'Le village n’arrive pas à choisir.', dit: ['egalite'] });

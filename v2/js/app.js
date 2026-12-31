@@ -5,13 +5,16 @@ import { OPTIONS } from './moteur.js';
 import { CONTES } from './contes.js';
 import { DECOR, LUNE } from './decor.js';
 import { Son, NARRATEURS, AMBIANCES, FONDS, cleNom } from './son.js';
-import { Jeu, partieEnCours, meilleurFlair, lignesDeScores } from './jeu.js';
+import { Jeu, partieEnCours, lignesDeScores } from './jeu.js';
+import { BADGES, sceau, meilleurFlair, statistiques } from './badges.js';
 import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite } from './chacun.js';
 import { PEUT_VIBRER, PEUT_NOTIFIER, VIBRATIONS, vibrer, notifsPermises, demanderNotifs, effacerNotifs } from './alertes.js';
 import { NOMS_IA } from './cerveau.js';
 import { DEFIS } from './defis.js';
 import { FETES, feteDuJour, decorer, animer, eteindre, guetterMinuit, avantMinuit } from './fetes.js';
 import { lireCode } from './reseau.js';
+import { installee, aProposer, enUnBouton, demanderInstallation, vientDInstaller, suivre, etapes, listeEtapes, retenirSalle, salleRetenue, IOS } from './installer.js';
+import { PEUT_SCANNER, scanner } from './scanner.js';
 import { dessinerQR } from './qr.js';
 import { lire, ecrire, oublier, ESSAI } from './stockage.js';
 import { $, $$, esc, ic, med, ciel, gel, geler, avis, feuille, fermerFeuille, feuilleOuverte, demander, soigner, typo } from './outils.js';
@@ -74,7 +77,7 @@ const app = {
     if (this.invite && !this.jeu && ou !== 'rejoindre') { this.invite.partir(); this.inviteFini(); }
     if (this.fermerBulle) this.fermerBulle(); this.essai++; this.ou = ou; this.son.taire(); fermerFeuille(true); $('#legende').textContent = '';
     if (!retour) { if (this.pile[this.pile.length - 1] === 'jeu') { this.pile[this.pile.length - 1] = ou; history.replaceState({ ou, n: this.pile.length - 1 }, ''); } else this.empiler(ou); }
-    ciel('crepuscule', ou === 'accueil' ? 'accueil' : 'coin'); window.scrollTo(0, 0); this.decorer(); if (ou === 'accueil') setTimeout(() => { if (this.ou === 'accueil') animer(this.fete(), 7); }, 500); else eteindre();
+    ciel('crepuscule', ou === 'accueil' ? 'accueil' : 'coin'); window.scrollTo(0, 0); this.decorer(); if (ou === 'accueil') setTimeout(() => { if (this.ou === 'accueil') animer(this.fete(), 7, undefined, true); }, 500); else eteindre();
     this.etatLien(); geler(); vue.oninput = null; document.title = TITRES[ou] ? `${TITRES[ou]} · Hurlelune` : TITRE; VUES[ou](); vue.focus({ preventScroll: true });
   },
   entrerEnJeu() { if (this.fermerBulle) this.fermerBulle(); if (this.pile[this.pile.length - 1] !== 'jeu') this.empiler('jeu'); this.ou = 'jeu'; document.title = 'La partie · Hurlelune'; },
@@ -137,6 +140,7 @@ const app = {
     const i = this.invite, s = this.salon, enJeu = this.ou === 'jeu' && this.jeu && !this.jeu.fini, t = !enJeu ? '' : i ? (i.perdue || !i.liee ? 'Connexion perdue. On réessaie…' : i.pause ? 'La partie est en pause.' : '') : s && !s.liee ? 'Connexion perdue. On réessaie…' : '';
     const l = $('#lien'); if (l.textContent !== t) l.textContent = t;
   },
+  placePrise() { const j = this.jeu; this.invite = null; if (j) { this.jeu = null; j.jeton++; j.fini = true; j.arreterCompte(); clearInterval(j.horloge); } this.inviteFini(); this.aller('accueil'); avis('Ta partie continue dans l’autre fenêtre de Hurlelune.', 6000); },
   salleFermee() { if (!this.invite) return; const j = this.jeu; if (j) j.quitter(); else { this.invite.partir(); this.inviteFini(); } avis('L’hôte a fermé la partie.', 4000); this.aller('accueil'); },
 
   appliquer() { this.son.choisir(this.reglages.voix); this.son.volumes.voix = this.reglages.volVoix; this.son.volumes.amb = this.reglages.volAmb; this.son.volumes.fx = Math.min(1.2, this.reglages.volAmb * 1.15); this.son.regler(); },
@@ -154,15 +158,15 @@ const app = {
     }
     return { parties: e.parties, l: this.classement(plus) };
   },
-  noterPartie(s, cfg = {}) {
-    const h = lire('palmares', []); h.unshift({ d: Date.now(), g: s.gagnant, n: s.nuits, j: s.joueurs.filter(p => !(cfg.robots || []).includes(p.i)).map(p => ({ n: p.nom, r: p.role, v: s.vainqueurs.includes(p.i) ? 1 : 0, s: p.vivant ? 1 : 0, l: p.loup ? 1 : 0 })) });
+  noterPartie(s, cfg = {}, badges = {}) {
+    const h = lire('palmares', []); h.unshift({ d: Date.now(), g: s.gagnant, n: s.nuits, j: s.joueurs.filter(p => !(cfg.robots || []).includes(p.i)).map(p => ({ n: p.nom, r: p.role, v: s.vainqueurs.includes(p.i) ? 1 : 0, s: p.vivant ? 1 : 0, l: p.loup ? 1 : 0, ...(badges[p.i] ? { b: badges[p.i] } : {}) })) });
     ecrire('palmares', h.slice(0, 200));
   },
 };
 
 // La salle survit à une page rechargée : les téléphones s'y reconnectent tout seuls.
 const salleRecente = ms => { const g = lire('salle', null); return g && g.code && Date.now() - g.date < ms ? g : null; };
-const TITRE = document.title, TITRES = { mode: 'Comment jouer', salon: 'La salle', rejoindre: 'Rejoindre', joueurs: 'La table', cartes: 'Les cartes', veillee: 'La partie', guide: 'Personnages', regles: 'Règles', palmares: 'Palmarès', reglages: 'Réglages', credits: 'Crédits' };
+const TITRE = document.title, TITRES = { mode: 'Comment jouer', salon: 'La salle', rejoindre: 'Rejoindre', joueurs: 'La table', cartes: 'Les cartes', veillee: 'La partie', guide: 'Personnages', regles: 'Règles', palmares: 'Palmarès', badges: 'Les badges', installer: 'L’appli', reglages: 'Réglages', credits: 'Crédits' };
 const entete = (t, a = 'retour') => `<header class="entete"><button class="rond" data-a="${a}" aria-label="Retour">${ic('retour')}</button><h1>${t}</h1></header>`;
 // La barre du navigateur prend la couleur du ciel.
 const peindreBarre = () => { const m = $('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--fond').trim(); };
@@ -205,11 +209,11 @@ function dureeNuit() {
 let finAmbiance;
 async function essayerAmbiance() { await app.son.ouvrir(); app.appliquer(); clearTimeout(finAmbiance); app.son.ambiance(app.reglages.ambiance === 'hasard' ? FONDS[Math.floor(Math.random() * FONDS.length)] : app.reglages.ambiance, 0.6); finAmbiance = setTimeout(() => { if (app.ou !== 'jeu') app.son.ambiance(null); }, 7000); }
 
-// Texte agrandi, petit écran : sur l'accueil, la lune se glisse dans la place qui reste au lieu de passer sous le titre.
+// Texte agrandi, petit écran : sur l'accueil, la lune se glisse dans la place qui reste au lieu de passer sous le titre, et « Jouer » reste au-dessus de la colline.
 function placerLune() {
   const j = $('.jouer', vue), s = document.body.style; for (const x of ['--d-accueil', '--y-accueil']) s.removeProperty(x); if (!j) return;
-  const haut = $('.accueil > div', vue).getBoundingClientRect().bottom + 12, bas = $('.portes', vue).getBoundingClientRect().top - 12, r = j.getBoundingClientRect(); if (r.top >= haut && r.bottom <= bas) return;
-  const d = Math.max(110, Math.min(r.height, bas - haut)); s.setProperty('--d-accueil', `${d}px`); s.setProperty('--y-accueil', `${(haut + bas) / 2}px`);
+  const haut = $('.accueil > div', vue).getBoundingClientRect().bottom + 12, bas = $('.portes', vue).getBoundingClientRect().top - 12, r = j.getBoundingClientRect(), m = $('.lande').getScreenCTM(), crete = m ? m.d * 186 + m.f : bas; if (r.top >= haut && r.bottom <= bas && r.top + r.height * 0.66 <= crete) return;
+  const d = Math.max(110, Math.min(r.height, bas - haut, (crete - haut) / 0.66)); s.setProperty('--d-accueil', `${d}px`); s.setProperty('--y-accueil', `${Math.min((haut + bas) / 2, Math.max(haut + d / 2, crete - d * 0.16))}px`);
 }
 addEventListener('resize', () => { if (app.ou === 'accueil') placerLune(); });
 // La lune part avec la page : elle ne passe jamais derrière un bouton qu'on fait défiler.
@@ -220,7 +224,7 @@ function choisirFete() { feuille(`<h2>Soirée à thème</h2>${reglageFete()}<but
 const VUES = {
   accueil() {
     app.son.ambiance(null); const p = partieEnCours(), f = app.fete(), quand = f === 'an' ? avantMinuit() : '';
-    vue.innerHTML = `<div class="accueil"><div><h1>Hurlelune</h1><p class="sous">Le loup-garou raconté à voix haute. Un seul téléphone pour tous, ou chacun le sien.</p><div class="etiquettes">${f ? `<button class="essai" data-soir>${FETES[f].soir}${quand ? `, ${quand}` : ''}</button>` : ''}${ESSAI ? '<p class="essai">Version 2, à l’essai</p>' : ''}</div></div>
+    vue.innerHTML = `<div class="accueil"><div><h1>Hurlelune</h1><p class="sous">Le loup-garou raconté à voix haute. Un seul téléphone pour tous, ou chacun le sien.</p><div class="etiquettes">${f ? `<button class="essai" data-soir>${FETES[f].soir}${quand ? `, ${quand}` : ''}</button>` : ''}<button class="essai s" data-a="installer">${ic(aProposer() ? 'telephone' : 'partager')} ${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button>${ESSAI ? '<p class="essai">Version 2, à l’essai</p>' : ''}</div></div>
       <button class="jouer" data-a="${app.salon ? 'salon' : 'mode'}">Jouer</button>
       <nav class="portes">${p ? '<button class="b" data-a="reprise">Reprendre la partie</button>' : ''}<div class="rang"><button data-a="guide">Personnages</button><button data-a="regles">Règles</button><button data-a="palmares">Palmarès</button><button data-a="reglages">Réglages</button></div></nav></div>`;
     vue.onclick = e => { if (e.target.closest('[data-soir]')) return choisirFete(); const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); if (a.dataset.a === 'reprise') app.reprendrePartie(); else app.aller(a.dataset.a); }; placerLune();
@@ -232,7 +236,7 @@ const VUES = {
       <button class="mode" data-a="chacun"><span class="tels">${'<i></i>'.repeat(4)}</span><b>Chacun son téléphone</b><span>Tu affiches un QR code, les autres le scannent. Chacun voit sa carte, joue et vote sur son écran.</span></button>
       <button class="mode" data-a="seul"><span class="tels"><i></i></span><b>Un seul téléphone</b><span>Il passe de main en main, ou reste au centre de la table.</span></button>
       <button class="mode" data-a="mj"><span class="tels">${ic('oeil')}</span><b>Un maître du jeu</b><span>Une personne ne joue pas. Elle garde le téléphone, voit toutes les cartes et mène la partie.</span></button></div>
-      <button class="b t" data-a="rejoindre">J’ai un code pour rejoindre une partie</button>`;
+      <button class="b t" data-a="rejoindre">Rejoindre une partie</button>`;
     vue.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); const x = a.dataset.a; if (x === 'retour') return history.back(); if (x === 'chacun') { app.ouvrirSalon(); return app.aller('salon'); } if (x === 'seul' || x === 'mj') { app.fermerSalon(); app.mj = x === 'mj'; ecrire('mj', app.mj); return app.aller('joueurs'); } app.codeLu = null; app.aller('rejoindre'); };
   },
   // L'hôte affiche le QR code, et voit arriver les joueurs.
@@ -268,14 +272,22 @@ const VUES = {
     };
     majSalon();
   },
+  // L'appli : l'installer, et la faire passer à quelqu'un.
+  installer() {
+    const lien = location.origin + location.pathname.replace(/index\.html$/, '') + '#appli', p = aProposer(), t = !p && !installee();
+    vue.innerHTML = `${entete('L’appli')}<div class="appli"><img src="icones/icone-192.png" alt="" width="84" height="84"><p>${vientDInstaller() ? '<b>C’est installé.</b> Hurlelune est sur ton écran d’accueil.' : installee() ? '<b>Hurlelune est installé.</b> Tu y joues en ce moment.' : t ? 'Hurlelune s’installe depuis un téléphone. Vise ce code avec le tien.' : 'Mets Hurlelune sur ton écran d’accueil. Le jeu s’ouvre en plein écran, comme une vraie appli. C’est gratuit, sans compte et sans magasin d’applis.'}</p></div>
+      ${p ? (enUnBouton() ? `<button class="b" data-installer>${ic('telephone')} Installer Hurlelune</button>` : `<div class="bloc"><h2>Trois gestes</h2>${listeEtapes()}</div>${copier()}`) : ''}
+      <div class="bloc"><h2>${t ? 'À scanner' : 'La passer à quelqu’un'}</h2><p>Avec l’appareil photo de son téléphone. La page s’ouvre et lui propose de l’installer.</p><div class="qr petit">${dessinerQR(lien)}</div>${navigator.share || navigator.clipboard ? `<button class="b s fin" data-a="partager">${ic('partager')} Envoyer le lien</button>` : ''}</div>`;
+    vue.onclick = async e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-copier]')) return copierLien(lien); const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return app.pile.length > 1 ? history.back() : app.aller('accueil'); if (a.dataset.a === 'partager') { try { if (navigator.share) await navigator.share({ title: 'Hurlelune', text: 'Le loup-garou raconté à voix haute. Installe-le ici :', url: lien }); else copierLien(lien); } catch { /* annulé */ } } };
+  },
   // Un joueur a scanné le code : il donne son prénom.
   rejoindre() {
     const c = app.codeLu, g = c && ancienInvite(c);
-    vue.innerHTML = `${entete('Rejoindre')}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
+    vue.innerHTML = `${entete('Rejoindre')}${!c && PEUT_SCANNER ? `<button class="b s fin" data-scan>${ic('qr')} Scanner le QR code</button>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
       <input type="text" name="nom" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc((g && g.nom) || lire('monNom', ''))}"><button class="b">Entrer dans la partie</button></form>
-      <p data-etat aria-live="polite"></p><div class="noms une" data-absents></div><p class="doux">Garde cette page ouverte pendant toute la partie, et mets tes autres applications en silencieux.</p>`;
+      <p data-etat aria-live="polite"></p><div class="noms une" data-absents></div><div data-proposer>${proposer()}</div><p class="doux">Garde cette page ouverte pendant toute la partie, et mets tes autres applications en silencieux.</p>`;
     const f = $('form', vue), entrer = nom => { const code = c || lireCode(f.code.value); if (!code) { $('[data-etat]', vue).textContent = 'Ce code n’est pas complet : il a huit lettres et chiffres.'; return; } if (!nom.trim()) return f.nom.focus(); app.codeLu = code; app.son.ouvrir(); if (!PEUT_VIBRER) app.son.preparer(['chouette']); app.entrerSalle(nom.trim()); };
-    f.onsubmit = e => { e.preventDefault(); entrer(f.nom.value); }; vue.onclick = e => { const j = e.target.closest('[data-je]'); if (j) { f.nom.value = j.dataset.je; return entrer(j.dataset.je); } if (e.target.closest('[data-a="retour"]')) { if (app.invite) { app.invite.partir(); app.inviteFini(); } history.back(); } };
+    f.onsubmit = e => { e.preventDefault(); entrer(f.nom.value); }; vue.onclick = e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-scan]')) return lireQR(); const j = e.target.closest('[data-je]'); if (j) { f.nom.value = j.dataset.je; return entrer(j.dataset.je); } if (e.target.closest('[data-a="retour"]')) { if (app.invite) { app.invite.partir(); app.inviteFini(); } history.back(); } };
     majRejoindre();
   },
 
@@ -423,11 +435,19 @@ const VUES = {
     const l = Object.values(q).sort((a, b) => b.v - a.v || b.v / b.p - a.v / a.p);
     const soir = app.classement(), parties = app.soiree().parties;
     vue.innerHTML = `${entete('Palmarès')}${soir.length ? `<div class="famille"><h3>Ce soir</h3><p class="doux">${parties} partie${parties > 1 ? 's' : ''}. Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(soir)}<button class="b s fin" data-a="zero">Remettre les scores à zéro</button></div>` : ''}${h.length ? `<p>${h.length} partie${h.length > 1 ? 's' : ''} jouée${h.length > 1 ? 's' : ''} sur ce téléphone.</p>
-      <div class="famille"><h3>Les joueurs</h3><div class="lignes">${l.slice(0, 40).map(x => `<div><span><strong>${esc(x.n)}</strong> <span class="doux">${x.p} partie${x.p > 1 ? 's' : ''}${x.l ? `, ${x.l} fois loup` : ''}</span></span><b>${x.v} victoire${x.v > 1 ? 's' : ''}</b></div>`).join('')}</div></div>
+      <div class="famille"><h3>Les joueurs</h3><div class="lignes">${l.slice(0, 40).map(x => `<button data-joueur="${esc(x.n)}"><span><strong>${esc(x.n)}</strong> <span class="doux">${x.p} partie${x.p > 1 ? 's' : ''}${x.l ? `, ${x.l} fois loup` : ''}</span></span><b>${x.v} victoire${x.v > 1 ? 's' : ''}</b>${ic('avant')}</button>`).join('')}</div><button class="b s fin" data-a="badges">Voir tous les badges</button></div>
       <div class="famille"><h3>Les camps</h3><div class="lignes">${Object.entries(camps).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><span>${C[k]}</span><b>${v}</b></div>`).join('')}</div></div>
       <div class="famille"><h3>Dernières parties</h3><div class="lignes">${h.slice(0, 12).map(p => `<div><span>${new Date(p.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, ${p.j.length} joueurs</span><b>${C[p.g]}</b></div>`).join('')}</div></div>
       <button class="b t" data-a="effacer">Effacer le palmarès</button>` : '<p>Aucune partie terminée pour l’instant. Les victoires de chacun s’afficheront ici.</p><button class="b" data-a="mode">Lancer une partie</button>'}`;
-    vue.onclick = async e => { const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return history.back(); if (a.dataset.a === 'mode') return app.aller(app.salon ? 'salon' : 'mode'); if (a.dataset.a === 'zero') { if (await demander('Remettre les scores à zéro ?', 'Les points de la soirée seront effacés. Le reste du palmarès est gardé.', 'Effacer les points', 'Annuler', true)) { oublier('soiree'); VUES.palmares(); } return; } if (await demander('Effacer le palmarès ?', 'Toutes les parties enregistrées sur ce téléphone seront perdues.', 'Effacer le palmarès', 'Annuler', true)) { oublier('palmares'); VUES.palmares(); } };
+    vue.onclick = async e => { const j = e.target.closest('[data-joueur]'); if (j) return ficheStats(j.dataset.joueur); const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return history.back(); if (a.dataset.a === 'badges') return app.aller('badges'); if (a.dataset.a === 'mode') return app.aller(app.salon ? 'salon' : 'mode'); if (a.dataset.a === 'zero') { if (await demander('Remettre les scores à zéro ?', 'Les points de la soirée seront effacés. Le reste du palmarès est gardé.', 'Effacer les points', 'Annuler', true)) { oublier('soiree'); VUES.palmares(); } return; } if (await demander('Effacer le palmarès ?', 'Toutes les parties enregistrées sur ce téléphone seront perdues.', 'Effacer le palmarès', 'Annuler', true)) { oublier('palmares'); VUES.palmares(); } };
+  },
+
+  // Tous les badges, et qui les a le plus souvent reçus.
+  badges() {
+    const h = lire('palmares', []), n = {}; for (const p of h) for (const j of p.j) for (const b of j.b || []) { const c = cleNom(j.n) || j.n, x = (n[b] ||= {})[c] ||= { n: j.n, q: 0 }; x.q++; }
+    const chef = id => { const l = Object.values(n[id] || {}).sort((a, b) => b.q - a.q); return l.length ? `${l[0].n}, ${l[0].q} fois` : ''; };
+    vue.innerHTML = `${entete('Les badges')}<p>À la fin d’une partie, chacun peut en recevoir deux.</p><ul class="collection grande">${Object.entries(BADGES).map(([id, b]) => `<li class="${n[id] ? '' : 'vide'}">${sceau(id)}<div><b>${esc(b.nom)}</b><span>${esc(b.txt)}</span>${chef(id) ? `<em>${esc(chef(id))}</em>` : ''}</div></li>`).join('')}</ul>`;
+    vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
   },
 
   // ---------- Réglages ----------
@@ -442,19 +462,18 @@ const VUES = {
       ${choixDe('ambiance', 'Ambiance de nuit', '', Object.entries(AMBIANCES))}
       ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}
       <div class="reglage" data-sans-reseau ${horsLigne ? '' : 'hidden'}><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix et toutes les ambiances.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
-      <div class="reglage" data-installer hidden><b>Installer sur le téléphone</b><span>Le jeu s’ouvre en plein écran, comme une application.</span><button class="b s fin" data-a="installer">Installer Hurlelune</button></div>
+      <div class="reglage"><b>L’appli</b><span>${aProposer() ? 'Mets Hurlelune sur ton écran d’accueil. Le jeu s’ouvre en plein écran.' : 'Fais-la passer à quelqu’un avec un QR code.'}</span><button class="b s fin" data-a="installer">${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div>
       </div><button class="b t" data-a="credits">Crédits</button>`;
-    if (invite) $('[data-installer]', vue).hidden = false;
     vue.oninput = e => { const v = e.target.dataset.vol; if (v) app.regler(v, +e.target.value); };
     brancherReglages(async (a, b) => {
       if (a === 'retour') { vue.oninput = null; return history.back(); }
       if (a === 'credits') return app.aller('credits');
-      if (a === 'installer' && invite) { invite.prompt(); const c = await invite.userChoice; if (c.outcome === 'accepted') { invite = null; $('[data-installer]', vue).hidden = true; } return; }
+      if (a === 'installer') return app.aller('installer');
       if (a === 'hors') { b.disabled = true; const c = $('.charge', vue), t = $('[data-hors]', vue); c.hidden = false; try { await toutTelecharger(x => { c.firstChild.style.width = `${Math.round(x * 100)}%`; }); t.textContent = 'Tout est sur le téléphone. Tu peux couper internet.'; b.hidden = true; } catch { t.textContent = 'Téléchargement interrompu. Vérifie ta connexion, puis réessaie.'; b.disabled = false; } }
     });
   },
   credits() {
-    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Silhouettes : Lorc, Delapouite, Skoll, DarkZaitzev, Caro Asercion, Cathelineau, Willdabeast et les contributeurs de game-icons.net, licence CC BY 3.0, recadrées et recolorées.</p><p>Voix : synthèse Supertonic 3 de Supertone (code MIT, modèle OpenRAIL-M).</p><p>Polices : Grenze Gotisch (Omnibus-Type) et Alegreya Sans (Huerta Tipográfica), licence OFL.</p><p>Bruitages et ambiances : de vrais enregistrements, venus surtout de Freesound. En CC0 : killyourpepe, Anthousai, U.S. Fish &amp; Wildlife Service, jsbarrett, dwareing, icuttv, adneonlux, rayjensen, klangfabrik, bajko, 16FThumaF, JarredGibb, AlaskaRobotics, LampEight, daveincamas, Rob Marion, AntumDeluge, NachtmahrTV, life_interconnected, vibe_crc, justingregoire, felix.blume, maphill, Zepp2010, bananplyte, Department64, aroth4. En CC BY 3.0 : newagesoup, AGFX, soundmary, inchadney, soundbytez, TheSoundcatcher, Jonathan Shaw (InspectorJ), juskiddink, matucha, 3bagbrew, phonoflora, Tomlija, Bosk1. En CC BY 4.0 : Morris Gevirtz.</p><p>Flûte, harpe, psaltérion, gong, grelots, carillon et cliquetis de la roue : Versilian Community Sample Library (CC0).</p><p>QR code : uqr d’Anthony Fu, d’après Project Nayuki (MIT).</p><p>Textes, décors et musique : créés pour Hurlelune.</p></div>`;
+    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Silhouettes : Lorc, Delapouite, Skoll, DarkZaitzev, Caro Asercion, Cathelineau, Willdabeast et les contributeurs de game-icons.net, licence CC BY 3.0, recadrées et recolorées.</p><p>Lecture des QR codes : jsQR de Cosmo Wolfe, licence Apache 2.0.</p><p>Voix : synthèse Supertonic 3 de Supertone (code MIT, modèle OpenRAIL-M).</p><p>Polices : Grenze Gotisch (Omnibus-Type) et Alegreya Sans (Huerta Tipográfica), licence OFL.</p><p>Bruitages et ambiances : de vrais enregistrements, venus surtout de Freesound. En CC0 : killyourpepe, Anthousai, U.S. Fish &amp; Wildlife Service, jsbarrett, dwareing, icuttv, adneonlux, rayjensen, klangfabrik, bajko, 16FThumaF, JarredGibb, AlaskaRobotics, LampEight, daveincamas, Rob Marion, AntumDeluge, NachtmahrTV, life_interconnected, vibe_crc, justingregoire, felix.blume, maphill, Zepp2010, bananplyte, Department64, aroth4. En CC BY 3.0 : newagesoup, AGFX, soundmary, inchadney, soundbytez, TheSoundcatcher, Jonathan Shaw (InspectorJ), juskiddink, matucha, 3bagbrew, phonoflora, Tomlija, Bosk1. En CC BY 4.0 : Morris Gevirtz.</p><p>Flûte, harpe, psaltérion, gong, grelots, carillon et cliquetis de la roue : Versilian Community Sample Library (CC0).</p><p>QR code : uqr d’Anthony Fu, d’après Project Nayuki (MIT).</p><p>Textes, décors et musique : créés pour Hurlelune.</p></div>`;
     vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
   },
 };
@@ -462,6 +481,16 @@ const VUES = {
 // Chaque écran passe par la même relecture typographique.
 for (const k in VUES) { const f = VUES[k]; VUES[k] = function () { f.call(this); soigner(vue); }; }
 
+// Les statistiques d'un joueur, sur ce téléphone.
+function ficheStats(nom) {
+  const s = statistiques(lire('palmares', []), nom, n => cleNom(n) || n), pc = (a, b) => (b ? Math.round((a / b) * 100) : 0), b = Object.keys(BADGES).filter(k => s.badges[k]).sort((x, y) => s.badges[y] - s.badges[x]), C = { village: 'Au village', loups: 'Avec les loups', solo: 'Seul' };
+  const f = feuille(`<h2>${esc(nom)}</h2><div class="chiffres"><div><b>${s.n}</b><span>partie${s.n > 1 ? 's' : ''}</span></div><div><b>${pc(s.v, s.n)} %</b><span>gagnées</span></div><div><b>${pc(s.s, s.n)} %</b><span>finies en vie</span></div></div>
+    <div class="camps">${Object.entries(s.camps).filter(([, x]) => x[1]).map(([k, [v, n]]) => `<div class="${k}"><span>${C[k]}</span><i><u style="width:${pc(v, n)}%"></u></i><b>${v} sur ${n}</b></div>`).join('')}</div>
+    ${s.carte ? `<p class="carte-fetiche">${med(s.carte)}<span>Carte la plus reçue<b>${esc(ROLES[s.carte].nom)}, ${s.cartes[s.carte]} fois</b></span></p>` : ''}
+    ${s.record > 1 ? `<p>${s.serie > 1 ? `${s.serie} victoires d’affilée en ce moment. ` : ''}Record : ${s.record} victoires d’affilée.</p>` : ''}
+    ${b.length ? `<ul class="collection">${b.map(k => `<li>${sceau(k)}<div><b>${esc(BADGES[k].nom)}</b><span>${s.badges[k]} fois</span></div></li>`).join('')}</ul>` : '<p class="doux">Pas encore de badge.</p>'}<button class="b" data-ok>Fermer</button>`);
+  $('[data-ok]', f).onclick = () => fermerFeuille();
+}
 // ---------- Joueurs : prononciation, ordre, tables ----------
 const SOURCE = { narrateur: '', micro: 'enregistré au micro', telephone: 'voix du téléphone' };
 const rangee = (j, i) => { const s = SOURCE[app.son.sourceNom(j)], connu = app.son.pistes[NARRATEURS[app.reglages.voix].piste + '-noms'] || app.son.perso.has(cleNom(j)); return `<li data-i="${i}"><span class="poignee" aria-hidden="true">${ic('poignee')}</span><span class="rg">${i + 1}</span><button class="nm" data-fiche="${i}">${esc(j)}<small>${app.ia.includes(j) ? 'joueur IA' : connu ? s : ''}</small></button><button class="rond" data-son="${i}" aria-label="Écouter ${esc(j)}">${ic('son')}</button><button class="rond" data-oter="${i}" aria-label="Retirer ${esc(j)}">${ic('croix')}</button></li>`; };
@@ -556,8 +585,29 @@ async function toutTelecharger(avance) {
   for (const [p, l] of lots) { await app.son.lot(p, l); avance(++k / total); }
   for (const u of sons) { const r = await fetch(u); if (!r.ok) throw new Error(u); await r.arrayBuffer(); avance(++k / total); }
 }
-let invite = null, horsLigne = false;   // proposés seulement là où ils marchent vraiment
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; const d = $('[data-installer]'); if (d) d.hidden = false; });
+let horsLigne = false;   // proposé seulement là où ça marche vraiment
+// L'encart sous « Rejoindre » : facultatif, on peut très bien jouer dans le navigateur.
+const proposer = () => (vientDInstaller() ? '<div class="encart"><p><b>C’est installé.</b> Ouvre Hurlelune depuis ton écran d’accueil : ta place t’attend. Ou continue ici.</p></div>'
+  : !aProposer() ? '' : `<div class="encart"><img src="icones/icone-192.png" alt="" width="52" height="52"><p><b>Mets l’appli sur ton téléphone</b>Plein écran, et sous la main pour la prochaine partie.</p><button class="b s fin" data-installer>${ic('telephone')} Installer</button></div>`);
+app.proposer = proposer;
+const copier = () => (etapes().ailleurs && navigator.clipboard ? `<button class="b s fin" data-copier>Copier le lien, pour l’ouvrir dans ${etapes().ailleurs}</button>` : '');
+async function copierLien(l) { try { await navigator.clipboard.writeText(l); avis('Lien copié.'); } catch { avis('Impossible de copier. Appuie longtemps sur l’adresse de la page.'); } }
+// Un bouton quand le navigateur sait le faire, sinon les étapes à suivre.
+async function installer() {
+  if (enUnBouton()) { await demanderInstallation(); return; }
+  const lien = location.origin + location.pathname.replace(/index\.html$/, '') + (app.codeLu ? '#r=' + app.codeLu : '#appli');
+  const f = feuille(`<h2>Installer l’appli</h2>${listeEtapes()}${app.codeLu ? '<p class="doux">Ensuite, ouvre Hurlelune depuis ton écran d’accueil : il te ramène dans cette partie. S’il ne la retrouve pas, touche « Rejoindre une partie ».</p>' : ''}${IOS && app.codeLu ? '<p class="doux"><b>Tu l’as déjà ?</b> Ouvre-la, touche « Rejoindre une partie » et vise le même QR code.</p>' : ''}${copier()}<button class="b" data-ok>C’est compris</button>`);
+  f.onclick = e => { if (e.target.closest('[data-copier]')) return copierLien(lien); if (e.target.closest('[data-ok]')) fermerFeuille(); };
+}
+app.installer = installer;
+suivre(() => { const d = $('[data-proposer]'); if (d) { d.innerHTML = proposer(); soigner(d); } if (['accueil', 'installer'].includes(app.ou) && !feuilleOuverte()) VUES[app.ou](); });
+async function lireQR() {
+  let arreter = null; const f = feuille('<h2>Scanner le QR code</h2><div class="viseur"><video playsinline muted></video></div><p class="grand">Vise le QR code affiché sur l’autre téléphone.</p><button class="b s" data-non>Annuler</button>', { fermer: () => { if (arreter) arreter(); arreter = null; } }); $('[data-non]', f).onclick = () => fermerFeuille();
+  try {
+    const a = await scanner($('video', f), t => { const m = /[#&]r=([^&]+)/.exec(t), c = lireCode(m ? decodeURIComponent(m[1]) : t); if (!c) return false; app.codeLu = c; fermerFeuille(true); if (navigator.vibrate) navigator.vibrate(30); VUES.rejoindre(); const n = $('[name=nom]', vue); if (n && !n.value) n.focus(); return true; });
+    if (f.isConnected) arreter = a; else a();
+  } catch { if (f.isConnected) fermerFeuille(true); avis('La caméra est bloquée. Autorise-la dans les réglages du navigateur, ou tape le code écrit sous le QR code.', 5000); }
+}
 
 // ---------- Démarrage ----------
 $('#disque-lune').innerHTML = LUNE; $('#decor').innerHTML = DECOR; if (!$('#ciel-fete')) { const c = document.createElement('canvas'); c.id = 'ciel-fete'; $('#decor').before(c); }
@@ -582,12 +632,15 @@ function codeScanne() {
   history.replaceState(history.state, '', location.pathname + location.search); if (app.invite && app.invite.code === code && app.jeu) return true;
   if (app.salon && app.salon.code === code) { avis('C’est ta propre salle : les autres scannent ce code.'); return true; }
   if (app.jeu) { app.jeu.quitter(); app.jeu = null; } if (app.invite) { app.invite.partir(); app.inviteFini(); }
+  const s = salleRetenue(); if (!s || s.code !== code) retenirSalle(code);   // l'appli installée depuis cette page saura où aller
   app.codeLu = code; app.aller('rejoindre'); const g = inviteEnCours(); if (g && g.code === code) app.entrerSalle(g.nom, g); return true;
 }
-addEventListener('hashchange', codeScanne);
+addEventListener('hashchange', () => { if (!codeScanne()) versAppli(); });
+// #appli : le QR code qui sert à installer le jeu, sans partie.
+function versAppli() { if (!/^#appli/.test(location.hash)) return false; history.replaceState(history.state, '', location.pathname + location.search); if (app.ou === 'jeu') return true; app.aller('installer'); return true; }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.pause(true); else app.son.taire(); } else if (effacerNotifs(), relier(), app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.veiller(); });
 addEventListener('beforeunload', () => app.son.taire());
 app.aller('accueil', true);
-if (!codeScanne()) { const g = inviteEnCours(); if (g) { app.codeLu = g.code; app.aller('rejoindre'); app.entrerSalle(g.nom, g); } else if (salleRecente(600e3) && !partieEnCours()) { app.ouvrirSalon(); app.aller('salon'); } }   // page rechargée en pleine partie
+if (!codeScanne() && !versAppli()) { const g = inviteEnCours(); if (g) { app.codeLu = g.code; app.aller('rejoindre'); app.entrerSalle(g.nom, g); } else if (salleRecente(600e3) && !partieEnCours()) { app.ouvrirSalon(); app.aller('salon'); } else if (installee() && !partieEnCours()) { const s = salleRetenue(); if (s) { app.codeLu = s.code; app.aller('rejoindre'); if (s.nom && s.id) app.entrerSalle(s.nom, s); } } }   // page rechargée en pleine partie, ou appli ouverte juste après l'avoir installée
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { horsLigne = true; const d = $('[data-sans-reseau]'); if (d) d.hidden = false; }).catch(() => {});
 window.hurlelune = app; guetterMinuit(app);

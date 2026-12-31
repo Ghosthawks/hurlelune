@@ -4,9 +4,9 @@
 
 Icônes de [game-icons.net](https://game-icons.net), licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.fr). Elles sont recadrées, recolorées et posées sur un disque ; celle des Sœurs combine deux fois la même icône.
 
-- Lorc : angel-wings, backstab, beard, beer-stein, black-hand-shield, burning-tree, candle-holder, candle-light, crossed-swords, crystal-ball, cupidon-arrow, cursed-star, duality-mask, footprint, gavel, hood, laurel-crown, paw-print, prayer, puppet, raven, ringing-bell, semi-closed-eye, sharp-lips, visored-helm, werewolf, wolf-head, wolf-howl
-- Delapouite : ample-dress, bear-head, biceps, bread, castle, church, farmer, flute, holy-water, jester-hat, neck-bite, old-lantern, raccoon-head, razor, river, robber, scroll-quill, sherlock-holmes, sitting-dog, three-friends, throne-king, trumpet-flag
-- Skoll : evil-eyes, goat, hearts, musket
+- Lorc : angel-wings, backstab, beard, beer-stein, black-hand-shield, burning-tree, candle-holder, candle-light, crossed-swords, crystal-ball, cupidon-arrow, cursed-star, domino-mask, duality-mask, flying-flag, footprint, gavel, ghost, hood, laurel-crown, linked-rings, magnifying-glass, paw-print, prayer, puppet, raven, ringing-bell, semi-closed-eye, sharp-lips, third-eye, trophy, visored-helm, werewolf, wolf-head, wolf-howl
+- Delapouite : ample-dress, bear-head, biceps, bread, castle, church, farmer, flute, health-potion, heart-wings, holy-water, imperial-crown, injustice, invisible, jester-hat, neck-bite, old-lantern, podium, raccoon-head, razor, river, robber, scroll-quill, sherlock-holmes, sitting-dog, spy, three-friends, throne-king, trumpet-flag
+- Skoll : bullseye, evil-eyes, goat, hearts, musket
 - DarkZaitzev : apothecary, hooded-assassin
 - Caro Asercion : fox
 - Badges (contributeurs) : spade
@@ -50,6 +50,7 @@ Licences : [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr), [CC
 ## Programmes
 
 - QR code : [uqr](https://github.com/unjs/uqr) d'Anthony Fu, d'après le générateur de Project Nayuki (licence MIT)
+- Lecture d'un QR code sur iPhone : [jsQR](https://github.com/cozmo/jsQR) de Cosmo Wolfe (licence Apache 2.0, texte complet dans `js/jsqr-licence.txt`)
 
 ## Le reste
 
