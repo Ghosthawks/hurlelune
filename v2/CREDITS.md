@@ -42,7 +42,8 @@ Montés par `outils/fabriquer_sons.py` (coupés, égalisés, mélangés, parfois
 - Volets : Jonathan Shaw (InspectorJ, CC BY 3.0), LampEight (CC0). Porte : « Large wood door Knocking » de aroth4 (CC0)
 - Coup de feu : Rob Marion (CC0), bananplyte (CC0). Rire : AntumDeluge (CC0). Écriture : NachtmahrTV (CC0)
 - Horloge : « clock_tick_close.wav » de life_interconnected (CC0). Potion : « pouring_water_in_glass2.wav » de vibe_crc (CC0), « WATER_INTO_GLASS_CLOSE_01.wav » de justingregoire (CC0)
-- Flûte, harpe, psaltérion, gong, et le cliquetis de la roue : [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0), enregistrés note à note. La musique a été écrite pour Hurlelune.
+- Feux d’artifice et compte à rebours : daveincamas et soundmary (CC0), cloche de JarredGibb (CC0), foule d’AlaskaRobotics (CC0)
+- Flûte, harpe, psaltérion, gong, grelots, carillon, et le cliquetis de la roue : [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0), enregistrés note à note. La musique a été écrite pour Hurlelune.
 
 Licences : [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.fr), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr).
 

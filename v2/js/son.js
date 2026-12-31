@@ -1,6 +1,7 @@
 // Le narrateur, les ambiances et les bruitages (Web Audio).
 import { LIGNES } from './lignes.js';
 import { nomRole } from './roles.js';
+import { CONTES } from './contes.js';
 import { lireNoms, garderNom, effacerNom } from './stockage.js';
 
 export const cleNom = s => s.replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -12,6 +13,8 @@ export const NARRATEURS = {
 export const AMBIANCES = { hasard: 'Surprise', foret: 'Forêt', feu: 'Feu de camp', pluie: 'Pluie', orage: 'Orage', vent: 'Vent d’hiver', marais: 'Marais', mystere: 'Musique', aucune: 'Silence' };
 export const FONDS = Object.keys(AMBIANCES).filter(k => !['hasard', 'aucune'].includes(k));   // « Surprise » en change chaque nuit
 
+// Chaque soirée à thème a sa propre piste : ses phrases (an_…) et son conte.
+const PISTE_DE_FETE = { an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
 const AVANCE = 480, AVANCE_FX = 360;   // le temps que le message arrive partout avant l'heure dite (ms)
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
@@ -94,7 +97,7 @@ export class Son {
   async clipNom(p, cle) { const c = p.clips[cle], d = await this.lot(p, cle[0]); return this.decoder(p.nom + '/' + cle, () => d.slice(c[0], c[0] + c[1]), c[2]); }
   async catalogue() { return this.liste || (this.liste = await (await fetch('audio/sons.json')).json()); }
   // mj : les phrases dites quand un maître du jeu tient le seul téléphone.
-  async charger(narrateur, avance, noms = [], mj = false) {
+  async charger(narrateur, avance, noms = [], mj = false, fete = '') {
     const n = NARRATEURS[narrateur].piste; let voix = 0, lots = 0;
     const maj = () => { if (avance) avance(Math.min(1, voix * 0.8 + lots * 0.2)); };
     const lire = this.piste(n, (r, t) => { voix = r / t; maj(); });
@@ -102,7 +105,7 @@ export class Son {
       const l = [...new Set(noms.map(cleNom).filter(c => p.clips[c]).map(c => c[0]))]; let k = 0;
       await Promise.allSettled(l.map(x => this.lot(p, x).then(() => { lots = ++k / l.length; maj(); }))); lots = 1; maj();
     });
-    const r = await Promise.allSettled([lire, appeler, mj ? this.piste(n + '-mj') : null]);
+    const r = await Promise.allSettled([lire, appeler, mj ? this.piste(n + '-mj') : null, fete ? this.piste(n + '-' + fete) : null]);
     if (r[0].status === 'fulfilled') this.piste(n + '-plus').catch(() => {});   // le reste arrive pendant la partie
     return r[0].status === 'fulfilled';
   }
@@ -117,8 +120,7 @@ export class Son {
   }
   async clip(piste, id) {
     let p = piste, c = p && p.clips[id];
-    if (!c && p && id.startsWith('mj_')) { p = await this.piste(p.nom + '-mj').catch(() => null); c = p && p.clips[id]; }
-    if (!c && p && /^(c\d+_|g_|ga_|regles)/.test(id)) { p = await this.piste(p.nom + '-plus').catch(() => null); c = p && p.clips[id]; }   // contes, fiches et règles : une seconde piste
+    if (!c && p && suiteDe(id)) { p = await this.piste(p.nom + suiteDe(id)).catch(() => null); c = p && p.clips[id]; }   // contes, fiches, règles, maître du jeu, fêtes : d'autres pistes
     return c ? this.decoder(p.nom + '/' + id, () => p.data.slice(c[0], c[0] + c[1]), c[2]) : null;
   }
 
@@ -151,7 +153,7 @@ export class Son {
     }
     return null;
   }
-  reference(p, id) { const q = p && (p.clips[id] ? p : this.pistes[p.nom + (id.startsWith('mj_') ? '-mj' : '-plus')]), c = q && q.clips[id]; return c ? { c: id, d: c[2] / 1000 } : null; }
+  reference(p, id) { const q = p && (p.clips[id] ? p : this.pistes[p.nom + (suiteDe(id) || '-plus')]), c = q && q.clips[id]; return c ? { c: id, d: c[2] / 1000 } : null; }
   persoTampon(cle) {
     const e = this.perso.get(cle), b = this.ctx.createBuffer(1, e.d.length, e.sr); b.copyToChannel(e.d, 0); return { b, s: b.duration, vrai: 1 };
   }

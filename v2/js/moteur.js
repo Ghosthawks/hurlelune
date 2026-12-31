@@ -4,8 +4,9 @@
 import { DEFIS, besoin, THEMES, PHRASES, JACQUES } from './defis.js';
 import { ROLES, NOMS_DE_NUIT, nomRole, texteDe, cartesNecessaires, totalCartes } from './roles.js';
 import { CONTES, idConte } from './contes.js';
+import { FETES } from './fetes.js';
 
-export const VERSION_MOTEUR = 7;
+export const VERSION_MOTEUR = 8;
 
 export function hasard(graine) {
   let a = graine >>> 0;
@@ -31,6 +32,7 @@ export const OPTIONS = {
   debat: 180,            // secondes, 0 = libre
   parole: 0,             // secondes par joueur avant le débat, 0 = non
   evenements: false,     // un événement surprise chaque matin à partir du deuxième jour
+  fete: '',              // soirée à thème : 'an', 'halloween', 'noel', 'amour'. Elle apporte son conte, et un événement à elle le deuxième jour
   assis: true,           // les prénoms suivent l'ordre de la table (sinon, pas d'indice sur les voisins)
   indices: 'premier',    // 'premier' : un indice flou au premier matin ; 'toujours' : chaque matin ; 'jamais'
   defis: true,           // un mini-jeu, tout le village ensemble, pour mériter l'indice
@@ -50,7 +52,24 @@ export const EVENEMENTS = {
   urne: { nom: 'Vote secret', txt: 'Chacun vote en secret sur le téléphone.' },
   piece: { nom: 'Pile ou face', txt: 'Le condamné a une chance sur deux d’être gracié.' },
   somnambule: { nom: 'La Voyante parle en dormant', txt: 'Demain, tout le village saura quelle carte elle a vue.' },
+  // Les soirées à thème. « comme » : la règle qui s'applique. Sans « comme », c'est au village de jouer le jeu.
+  an_douze: { fete: 'an', comme: 'hate', nom: 'Les douze coups', txt: 'Le débat ne durera qu’une minute.' },
+  an_voeux: { fete: 'an', nom: 'Les bons vœux', txt: 'Avant le vote, chacun souhaite la bonne année à celui qu’il soupçonne le plus.' },
+  an_artifice: { fete: 'an', comme: 'chiens', nom: 'Le feu d’artifice', txt: 'La nuit prochaine, il fera trop clair : les loups ne dévoreront personne.' },
+  an_resolution: { fete: 'an', nom: 'La bonne résolution', txt: 'Aujourd’hui, personne ne dit le mot « loup ». Celui qui l’oublie a un gage.' },
+  hw_sort: { fete: 'halloween', comme: 'piece', nom: 'Un bonbon ou un sort', txt: 'Le condamné a une chance sur deux d’être gracié.' },
+  hw_masques: { fete: 'halloween', comme: 'urne', nom: 'Le bal des masques', txt: 'Aujourd’hui, chacun vote en secret.' },
+  hw_monstres: { fete: 'halloween', comme: 'lune', nom: 'La nuit des monstres', txt: 'La nuit prochaine, la meute dévore deux proies.' },
+  hw_peur: { fete: 'halloween', nom: 'Même pas peur', txt: 'Pendant le débat, celui qui rit a perdu : il a un gage.' },
+  nl_treve: { fete: 'noel', comme: 'chiens', nom: 'La trêve de Noël', txt: 'La nuit prochaine, les loups ne dévoreront personne.' },
+  nl_cadeau: { fete: 'noel', comme: 'cadeau', nom: 'Un paquet sous le sapin', txt: 'Le village reçoit un indice, sans mini-jeu.' },
+  nl_douce: { fete: 'noel', nom: 'Douce nuit', txt: 'Aujourd’hui, on débat en chuchotant.' },
+  nl_pardon: { fete: 'noel', comme: 'treve', nom: 'Le jour du pardon', txt: 'Personne ne sera condamné aujourd’hui.' },
+  am_compliment: { fete: 'amour', nom: 'Les compliments', txt: 'Avant d’accuser quelqu’un, il faut lui faire un compliment.' },
+  am_secret: { fete: 'amour', comme: 'urne', nom: 'L’admirateur secret', txt: 'Aujourd’hui, chacun vote en secret.' },
+  am_chagrin: { fete: 'amour', comme: 'remords', nom: 'Chagrin d’amour', txt: 'Si le condamné est innocent, le village vote encore.' },
 };
+const regleDe = e => (EVENEMENTS[e] && EVENEMENTS[e].comme) || e;
 
 export const QUESTIONS = {
   nombre: 'Est-ce qu’il reste au moins deux loups en vie ?',
@@ -141,6 +160,7 @@ export function* partie(cfg) {
   };
   const oublierHier = p => { if ('dernier' in p.etat) p.etat.dernier = null; if (p.etat.hier) p.etat.hier = []; };
   const nomLeurre = () => leurres[leurreSuivant++ % leurres.length];
+  const fete = FETES[opts.fete] || null, ditFete = quand => (fete && G.n === 1 ? [{ p: 350 }, `${fete.p}_${quand}`] : []);   // la première nuit et le premier matin ont un mot de plus
 
   // « qui » dit au maître du jeu qui a les yeux ouverts.
   const avec = function* (g, qui) { let e = g.next(); while (!e.done) e = g.next(yield { ...e.value, qui }); return e.value; };
@@ -313,7 +333,7 @@ export function* partie(cfg) {
     note(FINS[w]);
     yield S('fin', {
       gagnant: w, vainqueurs: gagnants(w),
-      dit: ['fin_' + w, { p: 700 }, ...(loups.length ? [loups.length > 1 ? 'les_loups' : 'le_loup', ...enListe(loups)] : []), { p: 500 }, 'merci'],
+      dit: ['fin_' + w, { p: 700 }, ...(loups.length ? [loups.length > 1 ? 'les_loups' : 'le_loup', ...enListe(loups)] : []), { p: 500 }, ...(fete ? [`${fete.p}_fin`, { p: 400 }] : []), 'merci'],
       joueurs: J.map(p => ({ i: p.i, nom: p.nom, carte: p.carte, role: p.role, camp: camp(p), loup: p.loup, infecte: p.infecte, vivant: p.vivant, fin: p.fin || null, amour: p.amour, charme: p.charme, contrat: p.gagne, flair: p.soupcons.length ? [p.soupcons.reduce((a, x) => a + x[1], 0), p.soupcons.length] : null })),
       journal: G.journal, nuits: G.n, centre,
     });
@@ -666,14 +686,14 @@ export function* partie(cfg) {
   // Passage 0 : la distribution des cartes. 1 : le tour de la nuit. 2 : le second tour, plus court.
   const duree = passage => (passage === 2 ? Math.max(8, Math.round(opts.temps * 0.7)) : passage === 1 ? opts.temps : Math.max(10, opts.temps) + (compo.voleur || compo.chienloup ? 5 : 0));
   // Les contes : une phrase par joueur, qui continuent d'une nuit à l'autre.
-  const recit = !tour || !opts.contes ? [] : (cfg.contes && cfg.contes.length ? cfg.contes : melanger(CONTES.map((_, i) => i), hasard((cfg.graine ^ 0x51ED270B) >>> 0))).flatMap(c => CONTES[c].l.map((_, k) => idConte(c, k)));
+  const recit = !tour || !opts.contes ? [] : (cfg.contes && cfg.contes.length ? cfg.contes : melanger(CONTES.map((_, i) => i).filter(i => !CONTES[i].fete), hasard((cfg.graine ^ 0x51ED270B) >>> 0))).flatMap(c => CONTES[c].l.map((_, k) => idConte(c, k)));
   const debit = opts.temps >= 30 ? 3 : opts.temps >= 15 ? 2 : 1; let phrase = 0;   // assez de phrases pour suivre l'histoire, assez peu pour finir à temps
   const MORDU = { role: 'loup', titre: 'Tu as été mordu', txt: 'Tu joues maintenant avec les loups. Tu gardes ta carte, mais ton camp a changé.' };
 
   function* nuitEnTour() {
     const premiere = G.n === 1;
     const longue = premiere || opts.consignes === 'completes', consigne = ensemble ? (longue ? 'chacun1' : 'chacun') : chacun ? (longue ? 'chacun_tour1' : 'chacun_tour') : longue ? 'tour1' : 'tour';
-    yield S('voix', { nuitTombe: 1, dit: [premiere ? 'nuit1' : 'nuit', { p: 300 }, consigne], titre: premiere ? 'Première nuit' : `Nuit ${G.n}`, txt: chacun ? 'Fermez les yeux. Votre téléphone vibrera quand ce sera à vous.' : 'Fermez les yeux. Attendez votre prénom.' });
+    yield S('voix', { nuitTombe: 1, dit: [premiere ? 'nuit1' : 'nuit', ...ditFete('nuit'), { p: 300 }, consigne], titre: premiere ? 'Première nuit' : `Nuit ${G.n}`, txt: chacun ? 'Fermez les yeux. Votre téléphone vibrera quand ce sera à vous.' : 'Fermez les yeux. Attendez votre prénom.' });
     if (ensemble) return yield* nuitEnsemble(premiere);
     const table = V(), depart = table.indexOf(auSort(table.filter(p => p.i !== G.premier))), ordre = [...table.slice(depart), ...table.slice(0, depart)];   // jamais deux nuits de suite le même premier joueur
     G.premier = ordre[0].i;
@@ -827,7 +847,7 @@ export function* partie(cfg) {
   // Les appels : le narrateur réveille chaque rôle, et celui qui est appelé prend le téléphone au centre de la table.
   function* nuitParAppels() {
     const premiere = G.n === 1, jouer = r => (p, dit) => agir[r](p, dit, p.etat);
-    yield S('voix', { nuitTombe: 1, dit: [premiere ? 'nuit1' : 'nuit'], titre: premiere ? 'Première nuit' : `Nuit ${G.n}`, txt: 'Fermez les yeux.' });
+    yield S('voix', { nuitTombe: 1, dit: [premiere ? 'nuit1' : 'nuit', ...ditFete('nuit')], titre: premiere ? 'Première nuit' : `Nuit ${G.n}`, txt: 'Fermez les yeux.' });
     // Une carte héritée est remise en secret à son nouveau propriétaire.
     const recus = G.heritages.splice(0).filter(i => J[i].vivant);
     for (const i of recus) {
@@ -932,17 +952,18 @@ export function* partie(cfg) {
     return bilan;
   }
 
-  function tirerEvenements(q) {
-    const possibles = Object.keys(EVENEMENTS).filter(e => e !== G.dernierEvenement
+  // deFete : seulement les événements de la soirée à thème.
+  function tirerEvenements(q, deFete) {
+    const possibles = Object.keys(EVENEMENTS).filter(id => { const e = regleDe(id), f = EVENEMENTS[id].fete; return (deFete ? f === opts.fete : !f || f === opts.fete) && id !== G.dernierEvenement
       && (e !== 'somnambule' || (opts.revele === 'role' && enJeu('voyante')))
       && (opts.revele !== 'rien' || !['fievre', 'remords'].includes(e))
-      && (e !== 'urne' || opts.vote !== 'secret') && (e !== 'brume' || (opts.vote !== 'secret' && !chacun)) && (e !== 'hate' || opts.debat !== 60));
+      && (e !== 'urne' || opts.vote !== 'secret') && (e !== 'brume' || (opts.vote !== 'secret' && !chacun)) && (e !== 'hate' || opts.debat !== 60); });
     return melanger(possibles, alea).slice(0, q);
   }
 
   // ---------- Les indices du matin ----------
   // Extrêmement flous, et jamais une preuve : de quoi lancer les accusations, sans rien trancher, même à quatre joueurs.
-  function* indice() {
+  function* indice(offert) {
     const A = V(), loups = A.filter(p => p.loup), n = A.length, pistes = []; if (!loups.length) return;
     const ranger = l => l.slice().sort((x, y) => x.i - y.i), citer = l => (l.length > 1 ? `${l.slice(0, -1).map(p => p.nom).join(', ')} et ${l[l.length - 1].nom}` : l[0].nom), tirer = (l, k) => melanger(l, alea).slice(0, k);
     // La meute n'était pas d'accord : trois maisons où elle a failli frapper, ou pas. Ce peut être celle d'un loup.
@@ -958,7 +979,7 @@ export function* partie(cfg) {
     }
     if (!pistes.length) return;
     const x = auSort(pistes.flatMap(p => Array(p.p).fill(p)));
-    if (opts.defis && !(yield* miniJeu(A))) return;
+    if (opts.defis && !offert && !(yield* miniJeu(A))) return;
     G.rappel = x.rappel; note(`Indice du matin : ${x.rappel}`); yield S('voix', { indice: 1, titre: x.titre, txt: x.txt, dit: x.dit });
   }
 
@@ -986,7 +1007,7 @@ export function* partie(cfg) {
 
   // ---------- Le matin ----------
   function* aube({ morts, blesse, marionnette, incendie }) {
-    yield S('voix', { aube: 1, dit: ['aube'], titre: `Jour ${G.n}`, txt: 'Ouvrez les yeux.' });
+    yield S('voix', { aube: 1, dit: ['aube', ...ditFete('aube')], titre: `Jour ${G.n}`, txt: 'Ouvrez les yeux.' });
     if (incendie !== null && !morts.some(m => m.p.i === incendie)) yield S('voix', { titre: `La maison de ${nom(incendie)}`, txt: 'Elle a brûlé cette nuit. Pas de vote aujourd’hui pour ce joueur.', dit: ['incendie', N(incendie), 'incendie2'] });
     if (marionnette !== null && J[marionnette].vivant && !morts.some(m => m.p.i === marionnette)) yield S('voix', { titre: nom(marionnette), voit: 'marionnettiste', txt: 'Sa marionnette est morte à sa place. Ce joueur ne parle plus que par gestes.', dit: ['marionnette', N(marionnette)] });
     if (!morts.length && blesse === null) { yield S('voix', { titre: 'Personne n’est mort', txt: 'La nuit n’a fait aucune victime.', dit: ['rien'] }); note('Personne ne meurt cette nuit.'); }
@@ -1030,12 +1051,14 @@ export function* partie(cfg) {
   function* jour() {
     const chef = G.dictature !== null && J[G.dictature].vivant && J[G.dictature].role === 'dictateur' && !G.honte ? J[G.dictature] : null;
     let ev = G.evenement && G.evenement !== 'aucun' ? G.evenement : null;
+    if (!ev && fete && G.n === 2) ev = tirerEvenements(1, true)[0] || null;
     if (!ev && G.evenement !== 'aucun' && opts.evenements && G.n > 1) ev = tirerEvenements(1)[0] || null;
-    if (chef && !['chiens', 'lune', 'somnambule'].includes(ev)) ev = null;   // ni débat ni vote aujourd'hui : seuls les événements de la nuit ont un sens
+    if (chef && !['chiens', 'lune', 'somnambule'].includes(regleDe(ev))) ev = null;   // ni débat ni vote aujourd'hui : seuls les événements de la nuit ont un sens
     G.dernierEvenement = ev;
     if (ev) {
       note(`Événement : ${EVENEMENTS[ev].nom}.`);
-      yield S('voix', { evenement: ev, titre: EVENEMENTS[ev].nom, txt: EVENEMENTS[ev].txt, dit: ['ev_' + ev] });
+      yield S('voix', { evenement: regleDe(ev), titre: EVENEMENTS[ev].nom, txt: EVENEMENTS[ev].txt, dit: [EVENEMENTS[ev].fete ? ev.replace('_', '_ev_') : 'ev_' + ev], ...(EVENEMENTS[ev].fete ? { fete: opts.fete } : {}) });
+      ev = regleDe(ev); if (ev === 'cadeau') yield* indice(true);
       if (ev === 'chiens') G.chiens = true;
       if (ev === 'lune') G.lune = true;
       if (ev === 'somnambule') G.somnambule = true;
@@ -1251,6 +1274,7 @@ export function* partie(cfg) {
   }
 
   // ---------- Déroulé ----------
+  if (fete) yield S('voix', { fete: opts.fete, ouvre: 1, titre: fete.titre, txt: fete.txt, dit: [`${fete.p}_ouvre`] });
   yield S('voix', { titre: 'Les cartes', txt: chacun ? 'Regardez votre téléphone, et ne montrez votre carte à personne.' : tour ? 'Chacun garde le téléphone le même temps.' : 'Faites passer le téléphone.', dit: [chacun ? 'cartes_c' : tour ? 'cartes_tour' : 'cartes'], cartes: 1 });
   if (tour) {
     if (chacun) yield* vague(J, 0, { libre: 1 }); else for (const p of J) yield* enMain(p, 0, p.i, J[p.i + 1]);

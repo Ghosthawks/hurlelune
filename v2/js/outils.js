@@ -7,6 +7,9 @@ export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const dormir = ms => new Promise(r => setTimeout(r, ms));
 export const corps = document.body;
+// Une typographie soignée : apostrophes courbes, et une espace insécable pour qu'un « ? » ne se retrouve jamais seul à la ligne.
+export const typo = t => t.replace(/'/g, '’').replace(/« /g, '«\u00a0').replace(/ (?=[?!:;»])/g, '\u00a0').replace(/(\d) (?=(?:s|min)\b)/g, '$1\u00a0');
+export function soigner(racine) { const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = typo(n.data); if (t !== n.data) n.data = t; } return racine; }
 
 const T = {
   retour: '<path d="M15 5l-7 7 7 7"/>', pause: '<path d="M9 5v14M15 5v14"/>', croix: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', moins: '<path d="M5 12h14"/>',
@@ -24,9 +27,11 @@ export function med(id, q) {
   return `<span class="med ${c}" aria-hidden="true"><svg viewBox="-90 -90 692 692"><circle cx="256" cy="256" r="340"/><g>${ICONES[i] || ''}</g></svg>${q > 1 ? `<em>${q}</em>` : ''}</span>`;
 }
 
+// Quand le ciel change, l'écran réapparaît en douceur : jamais un texte sombre sur un fond qui n'a pas fini de s'éclaircir.
+let virage;
 export function ciel(nom, lune) {
   if (nom && corps.dataset.ciel !== nom) {
-    corps.dataset.ciel = nom;
+    corps.dataset.ciel = nom; corps.classList.remove('vire'); void corps.offsetWidth; corps.classList.add('vire'); clearTimeout(virage); virage = setTimeout(() => corps.classList.remove('vire'), 600);
     const m = $('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(corps).getPropertyValue('--fond').trim();
   }
   if (lune) corps.dataset.lune = lune;
@@ -39,28 +44,39 @@ addEventListener('click', e => { if (performance.now() < gel.fin) { e.stopImmedi
 
 let minuteur;
 export function avis(texte, ms = 2600) {
-  const a = $('#avis'); a.textContent = texte; a.classList.add('vu'); clearTimeout(minuteur); minuteur = setTimeout(() => a.classList.remove('vu'), ms);
+  const a = $('#avis'); a.textContent = typo(texte); a.classList.add('vu'); clearTimeout(minuteur); minuteur = setTimeout(() => a.classList.remove('vu'), Math.max(ms, 1500 + texte.length * 60));   // le temps de le lire
 }
 
 let fermeture = null, avant = null;
 export function feuille(html, { brancher, fermer, verrou } = {}) {
-  const f = $('#feuille'); avant = document.activeElement;
-  f.innerHTML = `<div class="papier" role="dialog" aria-modal="true">${html}</div>`; f.hidden = false; fermeture = fermer || null;
+  const f = $('#feuille'); if (f.hidden) avant = document.activeElement;
+  f.innerHTML = `<div class="papier" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; f.hidden = false; fermeture = fermer || null; f.dataset.verrou = verrou ? 1 : '';
+  const p = soigner(f.firstChild), titre = $('h2', p); if (titre) { titre.id = 'titre-feuille'; p.setAttribute('aria-labelledby', titre.id); } derriere(true);
   f.onclick = e => { if (e.target === f && !verrou) fermerFeuille(); };
-  geler(); if (brancher) brancher(f.firstChild);
-  const b = $('button, input', f); if (b && !('ontouchstart' in window)) b.focus();
-  return f.firstChild;
+  geler(); if (brancher) brancher(p);
+  const b = $('[data-doux]', p) || $('button, input', p); if (!p.contains(document.activeElement)) (b && !('ontouchstart' in window) ? b : p).focus({ preventScroll: true });
+  return p;
 }
+// Tant qu'une fenêtre est ouverte, on ne peut plus toucher ni atteindre ce qu'il y a derrière.
+const derriere = oui => { for (const q of ['#vue', '#souffleur', '#bulle']) { const e = $(q); if (e) e.inert = oui; } };
 export function fermerFeuille(sansRappel) {
   const f = $('#feuille'); if (f.hidden) return false;
-  f.hidden = true; f.innerHTML = ''; geler(); const g = fermeture; fermeture = null; if (g && !sansRappel) g();
+  if (!sansRappel) { const o = f.cloneNode(true); o.removeAttribute('id'); o.className = 'feuille-sort'; o.inert = true; corps.append(o); setTimeout(() => o.remove(), 170); }   // elle redescend au lieu de disparaître d'un coup
+  f.hidden = true; f.innerHTML = ''; derriere(false); geler(); const g = fermeture; fermeture = null; if (g && !sansRappel) g();
   if (avant && avant.isConnected) avant.focus({ preventScroll: true });
   return true;
 }
 export const feuilleOuverte = () => !$('#feuille').hidden;
+// Au clavier : Échap ferme la fenêtre, et les flèches passent d'un choix à l'autre.
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && feuilleOuverte() && !$('#feuille').dataset.verrou) { e.preventDefault(); return fermerFeuille(); }
+  const c = e.target.closest && e.target.closest('[role="radio"]'), pas = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], g = c && pas && c.closest('[role="radiogroup"]'); if (!g) return;
+  e.preventDefault(); const l = $$('[role="radio"]', g), b = l[(l.indexOf(c) + pas + l.length) % l.length]; b.focus(); b.click();
+});
 
-export function demander(titre, texte, oui, non = 'Annuler') {
-  return new Promise(r => feuille(`<h2>${esc(titre)}</h2><p class="grand">${esc(texte)}</p><button class="b" data-r="1">${esc(oui)}</button><button class="b s" data-r="0">${esc(non)}</button>`, {
+// danger : ce qui sera perdu ne se rattrape pas. Le bouton est rouge, et ce n'est pas lui qui est choisi d'avance.
+export function demander(titre, texte, oui, non = 'Annuler', danger = false) {
+  return new Promise(r => feuille(`<h2>${esc(titre)}</h2><p class="grand">${esc(texte)}</p><button class="b ${danger ? 'danger' : ''}" data-r="1">${esc(oui)}</button><button class="b s" data-r="0" ${danger ? 'data-doux' : ''}>${esc(non)}</button>`, {
     fermer: () => r(false),
     brancher: p => { p.onclick = e => { const b = e.target.closest('[data-r]'); if (b) { fermerFeuille(true); r(b.dataset.r === '1'); } }; },
   }));

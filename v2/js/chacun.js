@@ -8,9 +8,10 @@ import { cleNom } from './son.js';
 import { decider, voter } from './cerveau.js';
 import { reussi, lireScore } from './defis.js';
 import { ombreLune } from './decor.js';
+import { animer } from './fetes.js';
 import { ecrire, lire } from './stockage.js';
 import { signaler, vibrer, finAlerte, PEUT_VIBRER, VIBRATIONS } from './alertes.js';
-import { $, $$, esc, ic, med, ciel, geler, avis, feuille, fermerFeuille } from './outils.js';
+import { $, $$, esc, ic, med, ciel, geler, avis, feuille, fermerFeuille, soigner, typo } from './outils.js';
 
 const CONSIGNE = ['Aide le village à réussir.', 'Toi, fais tout rater, sans te faire voir.'];
 const POULS = 3000, ABSENT = 12000;
@@ -77,11 +78,11 @@ export class Salon {
     if (p.vue.compte) p.vue.compte.reste = this.jeu && this.jeu.compte ? Math.max(0, this.jeu.compte.reste) : 0;
     this.canal.envoyer({ t: 'vue', e: this.epoque, v: p.version, vue: p.vue }, { a: p.id, secret: 1 });
   }
-  diffuser(force) { const h = this.hote; this.places.forEach((p, i) => this.montrer(p, { s: { k: 'salon', id: 'salon', nuit: 0, moment: 'soir' }, moi: i, noms: this.noms, hote: h ? h.nom : '', ...(this.mj ? { mj: 1, ...(this.app.reglages.lecteur === 'mj' ? { lu: 1 } : {}) } : {}) }, p === force)); }
+  diffuser(force) { const h = this.hote; this.places.forEach((p, i) => this.montrer(p, { s: { k: 'salon', id: 'salon', nuit: 0, moment: 'soir' }, moi: i, noms: this.noms, hote: h ? h.nom : '', fete: this.app.fete() || '', ...(this.mj ? { mj: 1, ...(this.app.reglages.lecteur === 'mj' ? { lu: 1 } : {}) } : {}) }, p === force)); }
 }
 
 // Ce que tout le monde peut voir d'une scène publique. Le reste ne quitte jamais le téléphone de l'hôte.
-const PUBLIC = ['k', 'nuit', 'moment', 'titre', 'txt', 'voit', 'p', 'role', 'camp', 'cause', 'urne', 'marques', 'votes', 'secs', 'reste', 'silence', 'nuitTombe', 'aube', 'relais', 'repos', 'pret', 'cartes', 'gagnant', 'vainqueurs', 'joueurs', 'journal', 'nuits', 'centre', 'rumeur', 'rappel'];
+const PUBLIC = ['k', 'nuit', 'moment', 'titre', 'txt', 'voit', 'p', 'role', 'camp', 'cause', 'urne', 'marques', 'votes', 'secs', 'reste', 'silence', 'nuitTombe', 'aube', 'relais', 'repos', 'pret', 'cartes', 'gagnant', 'vainqueurs', 'joueurs', 'journal', 'nuits', 'centre', 'rumeur', 'rappel', 'fete', 'ouvre'];
 const extraire = (s, l) => Object.fromEntries(l.filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 
 // ---------- Écrans communs à l'hôte et aux joueurs ----------
@@ -105,9 +106,9 @@ class JeuPartage extends Jeu {
   ecranQuestion(s, jeton) { return this.s_choix({ ...s, k: 'choix', dit: null, choix: [{ v: 'non', l: 'Ne rien faire' }, { v: 'oui', l: s.oui }] }, jeton); }
   // La meute choisit en direct : on met à jour ce que veulent les autres sans toucher à sa propre sélection.
   actualiserMeute(s) {
-    const u = $('.meute', this.vue); if (u) u.outerHTML = this.meute(s);
+    const u = $('.meute', this.vue); if (u) { u.outerHTML = this.meute(s); soigner($('.meute', this.vue)); }
     const n = this.choixDesLoups(s); $$('.nom', this.vue).forEach(b => { const i = +b.dataset.i, t = n[i]; let m = $('small', b); if (!t) { if (m) m.remove(); return; } if (!m) { m = document.createElement('small'); b.append(m); } m.textContent = t; });
-    const a = $('[data-accord]', this.vue); if (a) { a.textContent = this.accordTexte(s); a.classList.toggle('oui', !!s.accord); }
+    const a = $('[data-accord]', this.vue); if (a) { a.textContent = typo(this.accordTexte(s)); a.classList.toggle('oui', !!s.accord); }
   }
   place() { return `<div class="vivants">${this.vivants()}</div>`; }
   // La nuit, le maître du jeu et les morts voient toutes les cartes, et ce que chacun est en train de choisir.
@@ -147,7 +148,7 @@ export class JeuHote extends JeuPartage {
     const p = this.page('<h2>La partie reprend</h2><p data-qui></p><div class="bas pleine"><button class="b s" data-qr>Montrer le QR code</button><button class="b" data-ok>Reprendre</button></div>', 'narre', s);
     $('[data-ok]', p).onclick = () => { this.son.ouvrir(); this.enAttente = false; super.lancer(); }; $('[data-qr]', p).onclick = () => this.voirTelephones(); this.quiManque();
   }
-  quiManque() { const a = this.salon.absents(), q = $('[data-qui]', this.vue); if (q) q.textContent = a.length ? `On attend : ${a.join(', ')}.` : 'Tous les téléphones sont là.'; }
+  quiManque() { const a = this.salon.absents(), q = $('[data-qui]', this.vue); if (q) q.textContent = typo(a.length ? `On attend : ${a.join(', ')}.` : 'Tous les téléphones sont là.'); }
   quitter() { super.quitter(); this.son.partage = null; clearTimeout(this.accord); if (this.salon.jeu === this) { this.salon.jeu = null; this.salon.diffuser(); } }
   presence(p, ici) {
     if (this.fini && !this.enAttente) return; if (this.enAttente) return this.quiManque();
@@ -168,7 +169,7 @@ export class JeuHote extends JeuPartage {
   compteurs() { if (this.salon.canal) this.salon.canal.envoyer({ t: 'nb', id: this.idScene, votes: this.etape.value.k === 'scrutin' ? this.votesAttendus().length : 0, prets: this.prets.size }); }
   vueDe(i, p) {
     const s = this.etape.value, t = this.lien.table().map(({ fin, ...x }) => x), pub = extraire(s, ['nuit', 'moment']);
-    const v = { moi: i, noms: this.cfg.noms, opts: { nuit: 'chacun' }, table: t, fiche: this.reponses.length ? this.lien.fiche(i) : null, partie: this.cfg.graine };
+    const v = { moi: i, noms: this.cfg.noms, opts: { nuit: 'chacun' }, table: t, fiche: this.reponses.length ? this.lien.fiche(i) : null, partie: this.cfg.graine, fete: this.cfg.opts.fete || '' };
     if (this.lecture) v.lu = 1; if (this.mortVoitTout(i)) v.tout = this.toutPour();
     const chrono = () => (this.compte ? { total: this.compte.total, reste: Math.max(0, this.compte.reste) } : null), attente = (titre, txt) => ({ ...pub, k: 'attente', id: this.idScene, titre, txt });
     if (s.k === 'vague') {
@@ -283,7 +284,7 @@ export class JeuHote extends JeuPartage {
     const s = this.etape.value, a = $('[data-attente]', this.vue); if (!a) return;
     if (s.k === 'scrutin') { a.textContent = this.attenteVotes(); return; }
     const l = s.k === 'vague' ? Object.keys(s.scenes).map(Number) : []; if (!l.length) { a.textContent = s.moment === 'nuit' && this.moi >= 0 ? 'Referme les yeux.' : ''; return; }
-    a.textContent = s.moment === 'soir' ? `On attend : ${l.map(i => this.nom(i)).join(', ')}.` : `${this.moi >= 0 ? 'Referme les yeux. ' : ''}On attend encore ${l.length} joueur${l.length > 1 ? 's' : ''}.`;
+    a.textContent = s.moment === 'soir' ? typo(`On attend : ${l.map(i => this.nom(i)).join(', ')}.`) : `${this.moi >= 0 ? 'Referme les yeux. ' : ''}On attend encore ${l.length} joueur${l.length > 1 ? 's' : ''}.`;
   }
   toucher(s) { if (s.commun) this.meuteBouge(); }
   signer(s, k) { this.signes[this.moi] = k; this.meuteBouge(); }
@@ -427,10 +428,10 @@ export class Invite {
     if (bas > haut + 15) { this.mesures = this.mesures.slice(-1); this.rafale(); }   // les mesures se contredisent : le téléphone s'est endormi, on recommence
   }
   // La voix, la musique et les bruitages jouent aussi ici, à la même heure que chez l'hôte.
-  async ecouter(noms, lu) {
-    const son = this.app.son; son.partage = { heure: () => this.decalage ?? null }; if (son.coupe) return; const cle = noms.join() + (lu ? '/lu' : ''); if (this.prets === cle) return; this.prets = cle;
+  async ecouter(noms, lu, fete) {
+    const son = this.app.son; son.partage = { heure: () => this.decalage ?? null }; if (son.coupe) return; const cle = noms.join() + (lu ? '/lu' : '') + '/' + (fete || ''); if (this.prets === cle) return; this.prets = cle;
     this.rafale();
-    await son.ouvrir(); son.preparer(['volets', 'hurlement', 'hurlement2', 'aube', 'mort', 'cloche', 'gong', 'roue', 'reussi', 'rate']); if ((lu || await son.charger(son.narrateur, null, noms)) && !this.ferme) this.dire({ t: 'oreille' });   // si le maître du jeu raconte lui-même, inutile de télécharger la voix
+    await son.ouvrir(); son.preparer(['volets', 'hurlement', 'hurlement2', 'aube', 'mort', 'cloche', 'gong', 'roue', 'reussi', 'rate']); if (fete) son.preparer(['fete_' + fete, 'minuit']); if ((lu || await son.charger(son.narrateur, null, noms, false, fete)) && !this.ferme) this.dire({ t: 'oreille' });   // si le maître du jeu raconte lui-même, inutile de télécharger la voix
   }
   async recu(x, de, secret) {
     if (x.t === 'son') { if (this.entre) this.app.son.recevoirSon(x); return; } if (x.t === 'heure') return this.mettreALHeure(x);
@@ -442,7 +443,7 @@ export class Invite {
     else if (x.t === 'hote') { if (this.pause !== !!x.pause) { this.pause = !!x.pause; this.app.inviteBouge(); } }
     else if (x.t === 'temps') { if (this.app.jeu && this.app.jeu.temps) this.app.jeu.temps(x); }
     else if (x.t === 'nb') { if (this.app.jeu && this.app.jeu.compteurs) this.app.jeu.compteurs(x); }
-    else if (x.t === 'vue' && secret) { if (x.e === this.epoque && x.v <= this.v) return; this.epoque = x.e; this.v = x.v; if (this.enVol && x.vue.s.id !== this.enVol.x.id) this.enVol = null; this.app.vueRecue(x.vue); this.ecouter(x.vue.noms, x.vue.lu); }
+    else if (x.t === 'vue' && secret) { if (x.e === this.epoque && x.v <= this.v) return; this.epoque = x.e; this.v = x.v; if (this.enVol && x.vue.s.id !== this.enVol.x.id) this.enVol = null; this.app.vueRecue(x.vue); this.ecouter(x.vue.noms, x.vue.lu, x.vue.fete); }
   }
   // Une réponse est renvoyée tant que l'hôte n'est pas passé à la suite.
   repondre(id, r) { this.enVol = { x: { t: 'rep', id, r }, t: Date.now() }; this.canal.envoyer(this.enVol.x, { secret: 1 }); }
@@ -497,7 +498,7 @@ export class JeuInvite extends JeuPartage {
   }
   s_attente(s) { ciel(s.moment === 'nuit' ? 'nuit' : 'jour', 'centre'); this.page(`<h2>${esc(s.titre)}</h2><p>${esc(s.txt || '')}</p>`, 'narre', { ...s, main: undefined }); }
   s_voix(s, jeton) {
-    const nuit = s.nuitTombe || s.relais; ciel(nuit ? 'nuit' : s.aube ? 'aube' : s.moment === 'soir' ? 'crepuscule' : 'jour', nuit ? 'cachee' : s.voit ? 'haut' : 'monte');
+    if (s.fete) animer(s.fete, s.ouvre ? 6 : 4); const nuit = s.nuitTombe || s.relais; ciel(nuit ? 'nuit' : s.aube ? 'aube' : s.moment === 'soir' ? 'crepuscule' : 'jour', nuit ? 'cachee' : s.voit ? 'haut' : 'monte');
     if (nuit) this.page(`<div class="voit"><h2>${esc(s.titre)}</h2><p class="doux">${esc(s.txt)}</p></div>`, '', s);
     else this.page(`${s.voit ? med(s.voit) : ''}<h2>${esc(s.titre)}</h2><p>${esc(s.pret ? 'Garde ton téléphone en main. La nuit va tomber.' : s.txt)}</p>${s.moment === 'jour' && !s.aube ? this.place() : ''}`, 'narre', s);
     this.dire(s.dit, jeton);
@@ -558,13 +559,13 @@ export class JeuInvite extends JeuPartage {
           if (x === 'fermer') return fermerFeuille();
           if (x === 'son') { b.disabled = true; await this.basculerSon(); return fermerFeuille(); }
           if (x === 'tot' || x === 'tard') { this.son.recalage += x === 'tot' ? -30 : 30; ecrire('recalage', this.son.recalage); return avis(this.son.recalage ? `Décalage : ${this.son.recalage > 0 ? '+' : '−'}${Math.abs(this.son.recalage)} millisecondes, dès la prochaine phrase.` : 'Aucun décalage.', 2200); }
-          if (x === 'quitter') { if (b.dataset.sur) { this.quitter(); return this.app.aller('accueil'); } b.dataset.sur = 1; b.textContent = 'Quitter vraiment ? Touche encore'; geler(); }
+          if (x === 'quitter') { if (b.dataset.sur) { this.quitter(); return this.app.aller('accueil'); } b.dataset.sur = 1; b.classList.remove('t'); b.classList.add('danger'); b.textContent = typo('Quitter vraiment ? Touche encore'); geler(); }
         });
       },
     });
   }
   async basculerSon() {
     const son = this.son; son.coupe = !son.coupe; ecrire('sonCoupe', son.coupe); if (son.coupe) { son.jeton++; son.couper(); son.ambiance(null); return avis('Ce téléphone se tait.'); }
-    avis('Le son revient à la prochaine phrase.'); this.invite.prets = null; await this.invite.ecouter(this.cfg.noms);
+    avis('Le son revient à la prochaine phrase.'); this.invite.prets = null; await this.invite.ecouter(this.cfg.noms, this.v && this.v.lu, this.v && this.v.fete);
   }
 }

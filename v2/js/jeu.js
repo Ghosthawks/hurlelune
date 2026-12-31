@@ -6,10 +6,11 @@ import { ombreLune } from './decor.js';
 import { ICONES } from './icones.js';
 import { ecrire, oublier, lire } from './stockage.js';
 import { FONDS } from './son.js';
+import { animer } from './fetes.js';
 import { vibrer } from './alertes.js';
 import { DEFIS, jouer as jouerDefi, images } from './defis.js';
 import { decider, voter, avis, direAvis, ecrireAvis } from './cerveau.js';
-import { $, $$, esc, dormir, ic, med, ciel, geler, avis as bulle, feuille, fermerFeuille, feuilleOuverte, demander } from './outils.js';
+import { $, $$, esc, dormir, ic, med, ciel, geler, avis as bulle, feuille, fermerFeuille, feuilleOuverte, demander, soigner, typo } from './outils.js';
 
 export const RYTHMES = { rapide: { dodo: 1300, apres: 350, leurre: 0.7 }, normal: { dodo: 2800, apres: 700, leurre: 1 }, lent: { dodo: 5000, apres: 1400, leurre: 1.4 } };
 const APPELS = { loup: 'hurlement2', flute: 'flute', sorciere: 'potion', corbeau: 'plume', louve: 'hurlement' };   // bruitage joué quand on réveille un rôle, présent ou non
@@ -54,7 +55,7 @@ export class Jeu {
     for (const e of d.journal) { const c = e.n + e.m; if (!jours.length || jours[0].c !== c) jours.unshift({ c, t: e.m === 'soir' ? 'Avant la nuit' : `${e.m === 'nuit' ? 'Nuit' : 'Jour'} ${e.n}`, l: [] }); jours[0].l.push(e.x); }
     return `<ul class="tableau">${d.table.filter(p => p.vivant).map(ligne).join('')}${d.table.filter(p => !p.vivant).map(ligne).join('')}</ul>${jours.length ? `<div class="recit">${jours.map(j => `<h3>${j.t}</h3>${j.l.map(l => `<p>${esc(l)}</p>`).join('')}`).join('')}</div>` : ''}`;
   }
-  majTableau() { for (const x of $$('[data-tableau]')) x.innerHTML = this.tableau(); }
+  majTableau() { for (const x of $$('[data-tableau]')) { x.innerHTML = this.tableau(); soigner(x); } }
   voirCartes() { const f = feuille(`<h2>Les cartes</h2><div data-tableau>${this.tableau()}</div><button class="b" data-non>Fermer</button>`); $('[data-non]', f).onclick = () => fermerFeuille(); }
   // Le maître du jeu raconte : le texte s'affiche en grand, et la partie attend qu'il l'ait dit.
   async faireLire(suite, jeton, surMot) {
@@ -65,7 +66,7 @@ export class Jeu {
       if (!m.nom && !s && !/[.!?…]$/.test(t)) t += '.';
       if (m.nom && !/[.!?,:]$/.test(t)) t += !s ? '.' : s.nom ? ',' : /^[A-ZÀ-Ý]/.test(s.texte) ? '.' : s.texte === 'et' ? '' : ','; h += (h && !h.endsWith('<br>') ? ' ' : '') + esc(t);
     });
-    const z = $('#souffleur'), id = (this.souffle = {}); z.innerHTML = `<p>${h}</p><button class="b">C’est dit</button>`; z.hidden = false; geler();
+    const z = $('#souffleur'), id = (this.souffle = {}); z.innerHTML = `<p>${h}</p><button class="b">C’est dit</button>`; soigner(z); z.hidden = false; geler();
     const ok = await new Promise(r => { const v = setInterval(() => { if (jeton !== this.jeton || this.souffle !== id) { clearInterval(v); r(false); } }, 80); $('button', z).onclick = () => { clearInterval(v); r(true); }; });
     if (this.souffle === id) { z.hidden = true; z.innerHTML = ''; this.souffle = null; geler(); } if (ok && surMot) dits.forEach(m => surMot(m.texte, m)); return ok && jeton === this.jeton;
   }
@@ -98,7 +99,7 @@ export class Jeu {
     for (const i of l) { const a = avis(this, i); this.avisDits.push(ecrireAvis(this.cfg.noms, i, a)); this.montrerAvis(this.avisDits); if (!(await this.dire(direAvis(i, a), jeton))) return false; }
     return true;
   }
-  montrerAvis(l) { const p = $('[data-avis]', this.vue); if (p) { p.innerHTML = l.map(x => `<span>${esc(x)}</span>`).join(''); p.hidden = !l.length; } }
+  montrerAvis(l) { const p = $('[data-avis]', this.vue); if (p) { p.innerHTML = l.map(x => `<span>${esc(x)}</span>`).join(''); soigner(p); p.hidden = !l.length; } }
 
   // ---------- Déroulement ----------
   async lancer() {
@@ -158,8 +159,8 @@ export class Jeu {
   async attendre(ms, jeton) { let reste = ms; while (reste > 0) { if (jeton !== this.jeton) return false; await dormir(Math.min(100, reste)); if (!this.enPause) reste -= 100; } return jeton === this.jeton; }
   // Les sous-titres remplacent le texte de la scène quand le narrateur parle, sinon ils s'affichent en bas dans le noir.
   legende(t) {
-    const p = $('[data-legende]', this.vue), voir = this.r.sousTitres && t;
-    if (p) { p.textContent = voir ? t : p.dataset.legende; $('#legende').textContent = ''; } else $('#legende').textContent = voir && $('.noir', this.vue) ? t : '';
+    const p = $('[data-legende]', this.vue), voir = this.r.sousTitres && t; if (t) t = typo(t);
+    if (p) { p.textContent = voir ? t : typo(p.dataset.legende); $('#legende').textContent = ''; } else $('#legende').textContent = voir && $('.noir', this.vue) ? t : '';
   }
   async dire(suite, jeton, surMot) {
     if (!suite || !suite.length) return true;
@@ -208,7 +209,7 @@ export class Jeu {
     const etat = !s || s.moment === 'soir' ? '' : s.moment === 'nuit' ? `Nuit ${s.nuit}` : `Jour ${s.nuit}`;
     this.vue.onclick = this.vue.oninput = null; geler();   // plus rien ne reste du dernier menu
     const tenu = s && (s.main !== undefined || s.chrono) && this.compte, recul = (tenu || (this.mjSeul && s && s.moment === 'nuit' && s.k !== 'dodo')) && s.k !== 'rendre' && this.peutRevenir() >= 0;
-    this.vue.innerHTML = `<div class="haut">${recul ? `<button class="rond recul" data-a="revenir" aria-label="Revenir au choix précédent">${ic('retour')}</button>` : `<span>${etat}</span>`}${tenu ? '<b class="chrono" data-chrono role="timer"></b>' : ''}<div class="boutons">${this.voitTout ? `<button class="rond" data-a="voir" aria-label="Voir toutes les cartes">${ic('oeil')}</button>` : ''}${this.boutonHaut()}</div></div>${tenu ? '<div class="fil" aria-hidden="true"><i data-fil></i></div>' : ''}<section class="jeu ${classe}">${html}</section>`;
+    this.vue.innerHTML = `<div class="haut">${recul ? `<button class="rond recul" data-a="revenir" aria-label="Revenir au choix précédent">${ic('retour')}</button>` : `<span>${etat}</span>`}${tenu ? '<b class="chrono" data-chrono role="timer" aria-label="Secondes restantes"></b>' : ''}<div class="boutons">${this.voitTout ? `<button class="rond" data-a="voir" aria-label="Voir toutes les cartes">${ic('oeil')}</button>` : ''}${this.boutonHaut()}</div></div>${tenu ? '<div class="fil" aria-hidden="true"><i data-fil></i></div>' : ''}<section class="jeu ${classe}">${html}</section>`; soigner(this.vue);
     const haut = $('[data-a="pause"]', this.vue), oeil = $('[data-a="voir"]', this.vue); if (haut) haut.onclick = () => this.pause(); if (oeil) oeil.onclick = () => this.voirCartes();
     if (recul) $('[data-a="revenir"]', this.vue).onclick = () => this.revenir();
     if (tenu) this.dessinerCompte();
@@ -233,7 +234,8 @@ export class Jeu {
     const p = this.page(`${s.voit ? med(s.voit) : ''}<h2>${esc(s.titre)}</h2>${recit}${s.pret ? '<div class="bas pleine"><button class="b" data-ok>Commencer la nuit</button></div>' : '<button class="b t passer" data-ok>Continuer</button>'}`, 'narre', s);
     $('[data-ok]', p).onclick = () => { this.son.ouvrir(); this.repondre(1, jeton); };
     if (s.pret) return this.dire(s.dit, jeton);
-    const fx = s.defi ? [s.defi === 'gagne' ? 'reussi' : 'rate', 1100] : s.ours ? ['grogne', 2400] : s.tocsin ? ['tocsin', 2600] : s.condamne ? ['cloche', 900] : s.evenement === 'lune' ? ['hurlement', 1800] : s.evenement ? ['gong', 900] : s.esprits ? ['flute', 1500] : [];
+    if (s.fete) animer(s.fete, s.ouvre ? 6 : 4);
+    const fx = s.fete && (s.ouvre || s.evenement === 'chiens') ? ['fete_' + s.fete, 2600] : s.defi ? [s.defi === 'gagne' ? 'reussi' : 'rate', 1100] : s.ours ? ['grogne', 2400] : s.tocsin ? ['tocsin', 2600] : s.condamne ? ['cloche', 900] : s.evenement === 'lune' ? ['hurlement', 1800] : s.evenement ? ['gong', 900] : s.esprits ? ['flute', 1500] : [];
     return this.raconter(s, jeton, { fx: fx[0], avant: fx[1], apres: 1100 + this.rythme.apres });
   }
 
@@ -343,7 +345,7 @@ export class Jeu {
   async tournerRoue(s, jeton) {
     if (!$('[data-roue]', this.vue)) this.dessinerRoue(s); const g = $('[data-roue]', this.vue), n = s.roue.length, a = 360 / n, k = s.roue.indexOf(s.jeu), dans = 0.2 + 0.6 * ((s.graine % 997) / 997);
     void g.getBoundingClientRect(); g.style.transform = `rotate(${360 * 6 - (k + dans) * a}deg)`; this.bruit('roue'); if (!(await this.attendre(4300, jeton))) return false;
-    const t = $('.tirage', this.vue); if (t) t.textContent = s.titre; return this.attendre(1100, jeton);
+    const t = $('.tirage', this.vue); if (t) t.textContent = typo(s.titre); return this.attendre(1100, jeton);
   }
   async tirerAuSort(s, jeton) { this.dessinerRoue(s); return (await this.dire(s.intro, jeton)) && (await this.tournerRoue(s, jeton)); }
   regleDefi(s, bas = '') { ciel('jour', 'monte'); return this.page(`<h2>${esc(s.titre)}</h2><p class="regle">${esc(s.txt)}</p>${bas}`, 'narre', s); }
@@ -399,7 +401,7 @@ export class Jeu {
     const table = this.lien.table(); let choisis = [];
     const sous = {}; if (!nuit) for (const p of table) if (p.capitaine) sous[p.i] = 'capitaine';
     Object.assign(sous, this.choixDesLoups(s));
-    const ia = this.iaReveillee(s), p = this.page(`<div class="qui">${s.role ? med(s.role) : ''}<h2>${esc(s.titre)}</h2></div>${ia ? '' : this.pourMJ(s)}${s.commun && s.max === 1 ? '' : `<p>${esc(s.txt)}</p>`}${s.meute && s.meute.length > 1 && !this.mjSeul ? this.meute(s) : ''}${s.commun ? `<div class="puces ${s.de.length > 8 ? 'defile' : ''} signes" aria-label="Message secret à la meute">${SIGNES.map((t, k) => `<button class="puce" data-signe="${k}" aria-pressed="${s.monSigne === k}">${t}</button>`).join('')}</div>` : ''}${this.noms(s.de, { sous, bloques: s.bloque ? [s.bloque] : [] })}${s.commun ? `<div class="bas"><p class="accord${s.accord ? ' oui' : ''}" data-accord aria-live="polite">${esc(this.accordTexte(s))}</p></div>` : `<div class="bas ${s.sans ? 'deux' : ''}">${s.sans ? `<button class="b s" data-sans>${esc(s.sans)}</button>` : ''}<button class="b" data-ok disabled>${esc(s.ok || 'Valider')}</button></div>`}`, 'acte', s);
+    const ia = this.iaReveillee(s), p = this.page(`<div class="qui">${s.role ? med(s.role) : ''}<h2>${esc(s.titre)}</h2></div>${ia ? '' : this.pourMJ(s)}${s.commun && s.max === 1 ? '' : `<p>${esc(s.txt)}</p>`}${s.meute && s.meute.length > 1 && !this.mjSeul ? this.meute(s) : ''}${s.commun ? `<div class="puces defile signes" role="group" aria-label="Message secret à la meute">${SIGNES.map((t, k) => `<button class="puce" data-signe="${k}" aria-pressed="${s.monSigne === k}">${t}</button>`).join('')}</div>` : ''}${this.noms(s.de, { sous, bloques: s.bloque ? [s.bloque] : [] })}${s.commun ? `<div class="bas"><p class="accord${s.accord ? ' oui' : ''}" data-accord aria-live="polite">${esc(this.accordTexte(s))}</p></div>` : `<div class="bas ${s.sans ? 'deux' : ''}">${s.sans ? `<button class="b s" data-sans>${esc(s.sans)}</button>` : ''}<button class="b" data-ok disabled>${esc(s.ok || 'Valider')}</button></div>`}`, 'acte', s);
     const ok = $('[data-ok]', p) || document.createElement('button');
     const maj = () => {
       this.touches = s.auto && choisis.length >= Math.max(1, s.min) && choisis.length <= s.max ? choisis.slice() : null;
@@ -586,7 +588,7 @@ export class Jeu {
   // Fin de partie
   async s_fin(s, jeton) {
     const T = { village: 'Le village gagne', loups: 'Les loups gagnent', amoureux: 'Les amoureux gagnent', solitaire: 'Le Loup solitaire gagne', flute: 'Le Joueur de flûte gagne', assassin: 'L’Assassin gagne', sectaire: 'Le Sectaire gagne', ange: 'L’Ange gagne', aucun: 'Personne n’a survécu' };
-    ciel(s.gagnant === 'village' ? 'aube' : s.gagnant === 'loups' || s.gagnant === 'aucun' ? 'sang' : 'crepuscule', 'coin'); this.fini = true; this.cloturer(s);
+    ciel(s.gagnant === 'village' ? 'aube' : s.gagnant === 'loups' || s.gagnant === 'aucun' ? 'sang' : 'crepuscule', 'coin'); this.fini = true; this.cloturer(s); animer(this.app.fete(), 10);
     const jours = []; for (const e of s.journal) { const c = `${e.n}${e.m}`; if (!jours.length || jours[jours.length - 1].c !== c) jours.push({ c, t: e.m === 'soir' ? 'Avant la nuit' : e.m === 'nuit' ? `Nuit ${e.n}` : `Jour ${e.n}`, l: [] }); jours[jours.length - 1].l.push(e.x); }
     const g = new Set(s.vainqueurs), detail = p => [p.role !== p.carte ? `carte de départ : ${ROLES[p.carte].nom}` : '', p.infecte ? 'contaminé' : p.loup && !ROLES[p.role].loup ? 'passé chez les loups' : '', p.amour !== null ? `amoureux de ${s.joueurs[p.amour].nom}` : '', p.contrat ? 'contrat rempli' : '', p.vivant ? 'en vie' : p.fin ? (p.fin.cause === 'depart' ? `parti le jour ${p.fin.n}` : ['vote', 'bouc'].includes(p.fin.cause) ? `condamné le jour ${p.fin.n}` : NOCTURNES.includes(p.fin.cause) ? `mort la nuit ${p.fin.n}` : `mort le jour ${p.fin.n}`) : ''].filter(Boolean).join(', ');
     const nez = meilleurFlair(s, this.cfg.robots), pts = s.points || this.points;
@@ -624,7 +626,7 @@ export class Jeu {
           if (a === 'part') return this.quiPart();
           if (a === 'telephones') return this.voirTelephones();
           if (a === 'revenir') { fermerFeuille(true); await this.reprendre(); return this.revenir(); }
-          if (a === 'quitter') { if (await demander('Quitter la partie ?', 'Elle reste enregistrée : tu pourras la reprendre depuis l’accueil.', 'Quitter', 'Continuer à jouer')) { this.enPause = false; await this.son.reprendre(); this.quitter(); this.app.aller('accueil'); } else this.pause(); }
+          if (a === 'quitter') { if (await demander('Quitter la partie ?', 'Elle reste enregistrée : tu pourras la reprendre depuis l’accueil.', 'Quitter la partie', 'Continuer à jouer')) { this.enPause = false; await this.son.reprendre(); this.quitter(); this.app.aller('accueil'); } else this.pause(); }
         };
       },
     });
@@ -633,7 +635,7 @@ export class Jeu {
   // Quelqu'un doit rentrer chez lui : il quitte le village pour de bon, et le débat reprend sans lui.
   quiPart() {
     const v = this.lien.table().filter(p => p.vivant && !this.estIA(p.i));
-    feuille(`<h2>Qui doit partir ?</h2><p class="grand">Ce joueur quitte la partie pour de bon. On retourne sa carte, sans dernier tir ni vengeance, et le débat reprend.</p><div class="noms">${v.map(p => `<button class="nom" data-i="${p.i}">${esc(p.nom)}</button>`).join('')}</div><button class="b" data-oui disabled>Choisis un joueur</button><button class="b s" data-non>Annuler</button>`, {
+    feuille(`<h2>Qui doit partir ?</h2><p class="grand">Ce joueur quitte la partie pour de bon. On retourne sa carte, sans dernier tir ni vengeance, et le débat reprend.</p><div class="noms">${v.map(p => `<button class="nom" data-i="${p.i}">${esc(p.nom)}</button>`).join('')}</div><button class="b danger" data-oui disabled>Choisis un joueur</button><button class="b s" data-non>Annuler</button>`, {
       fermer: () => this.reprendre(),
       brancher: f => {
         let i = null; f.onclick = async e => {
