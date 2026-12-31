@@ -134,10 +134,10 @@ body[data-lune="coin"]:not(:has(.bas)) #decor { transform: translateY(101%); }  
 
 /* ---------- Accueil ---------- */
 .accueil { justify-content: space-between; min-height: calc(100dvh - 40px); display: flex; flex-direction: column; flex: 1; }
-.accueil h1 { font-size: clamp(2.6rem, 21vw, 6rem); font-weight: 620; margin: 4px 0 6px -3px; }
+.accueil h1 { font-size: min(21vw, 6rem); font-weight: 620; margin: 4px 0 6px -3px; }
 .accueil .sous { font-size: 1.16rem; max-width: 25ch; line-height: 1.3; }
 .essai { display: inline-block; margin-top: 10px; padding: 3px 12px 4px; border-radius: 12px 14px 11px 15px; background: var(--champ); font-weight: 700; font-size: 1rem; }
-.jouer { position: fixed; left: 50%; top: var(--y-accueil, 43dvh); width: var(--d-accueil, min(58vmin, 34dvh)); height: var(--d-accueil, min(58vmin, 34dvh)); transform: translate(-50%, -50%); border-radius: 50%; color: #3a1c3b; font: 640 min(clamp(2.7rem, 13vw, 3.7rem), 9dvh, calc(var(--d-accueil, 58vmin) * .35))/1 var(--titre); }
+.jouer { position: fixed; left: 50%; top: var(--y-accueil, 43dvh); width: var(--d-accueil, min(58vmin, 34dvh)); height: var(--d-accueil, min(58vmin, 34dvh)); transform: translate(-50%, -50%); border-radius: 50%; color: #3a1c3b; font: 640 min(clamp(2.7rem, 13vw, 3.7rem), 9dvh, calc(var(--d-accueil, 58vmin) * .35))/1 var(--titre); } .jouer.pleine { background: var(--lune); } .jouer.posee { position: static; transform: none; width: 100%; height: auto; min-height: 64px; margin: 18px 0; border-radius: var(--decoupe); background: var(--lune); }
 .portes { display: grid; gap: 4px; margin: 0 -20px calc(-1 * (env(safe-area-inset-bottom) + 20px)); padding: 26px 20px calc(env(safe-area-inset-bottom) + 20px); background: linear-gradient(to top, var(--c4) 74%, transparent); }
 .portes .rang { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; }
 .portes .rang button { min-height: 48px; font-weight: 700; font-size: 1.12rem; padding: 0 2px; color: var(--craie); }
@@ -389,3 +389,9 @@ button.essai { display: inline-flex; align-items: center; gap: 8px; } button.ess
 .picto { display: inline-grid; place-items: center; width: 30px; height: 30px; margin: -4px 1px; vertical-align: middle; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--trait); } .picto .ic { width: 20px; height: 20px; }
 .qr.petit { max-width: 260px; } .viseur { aspect-ratio: 1; width: 100%; max-width: 340px; margin: 0 auto; border-radius: 20px 26px 18px 29px; overflow: hidden; background: #000; } .viseur video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .narre .installer { width: auto; padding: 0 20px; }
+
+/* ---------- Prénoms prêts ---------- */
+.prets { display: grid; gap: 8px; } .prets .puce, [data-prets] .puce { font-size: 1.08rem; background: var(--champ); } .puce.crayon { display: inline-grid; place-items: center; width: 46px; padding: 0; background: none; } .puce.crayon .ic { width: 20px; height: 20px; }
+textarea { width: 100%; min-height: 8rem; padding: 12px 16px; border: 0; border-radius: var(--decoupe); background: var(--champ); box-shadow: inset 0 0 0 2px var(--trait); color: var(--texte); font: 500 1.15rem/1.45 var(--corps, inherit); resize: vertical; }
+.changer { min-height: 44px; }
+[data-absents]:empty { display: none; } [data-etat]:empty { position: absolute; }

@@ -9,6 +9,7 @@ import { decider, voter } from './cerveau.js';
 import { reussi, lireScore } from './defis.js';
 import { ombreLune } from './decor.js';
 import { aProposer, retenirSalle, oublierSalle } from './installer.js';
+import { prets } from './prenoms.js';
 import { animer } from './fetes.js';
 import { ecrire, lire } from './stockage.js';
 import { signaler, vibrer, finAlerte, PEUT_VIBRER, VIBRATIONS } from './alertes.js';
@@ -44,6 +45,7 @@ export class Salon {
     if (x.t === 'heure') return this.canal.envoyer({ t: 'heure', a: x.a, h: performance.now() }, { a: id });   // les téléphones se mettent à l'heure de l'hôte
     if (x.t === 'oreille') { const o = this.app.son.hoteDuSon && this.app.son.positionAmbiance(); if (o) this.canal.envoyer(o, { a: id }); return; }
     if (x.t === 'coucou') return this.accueillir(x, id, p);
+    if (x.t === 'qui') return this.canal.envoyer({ t: 'prenoms', l: this.jeu ? this.absents() : prets(this.noms), jeu: this.jeu ? 1 : 0 }, { a: id });   // quelqu'un vient de scanner : quels prénoms sont encore libres ?
     if (!p || !secret) return x.t === 'ici' ? this.canal.envoyer({ t: 'inconnu' }, { a: id }) : null;
     p.vu = Date.now(); if (p.ici === false) this.battre();
     if (x.t === 'ici') { if (x.v !== p.version || x.e !== this.epoque) this.renvoyer(p); }
@@ -404,6 +406,12 @@ export class JeuHote extends JeuPartage {
 const session = () => { try { return JSON.parse(sessionStorage.getItem('hurlelune:invite')); } catch { return null; } };
 export const inviteEnCours = () => { const g = session(); return g && g.entre && Date.now() - g.date < 12 * 3600e3 ? g : null; };
 export const ancienInvite = code => { const g = lire('invite', null); return g && g.code === code && Date.now() - g.date < 12 * 3600e3 ? g : null; };
+// Avant d'entrer : les prénoms que l'hôte attend encore. On demande, on écoute une réponse, puis on raccroche. Sans réponse, on écrit son prénom, comme d'habitude.
+export async function demanderPrenoms(code, trouve) {
+  let fini = false, c = null, k = 0, h = 0; const raccrocher = () => { if (fini) return; fini = true; clearInterval(h); if (c) c.fermer(); }, demander = () => { if (c && !fini && c.liees) c.envoyer({ t: 'qui' }); };
+  try { c = await Canal.ouvrir({ code, id: alea(12), relais: lire('relais', RELAIS), recu: x => { if (fini || x.t !== 'prenoms') return; raccrocher(); trouve(x); }, change: demander }); if (fini) c.fermer(); else h = setInterval(() => { if (++k > 12) raccrocher(); else demander(); }, 1500); } catch { /* pas de liaison : tant pis */ }
+  return raccrocher;
+}
 export class Invite {
   constructor(app, code, garde) { Object.assign(this, { app, code, id: (garde && garde.id) || alea(12), nom: (garde && garde.nom) || '', v: 0, entre: false, entendu: 0, enVol: null }); }
   garder(entre) { const g = { code: this.code, id: this.id, nom: this.nom, entre, date: Date.now() }; try { sessionStorage.setItem('hurlelune:invite', JSON.stringify(g)); } catch { /* rien */ } if (entre) ecrire('invite', g); }
@@ -490,14 +498,15 @@ export class JeuInvite extends JeuPartage {
   }
   toucher(s, l) { this.invite.dire({ t: 'touche', id: s.id, r: l || [] }); }
   signer(s, k) { this.invite.dire({ t: 'signe', id: s.id, r: k }); }
+  get nomIci() { return this.v && this.v.moi >= 0 ? this.v.noms[this.v.moi] : ''; }
   async dire() { return true; }   // c'est l'hôte qui fait parler tous les téléphones
   bruit() { /* idem */ }
 
   // ---------- Écrans ----------
   s_salon(s) {
     ciel('crepuscule', 'monte'); const h = this.v ? this.v.hote : '';
-    const p = this.page(`<h2>Tu es dans la partie</h2><p>${h ? `${esc(h)} va distribuer les cartes.` : this.v && this.v.mj ? 'Le maître du jeu va distribuer les cartes.' : 'La partie va commencer.'} Garde cette page ouverte.</p><div class="vivants">${(this.v ? this.v.noms : []).map(n => `<span>${esc(n)}</span>`).join('')}</div>${aProposer() ? `<button class="b s fin installer" data-installer>${ic('telephone')} Installer l’appli</button>` : ''}<div class="bas pleine"><p>${PEUT_VIBRER ? 'Force de la vibration, la nuit' : 'Ce téléphone ne sait pas vibrer depuis une page web. Il fera un cri de chouette : monte le son.'}</p><div class="puces centre" role="radiogroup" aria-label="Force du signal">${VIBRATIONS.map(([v, n]) => `<button class="puce" role="radio" aria-checked="${this.r.vibration === v}" data-vib="${v}">${PEUT_VIBRER ? n : n.replace('douce', 'doux').replace('Normale', 'Normal').replace('Forte', 'Fort').replace('Aucune', 'Aucun')}</button>`).join('')}</div></div>`, 'narre attendre', s);
-    this.app.proposerNotifs(); p.onclick = async e => { if (e.target.closest('[data-installer]')) return this.app.installer(); const b = e.target.closest('[data-vib]'); if (!b) return; this.app.regler('vibration', b.dataset.vib); $$('[data-vib]', p).forEach(x => x.setAttribute('aria-checked', x === b)); if (b.dataset.vib === 'aucune') return avis('Aucun signal : pense à regarder ton écran.', 3000); if (!PEUT_VIBRER) await this.son.ouvrir(); vibrer(this.app, 'tour'); avis(PEUT_VIBRER ? 'Rien senti ? Choisis plus fort, ou active la vibration dans les réglages du téléphone.' : 'Rien entendu ? Monte le son et enlève le mode silencieux.', 4200); };
+    const p = this.page(`<h2>Tu es dans la partie</h2><p>${h ? `${esc(h)} va distribuer les cartes.` : this.v && this.v.mj ? 'Le maître du jeu va distribuer les cartes.' : 'La partie va commencer.'} Garde cette page ouverte.</p>${this.nomIci ? `<button class="b t changer" data-changer>Tu n’es pas ${esc(this.nomIci)} ?</button>` : ''}<div class="vivants">${(this.v ? this.v.noms : []).map(n => `<span>${esc(n)}</span>`).join('')}</div>${aProposer() ? `<button class="b s fin installer" data-installer>${ic('telephone')} Installer l’appli</button>` : ''}<div class="bas pleine"><p>${PEUT_VIBRER ? 'Force de la vibration, la nuit' : 'Ce téléphone ne sait pas vibrer depuis une page web. Il fera un cri de chouette : monte le son.'}</p><div class="puces centre" role="radiogroup" aria-label="Force du signal">${VIBRATIONS.map(([v, n]) => `<button class="puce" role="radio" aria-checked="${this.r.vibration === v}" data-vib="${v}">${PEUT_VIBRER ? n : n.replace('douce', 'doux').replace('Normale', 'Normal').replace('Forte', 'Fort').replace('Aucune', 'Aucun')}</button>`).join('')}</div></div>`, 'narre attendre', s);
+    this.app.proposerNotifs(); p.onclick = async e => { if (e.target.closest('[data-installer]')) return this.app.installer(); if (e.target.closest('[data-changer]')) return this.app.changerPrenom(); const b = e.target.closest('[data-vib]'); if (!b) return; this.app.regler('vibration', b.dataset.vib); $$('[data-vib]', p).forEach(x => x.setAttribute('aria-checked', x === b)); if (b.dataset.vib === 'aucune') return avis('Aucun signal : pense à regarder ton écran.', 3000); if (!PEUT_VIBRER) await this.son.ouvrir(); vibrer(this.app, 'tour'); avis(PEUT_VIBRER ? 'Rien senti ? Choisis plus fort, ou active la vibration dans les réglages du téléphone.' : 'Rien entendu ? Monte le son et enlève le mode silencieux.', 4200); };
   }
   s_dort(s) {
     if (this.voitTout && s.moment === 'nuit') return this.ecranTableau(s);

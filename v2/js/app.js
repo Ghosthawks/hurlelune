@@ -7,7 +7,8 @@ import { DECOR, LUNE } from './decor.js';
 import { Son, NARRATEURS, AMBIANCES, FONDS, cleNom } from './son.js';
 import { Jeu, partieEnCours, lignesDeScores } from './jeu.js';
 import { BADGES, sceau, meilleurFlair, statistiques } from './badges.js';
-import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite } from './chacun.js';
+import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite, demanderPrenoms } from './chacun.js';
+import { habitues, garderHabitues, retenirPrenoms, prets, lireListe } from './prenoms.js';
 import { PEUT_VIBRER, PEUT_NOTIFIER, VIBRATIONS, vibrer, notifsPermises, demanderNotifs, effacerNotifs } from './alertes.js';
 import { NOMS_IA } from './cerveau.js';
 import { DEFIS } from './defis.js';
@@ -105,6 +106,7 @@ const app = {
     fermerFeuille(true);
     if (!ok) avis('Voix du narrateur indisponible : le téléphone lira les textes.', 4500);
     const opts = {}; for (const k of Object.keys(OPTIONS)) opts[k] = this.reglages[k]; if (this.salon) Object.assign(opts, { nuit: 'chacun', temps: this.reglages.delai, sorciere: 'voit', assis: !!this.salon.range, mj }); else Object.assign(opts, mj ? { nuit: 'appels', mj } : { mj }); opts.fete = this.fete() || '';
+    retenirPrenoms(noms.filter((n, i) => !(this.salon ? this.salon.places[i].robot : this.ia.includes(n))));   // la prochaine fois, il suffira de les toucher
     const robots = noms.map((n, i) => i).filter(i => (this.salon ? this.salon.places[i].robot : this.ia.includes(noms[i]))); if (robots.length && opts.nuit === 'appels' && !mj) opts.nuit = 'tour';
     const cfg = { noms: noms.slice(), compo: { ...compo }, opts, graine: crypto.getRandomValues(new Uint32Array(1))[0], contes: this.contes(), defis: this.defis(), robots };
     this.jeu = this.salon ? new JeuHote(this, cfg, [], this.salon) : new Jeu(this, cfg);
@@ -130,9 +132,12 @@ const app = {
   },
   // ---------- Chacun son téléphone : côté joueur ----------
   async entrerSalle(nom, garde) {
+    if (this.finPrets) this.finPrets(); this.finPrets = null; const z = $('[data-prets]', vue); if (z) z.hidden = true;
     if (this.invite) this.invite.partir(); ecrire('monNom', nom); this.invite = new Invite(this, this.codeLu, garde || ancienInvite(this.codeLu));
     try { await this.invite.entrer(nom); } catch (e) { console.error(e); this.invite = null; avis('Ce navigateur ne sait pas rejoindre la partie. Ouvre ce lien dans Chrome ou Safari.', 6000); } this.inviteBouge();
   },
+  // Mauvais prénom touché : on rend la place et on recommence.
+  changerPrenom() { const j = this.jeu, code = this.invite && this.invite.code; if (j) j.quitter(); if (this.invite) this.invite.partir(); this.inviteFini(); oublier('invite'); oublier('monNom'); this.codeLu = code; this.aller('rejoindre'); },
   vueRecue(vue) { if (vue.fete !== undefined && vue.fete !== this.feteHote) { this.feteHote = vue.fete; this.decorer(); } if (!(this.jeu instanceof JeuInvite)) { this.jeu = new JeuInvite(this, this.invite); fermerFeuille(true); this.entrerEnJeu(); } this.jeu.recevoir(vue); this.inviteBouge(); },
   inviteBouge() { this.etatLien(); if (this.ou === 'rejoindre') majRejoindre(); },
   inviteFini() { this.invite = null; this.jeu = null; this.feteHote = undefined; this.decorer(); this.etatLien(); },
@@ -211,9 +216,10 @@ async function essayerAmbiance() { await app.son.ouvrir(); app.appliquer(); clea
 
 // Texte agrandi, petit écran : sur l'accueil, la lune se glisse dans la place qui reste au lieu de passer sous le titre, et « Jouer » reste au-dessus de la colline.
 function placerLune() {
-  const j = $('.jouer', vue), s = document.body.style; for (const x of ['--d-accueil', '--y-accueil']) s.removeProperty(x); if (!j) return;
+  const j = $('.jouer', vue), s = document.body.style; for (const x of ['--d-accueil', '--y-accueil']) s.removeProperty(x); if (!j) return; j.classList.remove('pleine', 'posee');
   const haut = $('.accueil > div', vue).getBoundingClientRect().bottom + 12, bas = $('.portes', vue).getBoundingClientRect().top - 12, r = j.getBoundingClientRect(), m = $('.lande').getScreenCTM(), crete = m ? m.d * 186 + m.f : bas; if (r.top >= haut && r.bottom <= bas && r.top + r.height * 0.66 <= crete) return;
-  const d = Math.max(110, Math.min(r.height, bas - haut, (crete - haut) / 0.66)); s.setProperty('--d-accueil', `${d}px`); s.setProperty('--y-accueil', `${Math.min((haut + bas) / 2, Math.max(haut + d / 2, crete - d * 0.16))}px`);
+  if (bas - haut < 100) return j.classList.add('posee');   // très grand texte : « Jouer » devient un bouton comme les autres, et la page défile
+  const d = Math.max(110, Math.min(r.height, bas - haut, (crete - haut) / 0.66)), y = Math.min((haut + bas) / 2, Math.max(haut + d / 2, crete - d * 0.16)); s.setProperty('--d-accueil', `${d}px`); s.setProperty('--y-accueil', `${y}px`); j.classList.toggle('pleine', y + d * 0.16 > crete + 1);   // plus de place dans le ciel : le bouton passe devant la colline
 }
 addEventListener('resize', () => { if (app.ou === 'accueil') placerLune(); });
 // La lune part avec la page : elle ne passe jamais derrière un bouton qu'on fait défiler.
@@ -227,7 +233,7 @@ const VUES = {
     vue.innerHTML = `<div class="accueil"><div><h1>Hurlelune</h1><p class="sous">Le loup-garou raconté à voix haute. Un seul téléphone pour tous, ou chacun le sien.</p><div class="etiquettes">${f ? `<button class="essai" data-soir>${FETES[f].soir}${quand ? `, ${quand}` : ''}</button>` : ''}<button class="essai s" data-a="installer">${ic(aProposer() ? 'telephone' : 'partager')} ${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button>${ESSAI ? '<p class="essai">Version 2, à l’essai</p>' : ''}</div></div>
       <button class="jouer" data-a="${app.salon ? 'salon' : 'mode'}">Jouer</button>
       <nav class="portes">${p ? '<button class="b" data-a="reprise">Reprendre la partie</button>' : ''}<div class="rang"><button data-a="guide">Personnages</button><button data-a="regles">Règles</button><button data-a="palmares">Palmarès</button><button data-a="reglages">Réglages</button></div></nav></div>`;
-    vue.onclick = e => { if (e.target.closest('[data-soir]')) return choisirFete(); const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); if (a.dataset.a === 'reprise') app.reprendrePartie(); else app.aller(a.dataset.a); }; placerLune();
+    vue.onclick = e => { if (e.target.closest('[data-soir]')) return choisirFete(); const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); if (a.dataset.a === 'reprise') app.reprendrePartie(); else app.aller(a.dataset.a); }; placerLune(); setTimeout(() => { if (app.ou === 'accueil') placerLune(); }, 1100);   // une seconde fois, quand la colline a fini de monter
   },
 
   // ---------- Un téléphone, ou plusieurs ----------
@@ -242,7 +248,7 @@ const VUES = {
   // L'hôte affiche le QR code, et voit arriver les joueurs.
   salon() {
     const s = app.salon; if (!s) return app.aller('mode', true); const h = s.hote;
-    const premier = h && !lire('monNom', ''), champ = h ? `<label class="bloc"><b>Ton prénom</b><input type="text" name="moi" placeholder="Prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(h.nom)}"></label>` : '';   // la première fois, on demande d'abord le prénom
+    const premier = h && !lire('monNom', ''), champ = h ? `<label class="bloc"><b>Ton prénom</b><input type="text" name="moi" placeholder="Prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(h.nom)}"></label>${h.nom ? '' : `<div data-mien>${puces(prets(s.noms), '')}</div>`}` : '';   // la première fois, on demande d'abord le prénom
     vue.innerHTML = `${entete('La salle')}${premier ? champ : ''}<p>Les autres ouvrent l’appareil photo de leur téléphone et visent ce code.</p>
       <div class="qr">${dessinerQR(s.adresse)}</div><p class="code" aria-label="Code de la partie">${s.code.slice(0, 4)} ${s.code.slice(4)}</p>
       ${premier ? '' : champ}
@@ -255,6 +261,7 @@ const VUES = {
       <div class="bas"><p data-combien aria-live="polite"></p><button class="b" data-a="cartes" disabled>Choisir les cartes</button></div>`;
     const c = $('[name="moi"]', vue); if (c) c.oninput = () => { h.nom = c.value.replace(/\s+/g, ' ').trimStart().slice(0, 18); ecrire('monNom', h.nom.trim()); app.joueurs = s.noms; clearTimeout(app.frappe); app.frappe = setTimeout(() => s.diffuser(), 600); majSalon(); };
     vue.onclick = async e => {
+      if (e.target.closest('[data-liste-prenoms]')) return modifierPrenoms(); const mien = e.target.closest('[data-pret]'); if (mien && c) { c.value = mien.dataset.pret; c.oninput(); const z = $('[data-mien]', vue); if (z) z.remove(); geler(); return; }
       const x = e.target.closest('[data-oter]'); if (x) { const p = s.places[+x.dataset.oter]; if (p.hote) return; s.canal && s.canal.envoyer({ t: 'fermee' }, { a: p.id }); s.places.splice(+x.dataset.oter, 1); geler(); s.diffuser(); return app.salonBouge(); }
       const son = e.target.closest('[data-son]'); if (son) return prononcer(s.places[+son.dataset.son].nom);
       const pd = e.target.closest('[data-place-de]'); if (pd) return ficheDePlace(s, +pd.dataset.placeDe);
@@ -285,10 +292,15 @@ const VUES = {
     const c = app.codeLu, g = c && ancienInvite(c);
     vue.innerHTML = `${entete('Rejoindre')}${!c && PEUT_SCANNER ? `<button class="b s fin" data-scan>${ic('qr')} Scanner le QR code</button>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
       <input type="text" name="nom" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc((g && g.nom) || lire('monNom', ''))}"><button class="b">Entrer dans la partie</button></form>
-      <p data-etat aria-live="polite"></p><div class="noms une" data-absents></div><div data-proposer>${proposer()}</div><p class="doux">Garde cette page ouverte pendant toute la partie, et mets tes autres applications en silencieux.</p>`;
+      <p data-etat aria-live="polite"></p><div class="noms une" data-absents></div><div class="bloc" data-prets hidden></div><div data-proposer>${proposer()}</div><p class="doux">Garde cette page ouverte pendant toute la partie, et mets tes autres applications en silencieux.</p>`;
     const f = $('form', vue), entrer = nom => { const code = c || lireCode(f.code.value); if (!code) { $('[data-etat]', vue).textContent = 'Ce code n’est pas complet : il a huit lettres et chiffres.'; return; } if (!nom.trim()) return f.nom.focus(); app.codeLu = code; app.son.ouvrir(); if (!PEUT_VIBRER) app.son.preparer(['chouette']); app.entrerSalle(nom.trim()); };
     f.onsubmit = e => { e.preventDefault(); entrer(f.nom.value); }; vue.onclick = e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-scan]')) return lireQR(); const j = e.target.closest('[data-je]'); if (j) { f.nom.value = j.dataset.je; return entrer(j.dataset.je); } if (e.target.closest('[data-a="retour"]')) { if (app.invite) { app.invite.partir(); app.inviteFini(); } history.back(); } };
     majRejoindre();
+    if (app.finPrets) app.finPrets(); app.finPrets = null;
+    if (c && !app.invite) demanderPrenoms(c, x => {   // les prénoms que l'hôte attend encore : on touche le sien, et on entre
+      const z = $('[data-prets]', vue); if (!z || app.ou !== 'rejoindre' || app.codeLu !== c || app.invite || !Array.isArray(x.l) || !x.l.length) return; geler(); z.hidden = false;
+      z.innerHTML = `<p class="grand">${x.jeu ? 'La partie a commencé. Si tu jouais déjà, touche ton prénom.' : 'Ou touche ton prénom :'}</p><div class="puces">${x.l.slice(0, 40).map(n => `<button class="puce" data-je="${esc(n)}">${esc(n)}</button>`).join('')}</div>`; soigner(z);
+    }).then(f => { if (app.ou === 'rejoindre' && app.codeLu === c && !app.invite) app.finPrets = f; else f(); });
   },
 
   // ---------- 1. Les joueurs ----------
@@ -297,6 +309,7 @@ const VUES = {
     vue.innerHTML = `${entete("La table")}
       <p>${app.mj ? 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Ne te compte pas : tu es le maître du jeu.' : 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Le narrateur les appellera par leur prénom.'}</p>
       <form class="ajout"><input type="text" name="nom" placeholder="Prénom" aria-label="Prénom" maxlength="400" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="b">Ajouter</button></form>
+      ${puces(prets(app.joueurs), 'Touche-les dans l’ordre où vous êtes assis.')}
       ${tables.length ? `<div class="puces defile">${tables.map((t, i) => `<button class="puce" data-table="${i}">${esc(t.nom)}</button>`).join('')}</div>` : ''}
       <ol class="table">${app.joueurs.map((j, i) => rangee(j, i)).join('')}</ol>
       ${n ? `<button class="b s fin" data-a="ia">${ic('plus')} Ajouter un joueur IA</button>` : ''}
@@ -317,6 +330,7 @@ const VUES = {
     };
     f.nom.onpaste = e => { const t = (e.clipboardData && e.clipboardData.getData('text')) || ''; if (/[\r\n\t]/.test(t.trim())) { e.preventDefault(); f.nom.value = [f.nom.value.trim(), t.trim().replace(/[\r\n\t]+/g, ', ')].filter(Boolean).join(', ').slice(0, 400); } };
     vue.onclick = async e => {
+      if (e.target.closest('[data-liste-prenoms]')) return modifierPrenoms(); const h = e.target.closest('[data-pret]'); if (h) { if (app.joueurs.length >= MAX) return avis(`${MAX} joueurs au maximum.`); app.joueurs.push(h.dataset.pret); app.garder(); const y = window.scrollY; VUES.joueurs(); window.scrollTo(0, y); return; }
       const t = e.target.closest('[data-table]'); if (t) { app.joueurs = tables[+t.dataset.table].joueurs.slice(0, MAX); app.garder(); return VUES.joueurs(); }
       const x = e.target.closest('[data-oter]'); if (x) { app.joueurs.splice(+x.dataset.oter, 1); app.garder(); geler(); return VUES.joueurs(); }
       const s = e.target.closest('[data-son]'); if (s) return prononcer(app.joueurs[+s.dataset.son]);
@@ -462,6 +476,7 @@ const VUES = {
       ${choixDe('ambiance', 'Ambiance de nuit', '', Object.entries(AMBIANCES))}
       ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}
       <div class="reglage" data-sans-reseau ${horsLigne ? '' : 'hidden'}><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix et toutes les ambiances.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
+      <div class="reglage"><b>Prénoms prêts</b><span>${habitues().length ? `${habitues().length} prénom${habitues().length > 1 ? 's' : ''} à toucher au lieu de les écrire.` : 'Écris-les une fois : ensuite, il suffit de les toucher.'}</span><button class="b s fin" data-a="prenoms">Modifier la liste</button></div>
       <div class="reglage"><b>L’appli</b><span>${aProposer() ? 'Mets Hurlelune sur ton écran d’accueil. Le jeu s’ouvre en plein écran.' : 'Fais-la passer à quelqu’un avec un QR code.'}</span><button class="b s fin" data-a="installer">${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div>
       </div><button class="b t" data-a="credits">Crédits</button>`;
     vue.oninput = e => { const v = e.target.dataset.vol; if (v) app.regler(v, +e.target.value); };
@@ -469,6 +484,7 @@ const VUES = {
       if (a === 'retour') { vue.oninput = null; return history.back(); }
       if (a === 'credits') return app.aller('credits');
       if (a === 'installer') return app.aller('installer');
+      if (a === 'prenoms') return modifierPrenoms();
       if (a === 'hors') { b.disabled = true; const c = $('.charge', vue), t = $('[data-hors]', vue); c.hidden = false; try { await toutTelecharger(x => { c.firstChild.style.width = `${Math.round(x * 100)}%`; }); t.textContent = 'Tout est sur le téléphone. Tu peux couper internet.'; b.hidden = true; } catch { t.textContent = 'Téléchargement interrompu. Vérifie ta connexion, puis réessaie.'; b.disabled = false; } }
     });
   },
@@ -590,6 +606,17 @@ let horsLigne = false;   // proposé seulement là où ça marche vraiment
 const proposer = () => (vientDInstaller() ? '<div class="encart"><p><b>C’est installé.</b> Ouvre Hurlelune depuis ton écran d’accueil : ta place t’attend. Ou continue ici.</p></div>'
   : !aProposer() ? '' : `<div class="encart"><img src="icones/icone-192.png" alt="" width="52" height="52"><p><b>Mets l’appli sur ton téléphone</b>Plein écran, et sous la main pour la prochaine partie.</p><button class="b s fin" data-installer>${ic('telephone')} Installer</button></div>`);
 app.proposer = proposer;
+// Des prénoms à toucher, et de quoi changer la liste.
+const puces = (l, aide) => (l.length ? `<div class="prets">${aide ? `<p class="doux">${aide}</p>` : ''}<div class="puces">${l.map(n => `<button class="puce" data-pret="${esc(n)}">${esc(n)}</button>`).join('')}<button class="puce crayon" data-liste-prenoms aria-label="Modifier la liste des prénoms">${ic('crayon')}</button></div></div>` : '');
+function modifierPrenoms() {
+  const f = feuille(`<h2>Prénoms prêts</h2><p>Sépare-les par une virgule.</p><textarea name="prenoms" rows="6" aria-label="Prénoms, séparés par une virgule" autocapitalize="words" spellcheck="false">${esc(habitues().join(', '))}</textarea><button class="b" data-ok>Enregistrer</button><button class="b s fin" data-non>Annuler</button>`);
+  $('[data-non]', f).onclick = () => fermerFeuille(); $('[data-ok]', f).onclick = () => { const l = garderHabitues(lireListe($('textarea', f).value)); fermerFeuille(true); avis(l.length ? `${l.length} prénom${l.length > 1 ? 's' : ''} enregistré${l.length > 1 ? 's' : ''}.` : 'La liste est vide.'); const y = window.scrollY; if (['joueurs', 'salon', 'reglages'].includes(app.ou)) VUES[app.ou](); window.scrollTo(0, y); };
+}
+// Un lien #prenoms=Ana,Bob enregistre les prénoms d'un coup sur le téléphone qui l'ouvre.
+function versPrenoms() {
+  const m = /^#prenoms=(.+)/.exec(location.hash); if (!m) return false; let t = m[1]; try { t = decodeURIComponent(t); } catch { /* tel quel */ } history.replaceState(history.state, '', location.pathname + location.search); const l = lireListe(t.replace(/\+/g, ' ')); if (!l.length) return false; retenirPrenoms(l);
+  const f = feuille(`<h2>${l.length} prénom${l.length > 1 ? 's' : ''} prêt${l.length > 1 ? 's' : ''}</h2><p class="grand">${esc(l.join(', '))}</p><p class="doux">Ils sont gardés sur ce téléphone. Quand tu crées une partie, tu les touches au lieu de les écrire. Ceux qui scannent ton QR code aussi.</p><button class="b" data-ok>C’est bon</button>`); $('[data-ok]', f).onclick = () => { fermerFeuille(); if (['joueurs', 'salon', 'reglages'].includes(app.ou)) VUES[app.ou](); }; return true;
+}
 const copier = () => (etapes().ailleurs && navigator.clipboard ? `<button class="b s fin" data-copier>Copier le lien, pour l’ouvrir dans ${etapes().ailleurs}</button>` : '');
 async function copierLien(l) { try { await navigator.clipboard.writeText(l); avis('Lien copié.'); } catch { avis('Impossible de copier. Appuie longtemps sur l’adresse de la page.'); } }
 // Un bouton quand le navigateur sait le faire, sinon les étapes à suivre.
@@ -635,13 +662,13 @@ function codeScanne() {
   const s = salleRetenue(); if (!s || s.code !== code) retenirSalle(code);   // l'appli installée depuis cette page saura où aller
   app.codeLu = code; app.aller('rejoindre'); const g = inviteEnCours(); if (g && g.code === code) app.entrerSalle(g.nom, g); return true;
 }
-addEventListener('hashchange', () => { if (!codeScanne()) versAppli(); });
+addEventListener('hashchange', () => { if (!codeScanne() && !versAppli()) versPrenoms(); });
 // #appli : le QR code qui sert à installer le jeu, sans partie.
 function versAppli() { if (!/^#appli/.test(location.hash)) return false; history.replaceState(history.state, '', location.pathname + location.search); if (app.ou === 'jeu') return true; app.aller('installer'); return true; }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.pause(true); else app.son.taire(); } else if (effacerNotifs(), relier(), app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.veiller(); });
 addEventListener('beforeunload', () => app.son.taire());
 app.aller('accueil', true);
 if (!codeScanne() && !versAppli()) { const g = inviteEnCours(); if (g) { app.codeLu = g.code; app.aller('rejoindre'); app.entrerSalle(g.nom, g); } else if (salleRecente(600e3) && !partieEnCours()) { app.ouvrirSalon(); app.aller('salon'); } else if (installee() && !partieEnCours()) { const s = salleRetenue(); if (s) { app.codeLu = s.code; app.aller('rejoindre'); if (s.nom && s.id) app.entrerSalle(s.nom, s); } } }   // page rechargée en pleine partie, ou appli ouverte juste après l'avoir installée
+versPrenoms();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { horsLigne = true; const d = $('[data-sans-reseau]'); if (d) d.hidden = false; }).catch(() => {});
 window.hurlelune = app; guetterMinuit(app);
-if (/[?&]__variant=/.test(location.search)) import('./essai-badges.js');   // à supprimer une fois la présentation des badges choisie
