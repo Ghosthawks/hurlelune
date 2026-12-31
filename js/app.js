@@ -252,7 +252,7 @@ const VUES = {
       <label class="reglage"><b>Volume de l’ambiance</b><input type="range" min="0" max="2" step=".05" value="${r.volAmb}" data-vol="volAmb"></label>
       ${choixDe('ambiance', 'Ambiance de nuit', '', Object.entries(AMBIANCES))}
       ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}
-      <div class="reglage"><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix et toutes les ambiances.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
+      <div class="reglage" data-sans-reseau ${horsLigne ? '' : 'hidden'}><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix et toutes les ambiances.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
       <div class="reglage" data-installer hidden><b>Installer sur le téléphone</b><span>Le jeu s’ouvre en plein écran, comme une application.</span><button class="b s fin" data-a="installer">Installer Hurlelune</button></div>
       </div><button class="b t" data-a="credits">Crédits</button>`;
     if (invite) $('[data-installer]', vue).hidden = false;
@@ -329,7 +329,7 @@ async function toutTelecharger(avance) {
   for (const [p, l] of lots) { await app.son.lot(p, l); avance(++k / total); }
   for (const u of sons) { const r = await fetch(u); if (!r.ok) throw new Error(u); await r.arrayBuffer(); avance(++k / total); }
 }
-let invite = null;
+let invite = null, horsLigne = false;   // proposés seulement là où ils marchent vraiment
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; const d = $('[data-installer]'); if (d) d.hidden = false; });
 
 // ---------- Démarrage ----------
@@ -349,5 +349,5 @@ addEventListener('popstate', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.pause(true); else app.son.taire(); } else if (app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.veiller(); });
 addEventListener('beforeunload', () => app.son.taire());
 app.aller('accueil', true);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { horsLigne = true; const d = $('[data-sans-reseau]'); if (d) d.hidden = false; }).catch(() => {});
 window.hurlelune = app;

@@ -5,7 +5,8 @@ Usage : python3 outils/fabriquer_voix.py conteur|conteuse  [lignes] [noms] [--co
 
 Modèle : Kokoro 82M (licence Apache 2.0) via sherpa-onnx 1.13 (pip install "sherpa-onnx<2"),
 dossier kokoro-multi-lang-v1_0 indiqué par la variable KOKORO.
-Chaque narrateur produit : audio/<voix>.bin + .json (phrases) et audio/<voix>-noms.bin + .json (prénoms).
+Chaque narrateur produit : audio/<voix>.mp3 + .json (phrases) et audio/<voix>-noms-<initiale>.mp3 + .json (prénoms).
+Un .mp3 contient toutes les pistes bout à bout ; le .json dit où commence chacune.
 """
 import hashlib, json, os, pickle, re, subprocess, sys, tempfile, unicodedata
 import numpy as np
@@ -91,7 +92,7 @@ def lignes():
 def ecrire(nom, clips):
     data, index = b'', {}
     for cle, (octets, sec) in clips.items(): index[cle] = [len(data), len(octets), int(sec * 1000 / SR)]; data += octets
-    open(f'{SORTIE}/{nom}.bin', 'wb').write(data); json.dump({'octets': len(data), 'clips': index}, open(f'{SORTIE}/{nom}.json', 'w'), separators=(',', ':'))
+    open(f'{SORTIE}/{nom}.mp3', 'wb').write(data); json.dump({'octets': len(data), 'clips': index}, open(f'{SORTIE}/{nom}.json', 'w'), separators=(',', ':'))
     print(nom, len(index), 'pistes', round(len(data) / 1e6, 2), 'Mo', flush=True)
 
 
@@ -100,7 +101,7 @@ def ecrire_noms(nom, clips):
     lots, index = {}, {}
     for cle, (octets, sec) in clips.items():
         l = cle[0]; d = lots.get(l, b''); index[cle] = [len(d), len(octets), int(sec * 1000 / SR)]; lots[l] = d + octets
-    for l, d in lots.items(): open(f'{SORTIE}/{nom}-{l}.bin', 'wb').write(d)
+    for l, d in lots.items(): open(f'{SORTIE}/{nom}-{l}.mp3', 'wb').write(d)
     json.dump({'octets': {l: len(d) for l, d in lots.items()}, 'clips': index}, open(f'{SORTIE}/{nom}.json', 'w'), separators=(',', ':'))
     print(nom, len(index), 'pistes', round(sum(map(len, lots.values())) / 1e6, 2), 'Mo', flush=True)
 

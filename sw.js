@@ -27,5 +27,5 @@ async function reste(req) {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(/\/audio\/.+\.(bin|mp3)$/.test(u.pathname) ? audio(e.request) : reste(e.request));
+  e.respondWith(/\/audio\/.+\.mp3$/.test(u.pathname) ? audio(e.request) : reste(e.request));
 });

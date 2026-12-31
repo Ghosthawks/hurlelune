@@ -76,7 +76,7 @@ export class Son {
     if (!this.enCours[nom]) {
       this.enCours[nom] = (async () => {
         const index = await (await fetch(`audio/${nom}.json`)).json();
-        const data = await this.telecharger(`audio/${nom}.bin?t=${index.octets}`, avance && (r => avance(r, index.octets)));
+        const data = await this.telecharger(`audio/${nom}.mp3?t=${index.octets}`, avance && (r => avance(r, index.octets)));
         if (data.byteLength !== index.octets) throw new Error('Piste incomplète');
         return (this.pistes[nom] = { nom, clips: index.clips, data });
       })().finally(() => { delete this.enCours[nom]; });
@@ -89,7 +89,7 @@ export class Son {
     return (this.enCours[nom] ||= fetch(`audio/${nom}.json`).then(r => { if (!r.ok) throw new Error(nom); return r.json(); }).then(x => (this.pistes[nom] = { nom, clips: x.clips, octets: x.octets, lots: {} })).finally(() => { delete this.enCours[nom]; }));
   }
   lot(p, l, avance) {
-    return (p.lots[l] ||= this.telecharger(`audio/${p.nom}-${l}.bin?t=${p.octets[l]}`, avance).then(d => { if (d.byteLength !== p.octets[l]) throw new Error('Lot incomplet'); return d; }).catch(e => { delete p.lots[l]; throw e; }));
+    return (p.lots[l] ||= this.telecharger(`audio/${p.nom}-${l}.mp3?t=${p.octets[l]}`, avance).then(d => { if (d.byteLength !== p.octets[l]) throw new Error('Lot incomplet'); return d; }).catch(e => { delete p.lots[l]; throw e; }));
   }
   async clipNom(p, cle) { const c = p.clips[cle], d = await this.lot(p, cle[0]); return this.decoder(p.nom + '/' + cle, () => d.slice(c[0], c[0] + c[1]), c[2]); }
   async catalogue() { return this.liste || (this.liste = await (await fetch('audio/sons.json')).json()); }
