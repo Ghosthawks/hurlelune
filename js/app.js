@@ -96,7 +96,7 @@ async function essayerVoix() {
 }
 // Durée de la première nuit, passages compris : autant le savoir avant de choisir.
 function dureeNuit() {
-  const n = app.joueurs.length, t = app.reglages.temps, main = 4, second = Math.max(6, Math.round(t / 2)) + main, sorciere = app.compo.sorciere && app.reglages.sorciere === 'voit';
+  const n = app.joueurs.length, t = app.reglages.temps, main = 4, second = Math.max(8, Math.round(t * 0.7)) + main, sorciere = app.compo.sorciere && app.reglages.sorciere === 'voit';
   const min = s => { const m = Math.max(1, Math.round(s / 30) / 2); return `${String(m).replace('.5', ',5')} min`; };
   const plus = n * (t + main) + 45 + (sorciere || app.compo.cupidon ? n * second + 8 : 0);
   return `Le même pour tous, pouvoir ou non. À ${n} joueurs, la première nuit dure environ ${min(plus)}. Les suivantes sont plus courtes.`;
@@ -193,8 +193,8 @@ const VUES = {
     vue.innerHTML = `${entete('La veillée')}<div>
       ${choixDe('voix', 'Narrateur', 'Touche un nom pour l’écouter.', Object.entries(NARRATEURS).map(([k, v]) => [k, v.nom]))}
       ${choixDe('nuit', 'Pendant la nuit', tour ? 'Le téléphone passe de main en main dans le noir. Chacun le garde le même temps : impossible de savoir qui a un pouvoir.' : 'Le téléphone reste au centre. Le narrateur appelle chaque rôle, qui vient le prendre sans bruit.', [['tour', 'De main en main'], ['appels', 'Au centre de la table']])}
-      ${tour ? choixDe('temps', 'Temps par joueur', dureeNuit(), [[10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]) : ''}
-      ${tour && app.compo.sorciere ? choixDe('sorciere', 'La Sorcière', app.reglages.sorciere === 'voit' ? 'Un second tour, plus court, lui apprend qui est attaqué.' : 'Elle sauve la victime sans savoir qui c’est. Pas de second tour.', [['voit', 'Voit la victime'], ['aveugle', 'Sauve à l’aveugle']]) : ''}
+      ${tour ? choixDe('temps', 'Temps par joueur', dureeNuit(), [[8, '8 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]) : ''}
+      ${tour && app.compo.sorciere ? choixDe('sorciere', 'La Sorcière', app.reglages.sorciere === 'voit' ? 'Elle joue une fois, au second tour, juste après les loups. Elle sait qui est attaqué.' : 'Elle joue au premier tour, sans savoir qui est attaqué.', [['voit', 'Après les loups'], ['aveugle', 'À l’aveugle']]) : ''}
       ${tour ? inter('contes', 'Contes de la nuit', 'Pendant que le téléphone passe, le narrateur raconte une histoire.') : ''}
       ${choixDe('ambiance', 'Ambiance de nuit', 'Elle couvre aussi le bruit des doigts sur l’écran.', Object.entries(AMBIANCES))}
       ${choixDe('rythme', 'Rythme du récit', tour ? '' : 'Et le temps laissé pour reposer le téléphone et fermer les yeux.', [['rapide', 'Rapide'], ['normal', 'Normal'], ['lent', 'Lent']])}
@@ -219,7 +219,7 @@ const VUES = {
   },
   regles() {
     const tour = app.reglages.nuit === 'tour', L = REGLES[tour ? 'tour' : 'appels'];
-    vue.innerHTML = `${entete('Règles')}<div class="texte-long">${L.map((r, i) => `<p data-i="${i}">${esc(LIGNES[r])}</p>`).join('')}<p>En cas d’égalité, le capitaine tranche. Sans capitaine, personne n’est éliminé.</p>${tour ? '<p>Si deux proies ont autant de voix chez les loups, c’est le dernier loup qui décide. Le premier à prendre le téléphone change chaque nuit, au hasard.</p><p>Quand le temps s’arrête, le nom que tu as touché est retenu. Si tu n’as rien touché, ton pouvoir n’est pas perdu : il attend la nuit suivante. Seuls Cupidon, l’Enfant sauvage, l’Héritier et le Voleur sont obligés de choisir. Pour eux, le hasard décide.</p>' : '<p>Avec Cupidon, le Loup enragé, le Maudit, l’Héritier ou le Joueur de flûte, chaque carte porte un nom de nuit. Le narrateur s’en sert pour parler à quelqu’un devant tout le monde, sans dire qui c’est.</p>'}</div><div class="bas"><button class="b" data-a="ecouter">Écouter les règles</button></div>`;
+    vue.innerHTML = `${entete('Règles')}<div class="texte-long">${L.map((r, i) => `<p data-i="${i}">${esc(LIGNES[r])}</p>`).join('')}<p>En cas d’égalité, le capitaine tranche. Sans capitaine, personne n’est éliminé.</p>${tour ? '<p>Si les loups ne sont pas d’accord, ils revotent au second tour, seulement entre les joueurs déjà choisis. S’il y a encore égalité, le dernier loup tranche.</p><p>La Sorcière joue une seule fois par nuit, après les loups : elle sauve, elle empoisonne, ou elle ne fait rien.</p><p>Le premier à prendre le téléphone est tiré au hasard chaque nuit, puis on suit la table. L’ordre des prénoms ne dit rien des rôles.</p><p>Quand le temps s’arrête, le nom que tu as touché est retenu. Si tu n’as rien touché, ton pouvoir n’est pas perdu : il attend la nuit suivante. Seuls Cupidon, l’Enfant sauvage, l’Héritier et le Voleur sont obligés de choisir. Pour eux, le hasard décide.</p>' : '<p>Avec Cupidon, le Loup enragé, le Maudit, l’Héritier ou le Joueur de flûte, chaque carte porte un nom de nuit. Le narrateur s’en sert pour parler à quelqu’un devant tout le monde, sans dire qui c’est.</p>'}</div><div class="bas"><button class="b" data-a="ecouter">Écouter les règles</button></div>`;
     let lecture = false;
     vue.onclick = async e => {
       const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return history.back();

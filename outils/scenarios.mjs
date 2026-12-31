@@ -17,7 +17,7 @@ function jouer(main, rep = {}, { opts = {}, centre, max = 3 } = {}) {
   while (!e.done && k++ < 5000) {
     const s = e.value, m = (s.moment === 'nuit' ? 'N' : s.moment === 'jour' ? 'J' : 'S') + (s.moment === 'soir' ? '' : s.nuit); if (s.nuit > max) break;
     const qui = s.main ?? s.p ?? '', cles = [`${m} ${qui} ${s.titre}`, `${m} ${qui} ${s.role || (s.intuition ? 'intuition' : s.k)}`, `${m} ${s.role || s.k}`];
-    let r; const c = cles.find(c => c in rep); if (c) r = rep[c]; if (r && r.choix) r = r[s.k];   // { choix, cible } : deux scènes de suite
+    let r; const c = cles.find(c => c in rep); if (c) r = typeof rep[c] === 'function' ? rep[c](s) : rep[c]; if (r && r.choix) r = r[s.k];   // { choix, cible } : deux scènes de suite
     if (r === undefined) r = s.k === 'choix' ? (s.choix.find(c => ['non', 'aucun'].includes(c.v)) || s.choix[0]).v : s.k === 'cible' ? (s.min ? s.de.slice(-s.min) : []) : s.k === 'vote' ? 'personne' : s.k === 'bulletin' ? [] : 1;
     if (s.k === 'cible' && r !== 'temps' && (r.length < s.min || r.length > s.max || r.some(i => !s.de.includes(i)))) throw new Error(`réponse interdite ${cles[1]} : ${r} dans ${s.de}`);
     if (s.k === 'choix' && r !== 'temps' && !s.choix.some(c => c.v === r)) throw new Error(`choix interdit ${cles[1]} : ${r} dans ${s.choix.map(c => c.v)}`);
@@ -33,21 +33,43 @@ const vrai = (a, x) => { if (!a) throw new Error(x); };
 const test = (nom, f) => { try { f(); ok++; } catch (e) { ko++; console.log('KO  ' + nom + '\n      ' + e.message); } };
 
 test('trois loups : la proie la plus proposée est dévorée', () => { const t = jouer([L, V, L, V, L, V, V, V, V, V, V], { 'N1 0 loup': [5], 'N1 2 loup': [6], 'N1 4 loup': [5] }); egal(t.morts('J1'), ['5:loups']); });
-test('deux loups en désaccord : le dernier à avoir le téléphone décide', () => {
-  const t = jouer([L, V, V, L, V, V, V, V], { 'N1 0 loup': [5], 'N1 3 loup': [6] }), o = t.s.filter(s => s.m === 'N1' && s.role === 'loup').map(s => s.main); egal(t.morts('J1'), [(o[1] === 0 ? 5 : 6) + ':loups']);
-});
 test('chaque loup voit la meute et les propositions déjà faites', () => {
   const t = jouer([L, V, V, L, V, V, V, V], { 'N1 0 loup': [5], 'N1 3 loup': [6] }), l = t.s.filter(s => s.m === 'N1' && s.role === 'loup'); egal(l[0].meute, [0, 3]); egal(l[0].propositions, []); egal(l[1].propositions, [[l[0].main, l[0].r]]);
 });
 test('aucun loup n’a eu le temps : personne n’est dévoré', () => { const t = jouer([L, V, V, V, V, V], { 'N1 0 loup': 'temps' }); egal(t.morts('J1'), []); });
 test('la Sorcière voit la victime au second tour, et la sauve', () => {
-  const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [3], 'N1 1 Potion de vie': '3', 'N1 1 Potion de mort': [4] }); egal(t.morts('J1'), ['4:poison']); egal(t.chez('N1', 1, { titre: 'Potion de vie' })[0].passage, 2);
+  const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [3], 'N1 1 La Sorcière': 'vie3' }), x = t.chez('N1', 1, { titre: 'La Sorcière' }); egal(t.morts('J1'), []); egal(x.length, 1, 'une seule décision'); egal(x[0].passage, 2); vrai(/attaqué J3/.test(x[0].txt), x[0].txt); vrai(t.chez('N1', 1, { intuition: 1 }).length === 1, 'au premier tour, elle note un soupçon comme les autres');
   vrai(t.s.filter(s => s.k === 'passe' && s.m === 'N1' && s.passage === 2).length === 7, 'second tour pour tout le monde');
 });
 test('Sorcière à l’aveugle : pas de second tour, la victime est sauvée', () => {
-  const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [3], 'N1 1 Potion de vie': 'oui' }, { opts: { sorciere: 'aveugle' } }); egal(t.morts('J1'), []); egal(t.s.filter(s => s.k === 'passe' && s.passage === 2).length, 0); egal(t.chez('N2', 1, { titre: 'Potion de vie' }).length, 0, 'potion usée');
+  const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [3], 'N1 1 La Sorcière': 'benir' }, { opts: { sorciere: 'aveugle' } }); egal(t.morts('J1'), []); egal(t.s.filter(s => s.k === 'passe' && s.passage === 2).length, 0); egal(t.chez('N2', 1, { titre: 'La Sorcière' })[0].choix.map(c => c.v), ['non', 'mort'], 'potion usée');
 });
-test('Sorcière à l’aveugle : sans victime, la potion est gardée', () => { const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': 'temps', 'N1 1 Potion de vie': 'oui' }, { opts: { sorciere: 'aveugle' } }); egal(t.chez('N2', 1, { titre: 'Potion de vie' }).length, 1); });
+test('Sorcière à l’aveugle : sans victime, la potion est gardée', () => { const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': 'temps', 'N1 1 La Sorcière': 'benir' }, { opts: { sorciere: 'aveugle' } }); vrai(t.chez('N2', 1, { titre: 'La Sorcière' })[0].choix.some(c => c.v === 'benir'), 'potion gardée'); });
+test('la Sorcière empoisonne au lieu de sauver : une seule potion par nuit', () => {
+  const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [3], 'N1 1 La Sorcière': 'mort', 'N1 1 Potion de mort': [4] }); egal(t.morts('J1'), ['3:loups', '4:poison']); egal(t.chez('N2', 1, { titre: 'La Sorcière' })[0].choix.filter(c => c.v === 'mort').length, 0, 'poison usé');
+});
+test('loups à égalité : ils revotent au second tour entre les joueurs proposés, et il y a une victime', () => {
+  const t = jouer([L, V, V, L, V, V, V, V], { 'N1 0 loup': [5], 'N1 3 loup': [6], 'N1 0 La meute n’est pas d’accord': [5], 'N1 3 La meute n’est pas d’accord': [5] }), d = t.s.filter(s => s.titre === 'La meute n’est pas d’accord');
+  egal(d.length, 2); egal(d.map(s => s.de), [[5, 6], [5, 6]]); egal(d.map(s => s.passage), [2, 2]); vrai(!/dernier/.test(d[0].txt) && /dernier/.test(d[1].txt), 'le dernier loup est prévenu'); egal(d[1].propositions, [[d[0].main, [5]]]); egal(t.morts('J1'), ['5:loups']);
+  vrai(t.s.filter(s => s.k === 'passe' && s.m === 'N1' && s.passage === 2).length === 8, 'second tour pour tout le monde');
+});
+test('encore égalité au second tour : le dernier loup tranche', () => {
+  const t = jouer([L, V, V, L, V, V, V, V], { 'N1 0 loup': [5], 'N1 3 loup': [6], 'N1 0 La meute n’est pas d’accord': [5], 'N1 3 La meute n’est pas d’accord': [6] }), d = t.s.filter(s => s.titre === 'La meute n’est pas d’accord'); egal(t.morts('J1'), [(d[1].main === 0 ? 5 : 6) + ':loups']);
+});
+test('aucun loup ne tranche au second tour : la dernière proposition du premier tour compte', () => {
+  const t = jouer([L, V, V, L, V, V, V, V], { 'N1 0 loup': [5], 'N1 3 loup': [6], 'N1 0 La meute n’est pas d’accord': 'temps', 'N1 3 La meute n’est pas d’accord': 'temps' }), o = t.s.filter(s => s.m === 'N1' && s.titre === 'La meute').map(s => s.main); egal(t.morts('J1'), [(o[1] === 0 ? 5 : 6) + ':loups']);
+});
+test('loups d’accord : pas de second tour sans Sorcière', () => { const t = jouer([L, V, V, L, V, V, V, V], { 'N1 0 loup': [5], 'N1 3 loup': [5] }); egal(t.s.filter(s => s.k === 'passe' && s.passage === 2).length, 0); egal(t.morts('J1'), ['5:loups']); });
+test('égalité et Sorcière : elle ne sauve que la vraie victime', () => {
+  let vus = 0, hesite = 0;
+  for (const [a, b] of [[5, 5], [6, 6], [5, 6]]) {
+    const t = jouer([L, 'sorciere', V, L, V, V, V, V], { 'N1 0 loup': [5], 'N1 3 loup': [6], 'N1 0 La meute n’est pas d’accord': [a], 'N1 3 La meute n’est pas d’accord': [b], 'N1 1 La Sorcière': s => { const c = s.choix.find(c => /^vie|benir/.test(c.v)); c.v === 'benir' ? hesite++ : vus++; if (c.v !== 'benir') vrai(s.choix.filter(c => /^vie/.test(c.v)).length === 1, 'une seule victime'); return c.v; } });
+    egal(t.morts('J1'), [], 'la victime est sauvée'); egal(t.lien.fiche(1).role, 'sorciere');
+  }
+  vrai(vus + hesite === 3, 'elle a joué trois fois');
+});
+test('deux nuits de suite, le premier prénom change', () => { const t = jouer([L, V, V, V, V, V, V, V], { 'N1 0 loup': 'temps', 'N2 0 loup': 'temps', 'N3 0 loup': 'temps' }, { max: 3 }), p = t.s.filter(s => s.k === 'passe' && s.premier && s.passage === 1).map(s => s.p); vrai(p.length === 3 && p[0] !== p[1] && p[1] !== p[2], p.join()); });
+test('le Chasseur et la Sorcière savent quand leur carte servira', () => { const t = jouer([L, 'sorciere', 'chasseur', V, V, V], {}); vrai(/fusil/.test(t.chez('N1', 2, { intuition: 1 })[0].txt), 'chasseur'); vrai(/second tour/.test(t.chez('N1', 1, { intuition: 1 })[0].txt), 'sorcière'); });
 test('sans Sorcière ni Cupidon : un seul tour', () => { const t = jouer([L, 'voyante', V, V, V, V], {}); egal(t.s.filter(s => s.k === 'passe' && s.passage === 2).length, 0); });
 test('les amoureux se découvrent la première nuit, au plus tard au second tour', () => {
   const t = jouer([L, 'cupidon', V, V, V, V], { 'N1 1 cupidon': [2, 4], 'N1 0 loup': [2] }); for (const [a, b] of [[2, 4], [4, 2]]) { const x = t.chez('N1', a, { secret: 1 })[0]; vrai(x && x.role === 'cupidon' && x.titre === 'J' + b, 'message à J' + a); }
@@ -65,13 +87,13 @@ test('Chien-loup : choisit pendant la distribution, et le Traître le voit dès 
 });
 test('Loup enragé : la proie finale est contaminée, prévenue la nuit même, et rejoint la meute', () => {
   const t = jouer(['enrage', V, V, 'sorciere', V, V, V, V], { 'N1 0 loup': [2], 'N1 0 enrage': 'oui' }); egal(t.morts('J1'), []); vrai(t.chez('N1', 2, { titre: 'Tu as été mordu' }).length === 1, 'prévenu'); egal(t.chez('N2', 2, { role: 'loup' })[0].meute, [0, 2]);
-  vrai(/Personne n’est à sauver/.test(t.chez('N1', 3, { titre: 'Potion de vie' })[0].txt), 'la Sorcière ne voit pas de victime'); vrai(/déjà utilisé/.test(t.chez('N2', 0, { role: 'enrage' })[0].txt), 'une seule morsure');
+  vrai(/Personne n’est à sauver/.test(t.chez('N1', 3, { titre: 'La Sorcière' })[0].txt), 'la Sorcière ne voit pas de victime'); vrai(/déjà utilisé/.test(t.chez('N2', 0, { role: 'enrage' })[0].txt), 'une seule morsure');
 });
 test('Loup enragé : proie protégée, pas de contamination ni de message', () => { const t = jouer(['enrage', V, V, 'protecteur', V, V, V], { 'N1 0 loup': [2], 'N1 0 enrage': 'oui', 'N1 3 protecteur': [2] }); egal(t.morts('J1'), []); egal(t.lien.fiche(2).loup, false); egal(t.chez('N2', 2, { titre: 'Tu as été mordu' }).length, 0); });
 test('Maudit attaqué : devient loup, et l’apprend à son prochain passage', () => { const t = jouer([L, 'maudit', V, V, V, V, V], { 'N1 0 loup': [1] }); egal(t.morts('J1'), []); egal(t.chez('N2', 1, { titre: 'Tu as été mordu' }).length, 1); });
 test('Louve : le hurlement éteint les pouvoirs la nuit suivante, pas la même', () => {
   const t = jouer(['louve', 'voyante', 'sorciere', 'ancien', V, V, V, V, V], { 'N1 0 loup': [8], 'N1 0 louve': 'oui', 'N1 1 voyante': [0], 'N2 0 loup': [3] }, { max: 3 });
-  egal(t.chez('N1', 1, { k: 'info', role: 'voyante' })[0].voit, 'louve'); vrai(/a hurlé/.test(t.chez('N2', 1, { role: 'voyante' })[0].txt), 'Voyante éteinte'); egal(t.chez('N2', 2, { titre: 'Potion de vie' }).length, 0); egal(t.morts('J2'), ['3:loups'], 'Ancien'); vrai(t.chez('N3', 1, { role: 'voyante', k: 'cible' }).length === 1, 'Voyante rallumée');
+  egal(t.chez('N1', 1, { k: 'info', role: 'voyante' })[0].voit, 'louve'); vrai(/a hurlé/.test(t.chez('N2', 1, { role: 'voyante' })[0].txt), 'Voyante éteinte'); egal(t.chez('N2', 2, { titre: 'La Sorcière', k: 'choix' }).length, 0); egal(t.morts('J2'), ['3:loups'], 'Ancien'); vrai(t.chez('N3', 1, { role: 'voyante', k: 'cible' }).length === 1, 'Voyante rallumée');
 });
 test('Loup vorace : une seconde proie, différente de celle de la meute', () => { const t = jouer(['vorace', V, V, V, V, V, V, V], { 'N1 0 loup': [3], 'N1 0 vorace': [4] }); egal(t.morts('J1'), ['3:loups', '4:loups']); vrai(!t.chez('N1', 0, { role: 'vorace' })[0].de.includes(3), 'proie déjà prise'); });
 test('Louveteau mort : deux proies la nuit suivante', () => { const t = jouer([L, 'louveteau', V, V, V, V, V, V, V, V], { 'N1 0 loup': [9], 'N1 1 loup': [9], 'J1 vote': [1], 'N2 0 loup': [7, 8] }); egal(t.chez('N2', 0, { role: 'loup' })[0].max, 2); egal(t.morts('J2'), ['7:loups', '8:loups']); });

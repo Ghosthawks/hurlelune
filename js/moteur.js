@@ -4,7 +4,7 @@
 import { ROLES, NOMS_DE_NUIT, nomRole, texteDe, cartesNecessaires, totalCartes } from './roles.js';
 import { CONTES, idConte } from './contes.js';
 
-export const VERSION_MOTEUR = 3;
+export const VERSION_MOTEUR = 4;
 
 export function hasard(graine) {
   let a = graine >>> 0;
@@ -19,7 +19,7 @@ const melanger = (t, r) => { for (let i = t.length - 1; i > 0; i--) { const j = 
 
 export const OPTIONS = {
   nuit: 'tour',          // 'tour' : le téléphone passe de main en main dans le noir ; 'appels' : le narrateur réveille chaque rôle
-  temps: 15,             // secondes par joueur dans le tour, les mêmes pour tout le monde
+  temps: 10,             // secondes par joueur dans le tour, les mêmes pour tout le monde
   sorciere: 'voit',      // dans le tour : 'voit' : un second tour lui apprend qui est attaqué ; 'aveugle' : elle sauve sans savoir
   contes: true,          // dans le tour, le narrateur raconte une histoire pendant que le téléphone passe
   revele: 'role',        // 'role' | 'camp' | 'rien' : ce qu'on montre quand quelqu'un meurt
@@ -507,6 +507,15 @@ export function* partie(cfg) {
       });
       NU.voix.push([p.i, r]); note(`${p.nom} propose de dévorer ${r.map(nom).join(' et ')}.`, p.i);
     },
+    // Second tour : la meute n'était pas d'accord, elle revote entre les joueurs déjà proposés. Le dernier loup tranche.
+    * departage(p) {
+      const E = NU.egalite, meute = V().filter(q => q.loup); E.restent--;
+      const r = yield S('cible', {
+        role: 'loup', auto: 1, titre: 'La meute n’est pas d’accord', txt: `Choisis ${E.places > 1 ? 'deux proies' : 'une proie'} parmi celles que vous avez proposées.${E.restent ? '' : ' Tu es le dernier : s’il y a encore égalité, c’est ton choix qui compte.'}`,
+        de: E.entre, min: E.places, max: E.places, ok: 'Dévorer', meute: ids(meute), moi: p.i, propositions: E.voix.map(([w, l]) => [w, l.slice()]),
+      });
+      E.voix.push([p.i, r]); note(`${p.nom} tranche pour ${r.map(nom).join(' et ')}.`, p.i);
+    },
     * louve(p, dit, e) {
       if (yield* uneFois('louve', p, dit, e, 'Hurler ? La nuit prochaine, aucun pouvoir du village ne fonctionnera. Tu ne peux le faire qu’une fois.', 'Hurler', 'Tu as déjà hurlé.')) { G.hurleDemain = true; note(`${p.nom}, la Louve, hurle : la nuit prochaine, les pouvoirs du village seront éteints.`, p.i); }
     },
@@ -566,14 +575,27 @@ export function* partie(cfg) {
       const r = yield S('cible', { role: 'sorciere', dit, titre: 'Potion de mort', txt: 'Veux-tu empoisonner quelqu’un ? Tu n’as qu’une potion.', de: ids(autres(p)), min: 0, max: 1, sans: 'Garder la potion', ok: 'Empoisonner' });
       if (r.length) { NU.poison = r[0]; e.mort = 0; note(`${p.nom}, la Sorcière, empoisonne ${nom(r[0])}.`, p.i); }
     },
-    * sorciere(p, dit, e) {
+    * sorciere(p, dit, e) {   // appels : une potion après l'autre
       if (!e.vie && !e.mort) { yield rien('sorciere', dit, 'Tu n’as plus de potion.'); return; }
-      if (tour && opts.sorciere === 'aveugle' && e.vie) {
-        const r = yield S('choix', { role: 'sorciere', dit, titre: 'Potion de vie', txt: 'Sauver la victime des loups cette nuit, sans savoir qui c’est ? S’il n’y a pas de victime, tu gardes la potion.', choix: [{ v: 'non', l: 'Garder la potion' }, { v: 'oui', l: 'Sauver la victime' }] });
-        if (r === 'oui') NU.benie = p.i;
-      }
-      if (!tour && e.vie) { yield* agir.vie(p, dit, e); dit = null; }
+      if (e.vie) { yield* agir.vie(p, dit, e); dit = null; if (NU.sauve !== null) return; }   // une seule potion par nuit
       if (e.mort) yield* agir.mort(p, dit, e);
+    },
+    // Tour : une seule décision, après les loups. Elle sauve, elle empoisonne, ou elle ne fait rien.
+    * potions(p, dit, e) {
+      const aveugle = opts.sorciere === 'aveugle', E = NU.egalite, hesitent = !aveugle && !NU.arrete && E;
+      const victimes = aveugle || hesitent ? [] : [...new Set(NU.attaques)].filter(i => i !== NU.contamine), chez = i => (i === p.i ? 'ta maison' : nom(i));
+      const txt = !e.vie ? 'Il te reste la potion de mort.' : aveugle ? 'Tu ne sais pas qui les loups attaquent cette nuit.' : hesitent ? `Les loups hésitent entre ${E.entre.map(chez).join(' et ')}.` : victimes.length ? `Cette nuit, les loups ont attaqué ${victimes.map(chez).join(' et ')}.` : 'Personne n’est à sauver cette nuit.';
+      const r = yield S('choix', { role: 'sorciere', dit, titre: 'La Sorcière', txt, choix: [
+        { v: 'non', l: 'Ne rien faire' },
+        ...(e.vie ? victimes.map(i => ({ v: 'vie' + i, l: i === p.i ? 'Me sauver' : `Sauver ${nom(i)}` })) : []),
+        ...(e.vie && (aveugle || hesitent) ? [{ v: 'benir', l: 'Sauver la victime' }] : []),
+        ...(e.mort ? [{ v: 'mort', l: 'Empoisonner quelqu’un' }] : []),
+      ] });
+      if (r === 'benir') NU.benie = p.i;
+      else if (r === 'mort') {
+        const c = yield S('cible', { role: 'sorciere', auto: 1, titre: 'Potion de mort', txt: 'Qui veux-tu empoisonner ?', de: ids(autres(p)), min: 0, max: 1, sans: 'Garder la potion', ok: 'Empoisonner' });
+        if (c.length) { NU.poison = c[0]; e.mort = 0; note(`${p.nom}, la Sorcière, empoisonne ${nom(c[0])}.`, p.i); }
+      } else if (r !== 'non') { NU.sauve = +r.slice(3); e.vie = 0; note(`${p.nom}, la Sorcière, sauve ${NU.sauve === p.i ? 'sa propre vie' : nom(NU.sauve)}.`, p.i); }
     },
     * exorciste(p, dit, e) {
       if (!(yield* uneFois('exorciste', p, dit, e, 'Jeter l’eau bénite cette nuit ? Si tu te trompes, tu meurs.', 'Jeter l’eau bénite', 'Tu as déjà jeté l’eau bénite.'))) return;
@@ -596,10 +618,12 @@ export function* partie(cfg) {
     },
     // Tout le monde a un nom à toucher : les gestes et la durée sont les mêmes pour tous.
     * soupcon(p) {
-      const r = yield S('cible', { intuition: 1, auto: 1, titre: p.loup ? 'Ton instinct' : 'Ton intuition', txt: p.loup ? 'Qui est le plus dangereux pour la meute ? Note-le pour demain.' : 'Qui soupçonnes-tu ? Personne ne le saura avant la fin.', de: ids(autres(p)), min: 1, max: 1, ok: 'Garder pour moi' });
+      const r = yield S('cible', { intuition: 1, auto: 1, titre: p.loup ? 'Ton instinct' : 'Ton intuition', txt: p.loup ? 'Qui est le plus dangereux pour la meute ? Note-le pour demain.' : `${enAttente(p)}Qui soupçonnes-tu ? Personne ne le saura avant la fin.`, de: ids(autres(p)), min: 1, max: 1, ok: 'Garder pour moi' });
       if (!p.loup) p.soupcons.push([r[0], J[r[0]].loup ? 1 : 0]);
     },
   };
+  // Une carte qui ne sert pas maintenant dit quand elle servira.
+  const enAttente = p => (G.honte && ROLES[p.role].pv ? '' : p.role === 'sorciere' && opts.sorciere === 'voit' && (p.etat.vie || p.etat.mort) && !G.hurle ? 'Tes potions t’attendent au second tour, après les loups. ' : p.role === 'chasseur' ? 'Ton fusil ne servira que si tu meurs. ' : '');
   function voler(p, i) {
     const c = centre[i];
     note(`${p.nom} vole la carte « ${ROLES[c].nom} ».`, p.i);
@@ -612,7 +636,7 @@ export function* partie(cfg) {
     G.hurle = !!G.hurleDemain; G.hurleDemain = false;
     const chiens = G.chiens, lune = G.lune; G.chiens = false; G.lune = false;
     Object.assign(NU, {
-      barricade: false, abris: new Set(), sauve: null, poison: null, contamine: null, morsure: null, vorace: null, feu: null, exorcise: null, curieuse: null, attaques: [], voix: [], seule: null, assassine: null, couple: null, charmes: null, entame: false, benie: null, prevenu: null,
+      barricade: false, abris: new Set(), sauve: null, poison: null, contamine: null, morsure: null, vorace: null, feu: null, exorcise: null, curieuse: null, attaques: [], voix: [], seule: null, assassine: null, couple: null, charmes: null, entame: false, benie: null, prevenu: null, egalite: null, arrete: false,
       chiens, lune, affames: !chiens && (lune || G.faim > 0),
     });
     if (!chiens) G.faim = 0;   // la vengeance du Louveteau attend le départ des chiens
@@ -625,7 +649,7 @@ export function* partie(cfg) {
   // ---------- Le tour dans le noir ----------
   // Chacun garde le téléphone le même temps, et le narrateur ne dit que des prénoms.
   // Passage 0 : la distribution des cartes. 1 : le tour de la nuit. 2 : le second tour, plus court.
-  const duree = passage => (passage === 2 ? Math.max(6, Math.round(opts.temps / 2)) : passage === 1 ? opts.temps : Math.max(10, opts.temps) + (compo.voleur || compo.chienloup ? 5 : 0));
+  const duree = passage => (passage === 2 ? Math.max(8, Math.round(opts.temps * 0.7)) : passage === 1 ? opts.temps : Math.max(10, opts.temps) + (compo.voleur || compo.chienloup ? 5 : 0));
   // Les contes : une phrase par joueur, qui continuent d'une nuit à l'autre.
   const recit = !tour || !opts.contes ? [] : (cfg.contes && cfg.contes.length ? cfg.contes : melanger(CONTES.map((_, i) => i), hasard((cfg.graine ^ 0x51ED270B) >>> 0))).flatMap(c => CONTES[c].l.map((_, k) => idConte(c, k)));
   const debit = opts.temps >= 30 ? 3 : opts.temps >= 15 ? 2 : 1; let phrase = 0;   // assez de phrases pour suivre l'histoire, assez peu pour finir à temps
@@ -634,7 +658,8 @@ export function* partie(cfg) {
   function* nuitEnTour() {
     const premiere = G.n === 1;
     yield S('voix', { nuitTombe: 1, dit: [premiere ? 'nuit1' : 'nuit', { p: 300 }, premiere || opts.consignes === 'completes' ? 'tour1' : 'tour'], titre: premiere ? 'Première nuit' : `Nuit ${G.n}`, txt: 'Fermez les yeux. Attendez votre prénom.' });
-    const table = V(), depart = Math.floor(alea() * table.length), ordre = [...table.slice(depart), ...table.slice(0, depart)];
+    const table = V(), depart = table.indexOf(auSort(table.filter(p => p.i !== G.premier))), ordre = [...table.slice(depart), ...table.slice(0, depart)];   // jamais deux nuits de suite le même premier joueur
+    G.premier = ordre[0].i;
     for (let k = 0; k < ordre.length; k++) yield* enMain(ordre[k], 1, k, ordre[k + 1]);
 
     // Ceux qui devaient choisir et n'ont pas eu le temps : le hasard décide.
@@ -645,28 +670,45 @@ export function* partie(cfg) {
       }
       if (tient('cupidon').length && !NU.couple) { const d = melanger(ids(V()), alea); unir(d[0], d[1]); }
     }
-    // La proie la plus proposée est attaquée. À égalité, la dernière proposition l'emporte.
-    const t = new Map();
-    NU.voix.forEach(([, r], k) => r.forEach(i => t.set(i, [(t.get(i) || [0])[0] + 1, k])));
-    NU.attaques = [...t].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, NU.affames ? 2 : 1).map(x => x[0]);
+    NU.egalite = desaccord();
+    if (!NU.egalite) arreterProies();
+
+    // Second tour, plus court : les loups se départagent, puis la Sorcière apprend qui est attaqué, et les amoureux se découvrent. Les autres lisent « rien de nouveau ».
+    if ((enJeu('sorciere') && opts.sorciere === 'voit') || (premiere && compo.cupidon) || NU.egalite) {
+      yield S('voix', { relais: 1, titre: 'Second tour', txt: 'Lisez votre message, puis attendez le prénom suivant.', dit: ['tour2'] });
+      for (let k = 0; k < ordre.length; k++) yield* enMain(ordre[k], 2, k, ordre[k + 1]);
+    }
+    if (!NU.arrete) arreterProies();
+    benir();
+    yield S('voix', { relais: 1, repos: 1, titre: 'Repose le téléphone', txt: 'Au centre de la table. Puis referme les yeux.', dit: ['tour_fin'] });
+  }
+
+  // Les loups votent chacun leur tour. La proie la plus proposée est attaquée.
+  const compterVoix = voix => { const t = new Map(); voix.forEach(([, r], k) => r.forEach(i => t.set(i, { i, v: (t.get(i) ? t.get(i).v : 0) + 1, k }))); return [...t.values()].sort((a, b) => b.v - a.v || b.k - a.k); };
+  // Égalité : ceux qui sont sûrs d'être attaqués, ceux entre qui il faut choisir, et le nombre de places.
+  function desaccord() {
+    const l = compterVoix(NU.voix), q = NU.affames ? 2 : 1, meute = V().filter(p => p.loup).length;
+    if (meute < 2 || l.length <= q || l[q - 1].v !== l[q].v) return null;
+    const bord = l[q].v, surs = l.filter(x => x.v > bord).map(x => x.i);
+    return { surs, entre: l.filter(x => x.v === bord).map(x => x.i).sort((a, b) => a - b), places: q - surs.length, voix: [], restent: meute };
+  }
+  function arreterProies() {
+    const E = NU.egalite; NU.arrete = true;
+    const encore = E ? [...compterVoix(E.voix), ...compterVoix(NU.voix).filter(x => E.entre.includes(x.i))].map(x => x.i) : [];   // personne n'a tranché : la dernière proposition l'emporte
+    NU.attaques = E ? [...E.surs, ...[...new Set(encore)].slice(0, E.places)] : compterVoix(NU.voix).slice(0, NU.affames ? 2 : 1).map(x => x.i);
     if (NU.attaques.length) note(`Les loups attaquent ${NU.attaques.map(nom).join(' et ')}.`);
     if (NU.morsure !== null) {
       if (NU.attaques.length) { NU.contamine = NU.attaques[0]; note(`${nom(NU.morsure)}, le Loup enragé, mord ${nom(NU.contamine)}.`, NU.morsure); }
       else J[NU.morsure].etat.pris = 0;   // aucune proie : la morsure n'est pas perdue
     }
     if (NU.vorace) { const x = NU.vorace.find(i => !NU.attaques.includes(i)); if (x !== undefined) NU.attaques.push(x); }
-    if (NU.benie !== null) {
-      const v = NU.attaques.find(i => i !== NU.contamine);
-      if (v !== undefined) { NU.sauve = v; J[NU.benie].etat.vie = 0; note(`${nom(NU.benie)}, la Sorcière, sauve ${v === NU.benie ? 'sa propre vie' : nom(v)}, sans le savoir.`, NU.benie); }
-    }
     if (NU.contamine !== null && !NU.barricade && !NU.abris.has(NU.contamine) && NU.feu !== NU.contamine) { NU.prevenu = NU.contamine; prevenir(J[NU.contamine], MORDU); }
-
-    // Second tour, plus court : la Sorcière apprend qui est attaqué, les amoureux se découvrent. Les autres lisent « rien de nouveau ».
-    if ((enJeu('sorciere') && opts.sorciere === 'voit') || (premiere && compo.cupidon)) {
-      yield S('voix', { relais: 1, titre: 'Second tour', txt: 'Lisez votre message, puis attendez le prénom suivant.', dit: ['tour2'] });
-      for (let k = 0; k < ordre.length; k++) yield* enMain(ordre[k], 2, k, ordre[k + 1]);
-    }
-    yield S('voix', { relais: 1, repos: 1, titre: 'Repose le téléphone', txt: 'Au centre de la table. Puis referme les yeux.', dit: ['tour_fin'] });
+  }
+  // La Sorcière a protégé la victime sans savoir qui c'était : on le découvre quand la nuit est finie.
+  function benir() {
+    if (NU.benie === null) return;
+    const v = NU.attaques.find(i => i !== NU.contamine);
+    if (v !== undefined) { NU.sauve = v; J[NU.benie].etat.vie = 0; note(`${nom(NU.benie)}, la Sorcière, sauve ${v === NU.benie ? 'sa propre vie' : nom(v)}, sans le savoir.`, NU.benie); }
   }
 
   // Le téléphone est dans la main de p. Le temps est compté par l'écran : à la fin, il répond « temps » et le passage s'arrête là.
@@ -705,11 +747,16 @@ export function* partie(cfg) {
     if (PREMIERE_NUIT.has(r) && G.n > 1) return;
     if ((r === 'medium' && J.every(q => q.vivant)) || (r === 'solitaire' && G.n % 2) || (r === 'assassin' && G.n === 1) || (r === 'vorace' && G.loupMort)) return;
     if (G.hurle && ROLES[r].pv) { oublierHier(p); yield rien(r, null, 'La Louve a hurlé : ton pouvoir ne répond pas cette nuit.'); return; }
+    if (r === 'sorciere') { if (opts.sorciere === 'aveugle') yield* agir.potions(p, null, p.etat); return; }
     yield* f(p, null, p.etat);
   }
   function* secondPassage(p) {
     let vu = yield* lireMessages(p);
-    if (p.role === 'sorciere' && p.etat.vie && !G.honte && !G.hurle && opts.sorciere === 'voit') { yield* agir.vie(p, null, p.etat); vu++; }
+    if (p.loup && NU.egalite && !NU.arrete) {
+      try { yield* agir.departage(p); } finally { if (!NU.egalite.restent) arreterProies(); }   // le dernier loup vient de passer : la Sorcière peut savoir
+      vu++;
+    }
+    if (p.role === 'sorciere' && (p.etat.vie || p.etat.mort) && !G.honte && !G.hurle && opts.sorciere === 'voit') { yield* agir.potions(p, null, p.etat); vu++; }
     if (!vu) yield S('info', { calme: 1, titre: 'Rien de nouveau', txt: auSort(CALMES) });
   }
 

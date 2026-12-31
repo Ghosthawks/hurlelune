@@ -18,12 +18,12 @@ export const ROLES = {
   sorciere: {
     nom: 'Sorcière', art: 'la', camp: 'village', pv: 1, poids: 4, max: 1, icone: 'witch-face', fam: 'protection',
     court: 'Une potion pour sauver, une pour tuer.',
-    texte: "Tu as deux potions, à utiliser une seule fois chacune. L'une sauve une victime des loups, l'autre élimine un joueur.",
+    texte: "Tu as deux potions, à utiliser une seule fois chacune. L'une sauve la victime des loups, l'autre élimine un joueur. Tu joues après les loups, et tu ne peux prendre qu'une potion par nuit.",
   },
   chasseur: {
     nom: 'Chasseur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'musket', fam: 'riposte',
     court: 'Emporte quelqu’un en mourant.',
-    texte: "Si tu meurs, tu tires une dernière balle. Tu choisis un joueur, et il meurt avec toi.",
+    texte: "La nuit, tu n'as rien à faire. Mais le jour où tu meurs, dévoré ou condamné, tu tires aussitôt une dernière balle. Tu choisis un joueur, et il meurt avec toi.",
   },
   cupidon: {
     nom: 'Cupidon', art: '', camp: 'village', poids: -2, max: 1, icone: 'cupidon-arrow', fam: 'liens',
