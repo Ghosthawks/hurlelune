@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Hurlelune, le loup-garou raconté à voix haute</title>
+<meta name="description" content="Le jeu du loup-garou avec un narrateur 100 % audio. Un seul téléphone, 5 à 25 joueurs, 58 personnages, sans pub ni achat.">
+<meta name="theme-color" content="#2b1836">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hurlelune">
+<meta property="og:title" content="Hurlelune">
+<meta property="og:description" content="Le loup-garou raconté à voix haute. Un seul téléphone pour tout le village.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="preload" href="polices/grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/alegreya-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-ciel="crepuscule" data-lune="accueil">
+<div id="scene" aria-hidden="true"><div id="lune"><i class="onde o3"></i><i class="onde o2"></i><i class="onde o1"></i><span id="disque-lune"></span></div><div id="decor"></div></div>
+<main id="vue" tabindex="-1"></main>
+<p id="legende" aria-live="polite"></p>
+<div id="feuille" hidden></div>
+<div id="avis" role="status"></div>
+<div id="couche">Redresse le téléphone pour jouer.</div>
+<noscript><p style="padding:2rem;color:#fff">Hurlelune a besoin de JavaScript pour raconter la partie.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
