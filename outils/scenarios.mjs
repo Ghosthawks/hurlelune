@@ -12,7 +12,7 @@ function graine(compo, n, main, centre) {
 // rep : { 'N1 2 loup': [3] } = nuit 1, joueur 2, scène du rôle loup. 'temps' = le joueur laisse filer le temps.
 function jouer(main, rep = {}, { opts = {}, centre, max = 3 } = {}) {
   const compo = {}; for (const r of [...main, ...(centre || [])]) compo[r] = (compo[r] || 0) + 1;
-  const n = main.length, lien = {}, it = partie({ noms: main.map((_, i) => 'J' + i), compo, graine: graine(compo, n, main, centre), lien, opts: { nuit: 'tour', capitaine: false, contes: false, ...opts } });
+  const n = main.length, lien = {}, it = partie({ noms: main.map((_, i) => 'J' + i), compo, graine: graine(compo, n, main, centre), lien, opts: { nuit: 'tour', capitaine: false, contes: false, rumeur: false, indices: 'jamais', ...opts } });
   const t = { s: [], lien, fin: null }; let e = it.next(), k = 0;
   while (!e.done && k++ < 5000) {
     const s = e.value, m = (s.moment === 'nuit' ? 'N' : s.moment === 'jour' ? 'J' : 'S') + (s.moment === 'soir' ? '' : s.nuit); if (s.nuit > max) break;
@@ -38,7 +38,7 @@ test('chaque loup voit la meute et les propositions déjà faites', () => {
 });
 test('aucun loup n’a eu le temps : personne n’est dévoré', () => { const t = jouer([L, V, V, V, V, V], { 'N1 0 loup': 'temps' }); egal(t.morts('J1'), []); });
 test('la Sorcière voit la victime au second tour, et la sauve', () => {
-  const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [3], 'N1 1 La Sorcière': 'vie3' }), x = t.chez('N1', 1, { titre: 'La Sorcière' }); egal(t.morts('J1'), []); egal(x.length, 1, 'une seule décision'); egal(x[0].passage, 2); vrai(/attaqué J3/.test(x[0].txt), x[0].txt); vrai(t.chez('N1', 1, { intuition: 1 }).length === 1, 'au premier tour, elle note un soupçon comme les autres');
+  const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [3], 'N1 1 La Sorcière': 'vie3' }), x = t.chez('N1', 1, { titre: 'La Sorcière' }); egal(t.morts('J1'), []); egal(x.length, 1, 'une seule décision'); egal(x[0].passage, 2); vrai(/attaqué J3/.test(x[0].txt), x[0].txt); vrai(/second tour/.test(t.chez('N1', 1, { calme: 1 })[0].txt), 'au premier tour, elle attend');
   vrai(t.s.filter(s => s.k === 'passe' && s.m === 'N1' && s.passage === 2).length === 7, 'second tour pour tout le monde');
 });
 test('Sorcière à l’aveugle : pas de second tour, la victime est sauvée', () => {
@@ -69,7 +69,7 @@ test('égalité et Sorcière : elle ne sauve que la vraie victime', () => {
   vrai(vus + hesite === 3, 'elle a joué trois fois');
 });
 test('deux nuits de suite, le premier prénom change', () => { const t = jouer([L, V, V, V, V, V, V, V], { 'N1 0 loup': 'temps', 'N2 0 loup': 'temps', 'N3 0 loup': 'temps' }, { max: 3 }), p = t.s.filter(s => s.k === 'passe' && s.premier && s.passage === 1).map(s => s.p); vrai(p.length === 3 && p[0] !== p[1] && p[1] !== p[2], p.join()); });
-test('le Chasseur et la Sorcière savent quand leur carte servira', () => { const t = jouer([L, 'sorciere', 'chasseur', V, V, V], {}); vrai(/fusil/.test(t.chez('N1', 2, { intuition: 1 })[0].txt), 'chasseur'); vrai(/second tour/.test(t.chez('N1', 1, { intuition: 1 })[0].txt), 'sorcière'); });
+test('le Chasseur et la Sorcière savent quand leur carte servira', () => { const t = jouer([L, 'sorciere', 'chasseur', V, V, V], {}); vrai(/fusil/.test(t.chez('N1', 2, { calme: 1 })[0].txt), 'chasseur'); vrai(/second tour/.test(t.chez('N1', 1, { calme: 1 })[0].txt), 'sorcière'); });
 test('sans Sorcière ni Cupidon : un seul tour', () => { const t = jouer([L, 'voyante', V, V, V, V], {}); egal(t.s.filter(s => s.k === 'passe' && s.passage === 2).length, 0); });
 test('les amoureux se découvrent la première nuit, au plus tard au second tour', () => {
   const t = jouer([L, 'cupidon', V, V, V, V], { 'N1 1 cupidon': [2, 4], 'N1 0 loup': [2] }); for (const [a, b] of [[2, 4], [4, 2]]) { const x = t.chez('N1', a, { secret: 1 })[0]; vrai(x && x.role === 'cupidon' && x.titre === 'J' + b, 'message à J' + a); }
@@ -106,12 +106,104 @@ test('Petite Fille : trois noms, dont au moins un loup', () => { const t = jouer
 test('Boulanger : croise quelqu’un qui agit la nuit', () => { const t = jouer([L, 'boulanger', 'voyante', V, V, V, V], {}); vrai(['J0', 'J2'].includes(t.chez('N1', 1, { role: 'boulanger' })[0].titre), 'croisé ' + t.chez('N1', 1, { role: 'boulanger' })[0].titre); });
 test('Assassin : dès la deuxième nuit, et le Loup solitaire une nuit sur deux', () => { const t = jouer(['solitaire', L, 'assassin', V, V, V, V, V, V], { 'N2 2 assassin': [8], 'N2 0 solitaire': [1], 'N1 0 loup': [7], 'N1 1 loup': [7], 'N2 0 loup': [6], 'N2 1 loup': [6] }); egal(t.chez('N1', 2, { role: 'assassin' }).length, 0); egal(t.chez('N1', 0, { role: 'solitaire' }).length, 0); egal(t.morts('J2'), ['1:solitaire', '6:loups', '8:assassin']); });
 test('Ancien tué par le village : plus aucun pouvoir dans le tour', () => { const t = jouer([L, 'ancien', 'voyante', 'sorciere', V, V, V, V], { 'N1 0 loup': [7], 'J1 vote': [1] }); egal(t.chez('N2', 2, { role: 'voyante' }).length, 0); egal(t.s.filter(s => s.m === 'N2' && s.passage === 2).length, 0, 'plus de second tour'); vrai(t.chez('N2', 2, { intuition: 1 }).length === 1, 'elle note son suspect, comme tout le monde'); });
-test('un simple villageois a aussi un nom à toucher, et son flair est compté', () => { const t = jouer([L, V, V, V, V, V], { 'N1 1 intuition': [0], 'N1 0 loup': [5], 'J1 vote': [0] }); egal(t.fin.gagnant, 'village'); egal(t.fin.joueurs[1].flair, [1, 1]); egal(t.fin.joueurs[0].flair, null); });
+test('dès la deuxième nuit, un simple villageois a aussi un nom à toucher, et son flair est compté', () => { const t = jouer([L, V, V, V, V, V], { 'N2 1 intuition': [0], 'N1 0 loup': 'temps', 'N2 0 loup': 'temps', 'J2 vote': [0] }); egal(t.chez('N1', 1, { intuition: 1 }).length, 0); egal(t.fin.gagnant, 'village'); egal(t.fin.joueurs[1].flair, [1, 1]); egal(t.fin.joueurs[0].flair, null); });
 test('Rebouteux : le joueur soigné est prévenu, et retrouve son pouvoir', () => { const t = jouer([L, 'rebouteux', 'renard', V, V, V, V, V, V, V], { 'N1 2 renard': [6], 'N1 0 loup': [9], 'N2 1 rebouteux': { choix: 'oui', cible: [2] }, 'N2 0 loup': [8] }, { max: 3 }); const m = t.s.filter(s => s.main === 2 && s.titre === 'Tu as été soigné'); egal(m.length, 1, 'message'); vrai(t.chez('N3', 2, { role: 'renard', k: 'cible' }).length === 1, 'le Renard flaire de nouveau'); });
 test('Mercenaire : découvre sa cible au premier passage', () => { const t = jouer([L, 'mercenaire', V, V, V, V], {}); vrai(/^J\d$/.test(t.chez('N1', 1, { role: 'mercenaire' })[0].titre), 'cible'); });
 test('Joueur de flûte : le charme est annoncé au prochain passage du joueur charmé', () => { const t = jouer([L, 'flute', V, V, V, V, V, V], { 'N1 1 flute': [2, 3], 'N1 0 loup': [7] }); egal([2, 3].map(i => t.s.filter(s => s.main === i && s.role === 'flute' && s.secret).length), [1, 1]); });
 test('la Sorcière est morte aux yeux de tous : le second tour disparaît', () => { const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [1] }); egal(t.morts('J1'), ['1:loups']); egal(t.s.filter(s => s.m === 'N2' && s.passage === 2).length, 0); });
 test('carte secrète : le second tour continue même si la Sorcière est morte', () => { const t = jouer([L, 'sorciere', V, V, V, V, V], { 'N1 0 loup': [1] }, { opts: { revele: 'rien' } }); vrai(t.s.filter(s => s.m === 'N2' && s.k === 'passe' && s.passage === 2).length === 6, 'second tour'); });
 test('le premier à prendre le téléphone change d’une nuit à l’autre', () => { const d = new Set(); for (let g = 0; g < 12; g++) { const t = partie({ noms: Array.from({ length: 10 }, (_, i) => 'J' + i), compo: { loup: 2, villageois: 8 }, graine: 1000 + g, opts: { nuit: 'tour' } }); let e = t.next(); while (!(e.value.k === 'passe' && e.value.passage === 1)) e = t.next(1); d.add(e.value.p); } vrai(d.size >= 5, 'départs ' + [...d]); });
+// ---------- Chacun son téléphone ----------
+// prive(s, i, m) : réponse du joueur i à sa scène ; 'temps' = il ne répond pas. Les joueurs répondent dans l'ordre donné par « ordre ».
+function jouerC(main, prive = () => {}, { opts = {}, centre, max = 2, public: pub = () => {}, ordre = v => Object.keys(v.scenes).map(Number) } = {}) {
+  const compo = {}; for (const r of [...main, ...(centre || [])]) compo[r] = (compo[r] || 0) + 1;
+  const n = main.length, lien = {}, it = partie({ noms: main.map((_, i) => 'J' + i), compo, graine: graine(compo, n, main, centre), lien, opts: { nuit: 'chacun', capitaine: false, contes: false, rumeur: false, indices: 'jamais', ...opts } });
+  const t = { s: [], p: [], lien, fin: null }; let e = it.next(), k = 0; const muets = new Set();
+  while (!e.done && k++ < 5000) {
+    const s = e.value, m = (s.moment === 'nuit' ? 'N' : s.moment === 'jour' ? 'J' : 'S') + (s.moment === 'soir' ? '' : s.nuit); if (s.nuit > max) break;
+    let r;
+    if (s.k === 'vague') {
+      const i = ordre(s, m).find(i => s.scenes[i] && !muets.has(s.vague + ':' + i));
+      if (i === undefined) r = { temps: t.touches || {} };
+      else { const x = s.scenes[i]; let y = prive(x, i, m); if (y === undefined) y = x.k === 'choix' ? (x.choix.find(c => c.v === 'non') || x.choix[0]).v : x.k === 'cible' ? (x.min ? x.de.slice(-x.min) : []) : 1; if (y === 'temps') { muets.add(s.vague + ':' + i); continue; } t.p.push({ ...x, m, i, r: y, vague: s.vague }); r = { j: i, id: x.id, r: y }; }
+    } else { r = pub(s, m); if (r === undefined) r = s.k === 'scrutin' ? {} : s.k === 'cible' ? (s.min ? s.de.slice(-s.min) : []) : s.k === 'leve' ? 'non' : 1; t.s.push({ ...s, m, r }); if (s.k === 'fin') t.fin = s; }
+    e = it.next(r);
+  }
+  t.morts = m => t.s.filter(s => s.k === 'mort' && s.m === m).map(s => s.p + ':' + s.cause).sort();
+  t.chez = (m, i, f = {}) => t.p.filter(s => s.m === m && s.i === i && Object.entries(f).every(([a, b]) => s[a] === b));
+  return t;
+}
+const vise = o => (s, i) => (s.role === 'loup' && s.k === 'cible' ? o[i] : undefined);
+test('téléphones : la meute est réveillée ensemble, et chacun voit ce que l’autre a choisi', () => {
+  const t = jouerC([L, V, V, L, V, V, V, V], vise({ 0: [5], 3: [5] })), a = t.chez('N1', 0, { role: 'loup' })[0], b = t.chez('N1', 3, { role: 'loup' })[0]; egal(a.vague, b.vague, 'même moment'); egal([a.commun, a.meute], [1, [0, 3]]); egal(b.propositions, [[0, [5]]]); egal(t.morts('J1'), ['5:loups']);
+});
+test('téléphones : la meute n’est pas d’accord, pas de second vote, une victime parmi ses propositions, et la Sorcière voit la bonne', () => {
+  const vus = new Set();
+  for (const w of [[5, 6], [6, 5], [4, 7], [7, 6], [5, 4]]) {
+    let dit; const t = jouerC([L, 'sorciere', V, L, V, V, V, V], (s, i, m) => (s.role === 'sorciere' && s.k === 'choix' ? (m === 'N1' ? (dit = s.txt, 'non') : 'non') : vise({ 0: [w[0]], 3: [w[1]] })(s, i))), v = [...new Set(t.p.filter(x => x.m === 'N1').map(x => x.vague))], mort = +t.morts('J1')[0].split(':')[0];
+    egal(v.length, 2, 'deux vagues'); vrai(w.includes(mort), 'victime proposée'); vrai(dit.includes('attaqué J' + mort), dit); vus.add(w.indexOf(mort));
+  }
+  egal(vus.size, 2, 'le hasard ne favorise pas toujours le même loup');
+});
+test('téléphones : le temps s’arrête, le nom touché compte, le reste est perdu', () => {
+  const compo = [L, 'protecteur', V, V, V, V, V], t0 = {}; const f = (s, i, m) => (m === 'N1' && [0, 1].includes(i) ? 'temps' : undefined);
+  const it = jouerC(compo, f, { max: 1 }); egal(it.morts('J1'), [], 'personne n’a rien touché'); void t0;
+});
+test('téléphones : chacun a quelque chose à toucher la nuit', () => { const t = jouerC([L, 'voyante', 'chasseur', V, V, V, V], (s, i) => (s.role === 'loup' ? 'temps' : undefined), { max: 2 }); for (let i = 1; i < 7; i++) { vrai(t.chez('N1', i).length >= 1, 'J' + i + ' nuit 1'); vrai(t.chez('N2', i, { k: 'cible' }).length === 1, 'J' + i + ' nuit 2'); } });
+test('première nuit : aucun soupçon, donc aucune rumeur au matin', () => { const t = jouerC([L, V, V, V, V, V, V], vise({ 0: [6] }), { opts: { rumeur: true }, max: 2 }); egal(t.p.filter(x => x.m === 'N1' && x.intuition).length, 0); egal(t.s.filter(s => s.rumeur && s.m === 'J1').length, 0); vrai(t.s.some(s => s.rumeur && s.m === 'J2'), 'rumeur du deuxième matin'); });
+test('téléphones : le vote est compté tout seul, le capitaine compte double', () => {
+  const t = jouerC([L, V, V, V, V, V, V], vise({ 0: [6] }), { opts: { capitaine: true }, max: 1, public: s => (s.k === 'scrutin' ? (s.election ? { 1: [1], 2: [1], 0: [0] } : { 0: [2], 1: [0], 2: [0], 3: [2], 4: [], 5: [2] }) : undefined) });
+  const u = t.s.find(s => s.k === 'scores'); egal(u.urne, { 0: 3, 2: 3 }); egal(u.votes, { 0: 2, 1: 0, 2: 0, 3: 2, 4: null, 5: 2 }); egal(t.s.find(s => s.k === 'cible' && /tranche/.test(s.titre)).acteur, 1, 'le capitaine tranche sur son téléphone');
+});
+test('téléphones : vote secret, on ne dit pas qui a voté quoi', () => { const t = jouerC([L, V, V, V, V, V], vise({ 0: [5] }), { opts: { vote: 'secret' }, max: 1, public: s => (s.k === 'scrutin' ? { 1: [0], 2: [0] } : undefined) }); egal(t.s.find(s => s.k === 'scores').votes, null); egal(t.fin.gagnant, 'village'); });
+test('téléphones : le Barbier agit depuis son écran, sans se dénoncer', () => {
+  const t = jouerC([L, 'barbier', V, V, V, V, V], vise({ 0: [6] }), { max: 1, public: s => (s.k === 'debat' && s.lame != null ? `barbier:50:${s.lame}` : s.k === 'cible' && s.role === 'barbier' ? [0] : undefined) }); egal(t.s.find(s => s.k === 'debat').lame, 1); vrai(!t.s.some(s => /Qui est le Barbier/.test(s.titre || '')), 'personne ne demande qui il est'); egal(t.morts('J1'), ['0:rasoir', '6:loups']);
+});
+test('téléphones : la Servante et le Châtelain répondent en secret', () => {
+  const t = jouerC([L, 'servante', 'voyante', V, V, V, V], vise({ 0: [6] }), { max: 1, public: s => (s.k === 'scrutin' ? { 1: [2], 3: [2] } : s.k === 'leve' ? 'oui' : undefined) }), l = t.s.find(s => s.k === 'leve'); egal([l.acteur, l.role], [1, 'servante']); vrai(/J2/.test(l.txt), l.txt); egal(t.lien.fiche(1).role, 'voyante'); egal(t.s.find(s => s.k === 'carte').acteur, 1);
+  const u = jouerC([L, 'chatelain', V, V, V, V, V], vise({ 0: [1] }), { opts: { revele: 'rien' }, max: 1, public: s => (s.k === 'scrutin' ? { 2: [3], 4: [3] } : undefined) }), c = u.s.find(s => s.k === 'leve'); egal(c.acteur, null, 'le Châtelain est mort, mais la table ne le sait pas'); egal(u.morts('J1').length, 2);
+});
+test('téléphones, l’un après l’autre : une personne à la fois, sauf la meute', () => {
+  const t = jouerC([L, 'voyante', V, L, V, V, V, V], vise({ 0: [5], 3: [5] }), { opts: { eveil: 'tour' }, max: 1 }), v = Object.values(t.p.filter(x => x.m === 'N1').reduce((a, x) => { (a[x.vague] ||= new Set()).add(x.i); return a; }, {})).map(x => [...x].sort());
+  egal(v.length, 7); egal(v.filter(x => x.length > 1), [[0, 3]]); egal(t.morts('J1'), ['5:loups']);
+});
+test('indices du premier matin : très flous, jamais une preuve', () => {
+  const vus = {}, dedans = {}, P = ['Manon', 'Lucas', 'Chloé', 'Mathis', 'Inès', 'Hugo', 'Zoé', 'Karim', 'Léa', 'Tom'];
+  for (let g = 1; g < 900; g++) {
+    const n = 4 + (g % 7), noms = P.slice(0, n), lien = {}, compo = n < 7 ? { loup: 1, villageois: n - 1 } : { loup: 2, villageois: n - 2 }, it = partie({ noms, compo, graine: g * 7919, lien, opts: { nuit: 'chacun', capitaine: false, contes: false, defis: false } }); let e = it.next(), ind = null, k = 0;
+    while (!e.done && k++ < 400 && !(e.value.k === 'debat')) {
+      const s = e.value; if (s.indice) ind = s; let r = s.k === 'scrutin' ? {} : 1;
+      if (s.k === 'vague') { const i = +Object.keys(s.scenes)[0], x = s.scenes[i]; r = { j: i, id: x.id, r: x.k === 'cible' ? [x.de[(g + i) % x.de.length]] : x.k === 'choix' ? 'non' : 1 }; }
+      e = it.next(r);
+    }
+    if (e.done || !ind) { vus.aucun = (vus.aucun || 0) + 1; continue; }
+    const t = lien.table(), loup = i => lien.fiche(i).loup, viv = t.filter(p => p.vivant), q = ind.dit.filter(d => d.n !== undefined).map(d => d.n), d0 = ind.dit[0]; vus[d0] = (vus[d0] || 0) + 1; egal(e.value.rappel !== null, true, 'rappel pendant le débat');
+    vrai(q.every(i => t[i].vivant), 'un mort est cité'); vrai(new Set(q).size === q.length, 'cité deux fois');
+    if (d0 === 'indice_hesite') vrai(q.length === 3 && viv.length > 3, 'trois maisons');
+    if (d0 === 'indice_traces') { vrai(q.length >= 3 && q.length <= 5 && q.length < viv.length, `traces ${q.length}/${viv.length}`); (dedans[n] ||= [0, 0])[q.some(loup) ? 0 : 1]++; }
+    if (d0 === 'indice_chiens') { vrai(q.length === 1, 'un seul nom'); const d = viv.length > 8 ? 3 : 2, o = viv.map(p => p.i), k = o.indexOf(q[0]), l = o.filter((_, j) => { const x = Math.abs(j - k); return Math.min(x, o.length - x) <= d; }); vrai(l.some(loup) && l.length >= Math.min(5, viv.length), 'chiens'); }
+  }
+  for (const k of ['indice_hesite', 'indice_traces', 'indice_chiens']) vrai(vus[k] > 30, k + ' ' + JSON.stringify(vus));
+  const oui = Object.values(dedans).reduce((a, x) => a + x[0], 0), non = Object.values(dedans).reduce((a, x) => a + x[1], 0); vrai(non > 10 && oui > 3 * non, `les traces doivent rester incertaines ${oui}/${non}`);
+});
+test('mini-jeu du matin : le village réussit ensemble, ou l’indice est perdu', () => {
+  const vus = {};
+  for (const nuit of ['chacun', 'tour']) for (const cas of ['gagne', 'juste', 'perdu', 'passe']) for (let g = 1; g < 40; g++) {
+    const P = ['Manon', 'Lucas', 'Chloé', 'Hugo', 'Zoé', 'Tom', 'Léa'], lien = {}, it = partie({ noms: P, compo: { loup: 1, villageois: 6 }, graine: g * 77, lien, robots: [5], opts: { nuit, capitaine: false, contes: false } }); let e = it.next(), k = 0, d = null, ind = null, bilan = null;
+    while (!e.done && k++ < 400 && e.value.k !== 'debat') {
+      const s = e.value; let r = s.k === 'scrutin' ? {} : 1; if (s.indice) ind = s; if (s.defi) bilan = s;
+      if (s.k === 'vague') { const i = +Object.keys(s.scenes)[0], x = s.scenes[i]; r = { j: i, id: x.id, r: x.k === 'cible' ? [x.de[0]] : 1 }; } else if (s.k === 'cible') r = s.de.slice(0, s.min);
+      if (s.k === 'defi') { d = s; vus[s.jeu] = 1; vrai(nuit === 'chacun' || s.forme !== 'tel', 'jeu sur téléphone impossible ici'); if (s.forme !== 'tel') vrai(!s.qui.includes(5), 'une IA joue autour de la table'); vrai(s.besoin <= s.sur && s.besoin > s.sur / 2, 'seuil'); r = { gagne: { n: s.sur }, juste: { n: s.besoin }, perdu: { n: s.besoin - 1 }, passe: { passe: 1 } }[cas]; }
+      e = it.next(r);
+    }
+    if (e.done) continue; vrai(!!d, 'pas de mini-jeu'); egal(!!ind, cas !== 'perdu', 'indice ' + cas); egal(!!bilan, cas !== 'passe', 'bilan'); vrai(!!e.value.rappel, 'rappel'); if (cas === 'perdu') vrai(/raté/.test(e.value.rappel), 'rappel du raté');
+  }
+  egal(Object.keys(vus).length, 13, 'tous les mini-jeux sortent ' + Object.keys(vus));
+});
+test('rumeur : le nom le plus soupçonné est annoncé au matin, et la Sorcière le voit pendant la nuit', () => {
+  const f = (s, i, m) => (s.intuition ? [i === 2 ? 3 : 2] : s.role === 'loup' ? (m === 'N1' ? 'temps' : [5]) : undefined), t = jouerC([L, 'sorciere', V, V, V, V, V], f, { opts: { rumeur: true }, max: 2 }), x = t.chez('N2', 1, { role: 'sorciere' })[0];
+  egal(t.s.find(s => s.rumeur).titre, 'J2'); egal(t.s.find(s => s.rumeur).m, 'J2'); vrai(/J2 \(5\)/.test(x.note), x.note);
+  const u = jouer([L, 'sorciere', V, V, V, V, V], Object.fromEntries([['N1 0 loup', 'temps'], ['N2 0 loup', [5]], ...[1, 3, 4, 5, 6].map(i => [`N2 ${i} intuition`, [2]])]), { opts: { rumeur: true } }); vrai(u.s.some(s => s.rumeur && s.titre === 'J2'), 'dans le tour aussi');
+});
 void ROLES;
 console.log(`${ok} scénarios conformes, ${ko} écart${ko > 1 ? 's' : ''}`); process.exit(ko ? 1 : 0);

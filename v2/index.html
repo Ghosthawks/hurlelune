@@ -2,6 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- L'adresse de l'ancienne version d'essai. Dans un navigateur, on va droit au jeu officiel, avec le code de la partie s'il y en a un.
+     Une appli installée depuis cette adresse reste en plein écran, et charge le jeu officiel d'ici. -->
+<script>
+if (!['standalone', 'fullscreen', 'minimal-ui'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; }) && navigator.standalone !== true) {
+  location.replace('../' + location.search + location.hash); document.write('<plaintext style="display:none">');
+}
+</script>
+<base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Hurlelune, le loup-garou raconté à voix haute</title>
 <meta name="description" content="Le jeu du loup-garou avec un narrateur 100 % audio. Un seul téléphone pour tous, ou chacun le sien. 4 à 20 joueurs, 58 personnages, sans pub ni achat.">
@@ -20,7 +28,7 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-ciel="crepuscule" data-lune="accueil">
-<script>try { document.body.dataset.theme = JSON.parse(localStorage.getItem(/\/v2\//.test(location.pathname) ? 'hurlelune2:reglages' : 'hurlelune:reglages')).theme || 'jeu'; } catch (e) { document.body.dataset.theme = 'jeu'; }</script>
+<script>try { document.body.dataset.theme = JSON.parse(localStorage.getItem('hurlelune2:reglages') || localStorage.getItem('hurlelune:reglages')).theme || 'jeu'; } catch (e) { document.body.dataset.theme = 'jeu'; }</script>
 <div id="scene" aria-hidden="true"><div id="lune"><i class="onde o3"></i><i class="onde o2"></i><i class="onde o1"></i><span id="disque-lune"></span></div><div id="decor"></div></div>
 <main id="vue" tabindex="-1"></main>
 <p id="legende" aria-live="polite"></p>

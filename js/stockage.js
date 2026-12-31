@@ -1,5 +1,20 @@
 // Sauvegardes sur le téléphone. Tout reste local, et rien ne plante si le navigateur refuse.
-const PREFIXE = 'hurlelune:';
+const PREFIXE = 'hurlelune:', ESSAI = 'hurlelune2:';
+// L'adresse du jeu, celle des QR codes. Une appli installée depuis l'ancienne version d'essai s'ouvre dans v2/, mais donne aussi la bonne.
+export const ADRESSE = typeof document === 'undefined' || !document.baseURI ? '' : new URL('.', document.baseURI).href;
+
+// La version d'essai de la V2 rangeait tout à part. On reprend ses réglages, ses scores et la partie en cours, une seule fois.
+(function reprendreEssai() {
+  const json = t => { try { return JSON.parse(t); } catch { return null; } };
+  try {
+    for (const k of Object.keys(localStorage).filter(x => x.startsWith(ESSAI))) {
+      const c = PREFIXE + k.slice(ESSAI.length), neuf = json(localStorage.getItem(k)), vieux = json(localStorage.getItem(c)); let v = neuf;
+      if (c === PREFIXE + 'palmares' && Array.isArray(neuf) && Array.isArray(vieux)) { const vus = new Set(); v = [...neuf, ...vieux].filter(p => p && !vus.has(p.d) && vus.add(p.d)).sort((a, b) => b.d - a.d).slice(0, 300); }   // les parties des deux versions, sans doublon
+      else if (neuf && vieux && neuf.date && vieux.date && vieux.date > neuf.date) v = vieux;   // une salle ou une partie plus récente l'emporte
+      if (v !== null) localStorage.setItem(c, JSON.stringify(v)); localStorage.removeItem(k);
+    }
+  } catch { /* mémoire refusée */ }
+})();
 
 export function lire(cle, defaut) {
   try { const v = localStorage.getItem(PREFIXE + cle); return v === null ? defaut : JSON.parse(v); } catch { return defaut; }

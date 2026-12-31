@@ -1,5 +1,6 @@
 // Tout ce que dit le narrateur. Chaque entrée est une phrase, ou une liste de variantes.
 // Les fichiers audio sont fabriqués à partir de ce texte (voir outils/).
+import { THEMES } from './defis.js';
 import { ROLES, ORDRE, NOMS_DE_NUIT, nomRole } from './roles.js';
 import { CONTES, idConte } from './contes.js';
 
@@ -27,7 +28,7 @@ const L = {
   ],
 
   // Le tour dans le noir
-  tour1: "Cette nuit, le téléphone passe de main en main. Quand tu entends ton prénom, tends la main. Dès que tu tiens le téléphone, ouvre les yeux, et garde le doigt sur la lune. Fais ton choix en silence, et attends le prénom suivant. Alors, passe le téléphone à ton voisin, et referme les yeux. Tout le monde a le même temps, même ceux qui n'ont rien à faire.",
+  tour1: "Le téléphone passe de main en main. Quand tu entends ton prénom, tends la main, ouvre les yeux, et garde le doigt sur la lune. Fais ton choix en silence. Au prénom suivant, passe le téléphone à ton voisin, et referme les yeux. Le premier prénom est tiré au sort, et tout le monde a le même temps.",
   tour: [
     "Le téléphone va passer de main en main. Attendez votre prénom.",
     "Le téléphone fait le tour de la table. Tendez la main quand vous entendez votre prénom.",
@@ -42,6 +43,23 @@ const L = {
     "C'est fait. Repose le téléphone au centre de la table, et referme les yeux.",
     "Le dernier choix est fait. Repose le téléphone au centre, et referme les yeux.",
   ],
+
+  // Chacun son téléphone : personne ne passe rien à personne, chaque écran vibre quand il faut le regarder
+  cartes_c: "Je distribue les cartes. Regardez votre téléphone, et ne montrez votre carte à personne.",
+  cartes_fin_c: "Chacun connaît son destin. Gardez votre téléphone en main, et écoutez-moi.",
+  chacun1: "Gardez les yeux fermés, et votre téléphone en main. Quand il vibre, ouvrez les yeux, et ne regardez que votre écran. Choisissez en silence, puis refermez les yeux.",
+  chacun: [
+    "Gardez les yeux fermés. Quand votre téléphone vibre, ne regardez que votre écran.",
+    "Votre téléphone va vibrer. Ne regardez que votre écran, puis refermez les yeux.",
+  ],
+  chacun2: [
+    "La nuit n'est pas finie. Gardez les yeux fermés, votre téléphone va vibrer encore une fois.",
+    "Gardez les yeux fermés. Il reste un message à lire quand votre téléphone vibrera.",
+  ],
+  chacun_fin: ["C'est fait. Refermez les yeux, et retournez votre téléphone.", "Tout est décidé. Refermez les yeux."],
+  chacun_tour1: "Gardez les yeux fermés, et votre téléphone en main. Quand il vibre, c'est à vous. Choisissez en silence, puis refermez les yeux. L'ordre est tiré au sort.",
+  chacun_tour: "Gardez les yeux fermés, et attendez que votre téléphone vibre.",
+  attente_c: "On attend encore quelqu'un. Regardez votre téléphone.",
 
   // Appels de la première nuit
   voleur_on1: "Le Voleur ouvre les yeux. Prends le téléphone. Deux cartes t'attendent, tu peux en voler une.",
@@ -190,13 +208,62 @@ const L = {
   camp_loup: "C'était un loup-garou !",
   camp_non: "Ce n'était pas un loup-garou.",
   carte_secrete: "Personne ne saura quel était son rôle.",
+  // Indices du matin : très flous, jamais une preuve
+  indice_hesite: ["Cette nuit, les loups ont hésité. On a entendu leurs pas devant trois maisons. C'était chez...", "Les loups n'ont pas choisi tout de suite. Ils ont tourné longtemps autour de trois maisons. C'était chez..."],
+  indice_hesite2: "Cherchaient-ils une proie, ou rentraient-ils chez eux ? Personne ne le sait.",
+  indice_traces: ["Ce matin, il y a des traces de pattes devant plusieurs portes. Elles s'arrêtent chez...", "Quelqu'un a vu des ombres rentrer juste avant l'aube. Il faisait trop noir pour en être sûr. C'était peut-être chez..."],
+  indice_traces2: "Un loup se cache peut-être parmi eux. Mais rien n'est sûr.",
+  indice_chiens: ["Toute la nuit, les chiens ont aboyé. Le bruit venait du côté de chez...", "Les chiens étaient nerveux cette nuit. Ils grognaient du côté de chez..."],
+  indice_chiens2: "Un loup ne devait pas être loin. À gauche ou à droite, personne n'a rien vu.",
+  // Les mini-jeux du matin
+  defi: ["Un petit jeu, tous ensemble. Si vous réussissez, je vous donne un indice. Mais les loups, eux, vont tout faire pour que ça rate, sans se faire voir.", "Avant de débattre, un petit jeu, tous ensemble. À la clé, un indice. Et méfiez-vous : les loups vont saboter, discrètement."],
+  defi_encore: "Un nouveau petit jeu, pour gagner un indice.",
+  defi_idee: "Tous la même idée. Choisissez l'image que les autres vont choisir. Sans parler. Vous avez deux essais.",
+  defi_idee2: "Dernier essai. Regardez ce que les autres ont choisi, et tombez d'accord, sans parler.",
+  defi_lune: "La lune rouge. Regardez votre écran. Dès que la lune devient rouge, touchez-la. Trop tôt ou trop tard, c'est raté.",
+  defi_sept: "Sept secondes. Le chrono va disparaître. Comptez dans votre tête, et touchez l'écran au bout de sept secondes.",
+  defi_intrus: "Le loup caché. Trouvez-le cinq fois de suite, en moins de douze secondes.",
+  defi_compte: "Combien de loups ? Comptez-les avant qu'ils disparaissent.",
+  defi_porte: "Toc, toc, toc. Frappez trente fois à la porte, en six secondes.",
+  defi_suis: "Suivez la lune. Gardez le doigt dessus pendant dix secondes. Elle bouge de plus en plus vite.",
+  defi_valise: "Dans ma valise, il y a. Chacun son tour, répétez toute la liste dans l'ordre, puis ajoutez un objet.",
+  defi_categorie: "Une idée chacun. Je donne un thème. Chacun son tour, trouvez un mot en trois secondes. Jamais deux fois le même.",
+  defi_message: "Le message chuchoté. Le premier joueur lit une phrase en secret. Chuchotez-la une seule fois, de voisin en voisin. Le dernier la dit à voix haute.",
+  defi_vingt: "Jusqu'à vingt. Comptez ensemble, une seule voix à la fois, sans ordre prévu. Si deux personnes parlent en même temps, on repart à un. Vous avez trois essais.",
+  defi_pareil: "Tous pareil. Sans parler. À trois, montrez tous pierre, feuille, ou ciseaux. Plus de la moitié doit montrer la même chose. Vous avez deux essais.",
+  defi_jacques: "Jacques a dit. Faites ce que je demande, mais seulement si je commence par... Jacques a dit. C'est parti.",
+  defi_jacques2: "C'est fini ! Soyez honnêtes, et touchez le nom de ceux qui se sont trompés.",
+  jq1: "Jacques a dit... Levez la main droite.", jq2: "Jacques a dit... Touchez votre nez.", jq3: "Jacques a dit... Fermez un œil.", jq4: "Jacques a dit... Tapez deux fois sur la table.",
+  jq5: "Jacques a dit... Croisez les bras.", jq6: "Jacques a dit... Mettez une main sur la tête.", jq7: "Jacques a dit... Regardez votre voisin de gauche.", jq8: "Jacques a dit... Tirez la langue.",
+  jp1: "Baissez la main !", jp2: "Applaudissez !", jp3: "Levez-vous !", jp4: "Ouvrez la bouche !", jp5: "Touchez vos oreilles !", jp6: "Regardez le plafond !",
+  defi_go: "Attention... Partez !",
+  defi_gagne: ["C'est réussi ! Voici votre indice.", "Bravo, le village ! Un indice, comme promis."],
+  defi_perdu: ["C'est raté. L'indice est perdu. À qui la faute ?", "Raté ! Pas d'indice ce matin. Quelqu'un l'a peut-être fait exprès."],
+  // Les joueurs IA : le narrateur parle pour eux
+  ia_debut: "Certains joueurs n'ont pas de visage. Ils ont une carte, et ils peuvent mentir. C'est moi qui parle pour eux.",
+  ia_avis: ["Voici l'avis de...", "Écoutons maintenant..."],
+  ia_accuse: ["Son suspect, c'est...", "Quelqu'un lui paraît louche. C'est...", "Un nom lui trotte dans la tête. C'est..."],
+  ia_sait: "Il y aurait une carte de loup dans une main. Celle de...",
+  ia_defend: "Une personne a toute sa confiance. C'est...",
+  ia_muet: ["Pas d'avis pour l'instant.", "Pas un mot. Ce joueur préfère écouter."],
+  ia_vote0: "Voici le vote de...",
+  ia_vote: "C'est contre...",
+  ia_blanc: "C'est un vote blanc.",
+  // Le nom le plus soupçonné pendant la nuit
+  rumeur: [
+    "Cette nuit, un nom est revenu dans tous les rêves...",
+    "Au lavoir, on murmure déjà un nom...",
+    "Ce matin, un nom court de porte en porte...",
+  ],
   rouille: "L'épée rouillée du Chevalier a fait son œuvre. La blessure emporte un loup...",
   ours: "Écoutez. L'ours grogne. Un loup se tient tout près de son maître.",
   chagrin: "L'amour ne survit pas à ce deuil. Le chagrin emporte...",
   tir: "Le Chasseur épaule son fusil une dernière fois. Prends le téléphone, et choisis ta cible.",
+  tir_c: "Le Chasseur épaule son fusil une dernière fois. Il choisit sa cible.",
   balle: "Le coup part. La balle emporte...",
   honte: "C'est l'Ancien que vous avez tué. En punition, le village perd tous ses pouvoirs.",
   capitaine_vote: "Le village doit élire son capitaine. Sa voix comptera double. Votez à main levée, puis touchez le nom de l'élu.",
+  capitaine_vote_c: "Le village doit élire son capitaine. Sa voix comptera double. Votez sur votre téléphone.",
   capitaine_est: "Le capitaine du village est maintenant...",
   capitaine_mort: "Le capitaine est tombé. Dans un dernier souffle, il choisit son successeur.",
   capitaine_cede: "Le capitaine n'a plus le droit de vote. Il doit choisir son successeur.",
@@ -207,6 +274,7 @@ const L = {
   marionnette: "Devant une porte, on a retrouvé une marionnette en morceaux. Les loups se sont trompés de victime. Mais ce joueur ne parlera plus que par gestes...",
   fosse: "Avant de mourir, le Fossoyeur a gravé deux noms. L'un des deux est un loup...",
   colosse: "Le Colosse s'est battu jusqu'au bout. Prends le téléphone, à l'abri des regards, et choisis le loup que tu emportes.",
+  colosse_c: "Le Colosse s'est battu jusqu'au bout. En secret, il choisit le loup qu'il emporte.",
   colosse_mort: "Dans sa chute, le Colosse entraîne...",
   medium_jour: "Cette nuit, le Médium a interrogé les morts. Voici sa question.",
   q_nombre: "Est-ce qu'il reste au moins deux loups en vie ?",
@@ -231,6 +299,38 @@ const L = {
   ev_urne: "Plus personne n'ose parler tout haut. Aujourd'hui, le vote sera secret.",
   ev_piece: "Le destin s'en mêle. Aujourd'hui, le condamné jouera sa vie à pile ou face.",
   ev_somnambule: "La Voyante parle en dormant. Demain, tout le village saura quelle carte elle a vue.",
+  // Soirées à thème : l'ouverture, la première nuit, le premier matin, la fin, et les événements.
+  an_ouvre: "Bienvenue à Hurlelune, pour la dernière nuit de l'année. On a pendu des lampions aux fenêtres, et sorti les beaux verres. Mais quelqu'un, parmi vous, n'est pas venu pour trinquer.",
+  an_nuit: "Au loin, les premiers pétards éclatent. Cette nuit, personne n'entendra rien.",
+  an_aube: "Le jour se lève sur les confettis et les verres vides. La fête a laissé des traces.",
+  an_fin: "Et maintenant, rangez les crocs, et levez vos verres. Bonne année à tous !",
+  an_ev_douze: "Les douze coups vont bientôt sonner. Aujourd'hui, le débat ne durera qu'une minute.",
+  an_ev_voeux: "C'est l'heure des vœux. Avant de voter, que chacun souhaite la bonne année à celui qu'il soupçonne le plus.",
+  an_ev_artifice: "Ce soir, le ciel sera tout illuminé, et les loups n'oseront pas sortir. La nuit prochaine, ils ne dévoreront personne.",
+  an_ev_resolution: "Voici la bonne résolution du jour. Plus personne n'a le droit de dire le mot loup. Celui qui l'oublie aura un gage.",
+  hw_ouvre: "Bienvenue à Hurlelune, pour la nuit des morts. On a posé des lanternes aux fenêtres, et des bonbons près des portes. Mais ce soir, certains masques ne s'enlèvent pas.",
+  hw_nuit: "Dehors, quelque chose gratte à la porte. Surtout, n'ouvrez pas.",
+  hw_aube: "Les lanternes fument encore. Les masques sont tombés par terre, et l'un d'eux a de vraies dents.",
+  hw_fin: "Soufflez les lanternes, et partagez les bonbons. Les morts aussi ont droit à leur part.",
+  hw_ev_sort: "Un bonbon, ou un sort ? Aujourd'hui, le condamné aura une chance sur deux d'être gracié.",
+  hw_ev_masques: "C'est le bal des masques. Aujourd'hui, chacun votera en secret.",
+  hw_ev_monstres: "La nuit prochaine sera celle des monstres. La meute dévorera deux proies.",
+  hw_ev_peur: "Même pas peur ? Pendant tout le débat, celui qui rit a perdu, et il aura un gage.",
+  nl_ouvre: "Bienvenue à Hurlelune, sous la neige. Le sapin est dressé sur la place, et la soupe est chaude. Il y a une assiette de trop, et personne ne sait qui l'a mise.",
+  nl_nuit: "La neige étouffe les pas. Tous les pas.",
+  nl_aube: "Il a neigé toute la nuit. Dans la neige fraîche, on lit tout ce qui s'est passé.",
+  nl_fin: "Remettez une bûche, et serrez-vous un peu. Ce soir, il y a de la place pour tout le monde. Joyeux Noël !",
+  nl_ev_treve: "C'est la trêve de Noël. La nuit prochaine, les loups ne dévoreront personne.",
+  nl_ev_cadeau: "Il y a un paquet sous le sapin, avec le nom du village dessus. Dedans, il y a un indice.",
+  nl_ev_douce: "Quelqu'un dort encore, au coin du feu. Aujourd'hui, on débat en chuchotant.",
+  nl_ev_pardon: "C'est le jour du pardon. Personne ne sera condamné aujourd'hui.",
+  am_ouvre: "Bienvenue à Hurlelune, pour la fête des amoureux. On a mis des fleurs sur les tables, et des mots doux sous les portes. Méfiez-vous, certains cœurs ont des griffes.",
+  am_nuit: "Quelque part, quelqu'un joue un air de violon. Quelqu'un d'autre sourit dans le noir.",
+  am_aube: "Des pétales partout, et une porte restée ouverte. L'amour fait faire des bêtises.",
+  am_fin: "Et maintenant, dites un mot gentil à ceux que vous avez accusés. C'est la moindre des choses.",
+  am_ev_compliment: "Aujourd'hui, un peu de tendresse. Avant d'accuser quelqu'un, il faut d'abord lui faire un compliment.",
+  am_ev_secret: "Un admirateur secret a laissé une lettre. Aujourd'hui, chacun votera en secret.",
+  am_ev_chagrin: "Le village a le cœur fragile. Si le condamné est innocent, il faudra voter encore une fois.",
 
   // Le débat
   tocsin: "Le tocsin a sonné cette nuit ! Aujourd'hui, le village votera deux fois.",
@@ -258,6 +358,11 @@ const L = {
     "L'heure du vote a sonné. Choisissez votre suspect. À trois, pointez-le du doigt.",
     "Le village doit trancher. Choisissez votre suspect. À trois, pointez-le du doigt.",
   ],
+  scrutin: [
+    "L'heure du vote a sonné. Choisissez votre suspect sur votre téléphone.",
+    "Le village doit trancher. Votez sur votre téléphone.",
+  ],
+  scrutin_secret: "L'heure du vote a sonné. Votez sur votre téléphone. Personne ne saura qui a voté contre qui.",
   compte: "Un... Deux... Trois !",
   vote_res: "Comptez les doigts, puis touchez le nom du condamné.",
   secret: "Le vote est secret. Faites passer le téléphone. Chacun y glisse un nom.",
@@ -266,27 +371,35 @@ const L = {
   egalite: "Égalité. Le village n'arrive pas à choisir.",
   bouc: "Quand le village doute, c'est le Bouc émissaire qui paie. Adieu...",
   bouc_choix: "Bouc émissaire, venge-toi. Choisis ceux qui auront le droit de voter demain.",
+  bouc_choix_c: "Le Bouc émissaire se venge. Il choisit ceux qui auront le droit de voter demain.",
+  tranche_c: "C'est au capitaine de trancher. Il choisit le condamné.",
   tranche: "Capitaine, c'est à toi de trancher. Touche le nom du condamné.",
   personne: ["Cette fois, le village ne condamne personne.", "Aucun condamné, cette fois."],
   vote_vide: "Personne n'a le droit de voter aujourd'hui.",
   idiot: "Mais c'est l'Idiot du village ! On lui pardonne. Il reste en vie, mais il ne votera plus.",
   servante_appel: "Avant de retourner sa carte... Servante, si tu veux prendre sa place, lève-toi maintenant.",
+  servante_c: "La Servante peut encore prendre la place du condamné. Attendons sa décision.",
+  servante_oui_c: "La Servante se lève, et prend la carte du condamné.",
   servante_oui: "La Servante se lève, et prend la carte du condamné. Donnez-lui le téléphone.",
   servante_faux: "Ce joueur ne peut pas prendre la carte. Le verdict est maintenu.",
   punis: "L'Institutrice a sévi. Privés de vote aujourd'hui...",
   condamne_dictateur: "Le Dictateur a parlé. Il condamne...",
   dictature: "Cette nuit, le Dictateur a pris le pouvoir. Aujourd'hui, il n'y aura pas de vote.",
   dictateur_choix: "Dictateur, lève-toi. Prends le téléphone, et désigne le condamné.",
+  dictateur_choix_c: "Le Dictateur désigne le condamné.",
   dictateur_bien: "C'était un loup. Le Dictateur avait raison. Il devient capitaine du village.",
   dictateur_mort: "Ce n'était pas un loup. Le village se retourne contre le Dictateur. Adieu...",
   chatelain_appel: "Châtelain, si tu veux gracier le condamné, lève-toi maintenant.",
+  chatelain_c: "Le Châtelain peut encore gracier le condamné. Attendons sa décision.",
   chatelain_oui: "Le Châtelain use de son droit. Le condamné est gracié.",
   chatelain_faux: "Ce joueur ne peut pas gracier. Le verdict est maintenu.",
   barbier_appel: "Le Barbier sort son rasoir ! Qui est-il ? Touche ton nom.",
+  barbier_c: "Le Barbier sort son rasoir ! Il choisit sa victime.",
   barbier_cible: "Barbier, choisis ta victime. Si c'est un loup, tu survivras.",
   barbier_faux: "Ce joueur n'a pas de rasoir. Le débat continue.",
   rasoir: "Le rasoir a tranché. Il emporte...",
   barbier_mort: "Ce n'était pas un loup. Le village punit le Barbier. Adieu...",
+  depart: "Quelqu'un doit nous quitter. Une chaise reste vide au village...",
   piece_pile: "La pièce tourne en l'air... Pile ! Le condamné est gracié.",
   piece_face: "La pièce tourne en l'air... Face ! Le verdict est maintenu.",
   juge_jour: "Le Juge n'est pas satisfait. Il exige un nouveau vote, tout de suite.",
@@ -310,6 +423,26 @@ const L = {
   le_loup: "Le loup était...",
   merci: "Merci d'avoir joué. On recommence ?",
 
+  // Les badges de fin de partie : le prénom suit la phrase
+  bd_ouvre: "Avant de ranger les cartes, voici les badges de la partie.",
+  bd_solo: "Le badge Seul contre tous. Personne ne l'a vu venir. Bravo à...",
+  bd_coeur: "Le badge du Grand amour. Deux cœurs battent encore, ceux de...",
+  bd_gachette: "Le badge Fine gâchette. Un seul coup, et un loup de moins. Bien joué...",
+  bd_sauveur: "Le badge de l'Ange gardien. Quelqu'un, ici, doit la vie à...",
+  bd_menteur: "Le badge du Meilleur menteur. Jusqu'au bout, vous avez cru...",
+  bd_meute: "Le badge de la Meute soudée. Pas un seul loup n'est tombé. Bravo à...",
+  bd_saboteur: "Le badge du Saboteur. Si le mini-jeu a raté, vous pouvez remercier...",
+  bd_oeil: "Le badge du Troisième œil. Dans la nuit, un loup s'est montré à...",
+  bd_flair: "Le badge du Fin limier. Les meilleurs soupçons de la nuit étaient ceux de...",
+  bd_juste: "Le badge Dans le mille. Personne n'a mieux voté que...",
+  bd_miracule: "Le badge du Miraculé. Les loups sont venus, et au matin, qui était debout ? C'était...",
+  bd_chef: "Le badge du Grand capitaine. Le village a gagné, sous les ordres de...",
+  bd_jeux: "Le badge des mini-jeux. Les meilleurs réflexes du village sont ceux de...",
+  bd_debout: "Le badge du Dernier debout. Au village, il ne restait plus que...",
+  bd_discret: "Le badge du Passe-muraille. Personne n'a jamais voté contre...",
+  bd_innocent: "Le badge de l'Erreur judiciaire. Le village s'est trompé. Toutes nos excuses à...",
+  bd_premier: "Et le badge Parti trop tôt. Une petite pensée pour...",
+
   et: "et",
 
   // Règles racontées
@@ -317,12 +450,49 @@ const L = {
   regles2: "La nuit, tout le monde ferme les yeux. J'appelle les rôles un par un. Quand j'appelle le tien, ouvre les yeux, prends le téléphone, fais ton choix sans un bruit, puis repose-le et referme les yeux.",
   regles2t: "La nuit, tout le monde ferme les yeux, et le téléphone passe de main en main. Quand j'appelle ton prénom, tends la main, ouvre les yeux, et fais ton choix sans un bruit.",
   regles2e: "Chacun garde le téléphone exactement le même temps, même les simples villageois. Ainsi, personne ne peut deviner qui a un pouvoir.",
-  regles3t: "Quand un loup a le téléphone, il voit le nom des autres loups, et la proie que chacun a déjà proposée. La proie la plus choisie est dévorée. Au matin, j'annonce qui est mort.",
+  regles3t: "Quand un loup a le téléphone, il voit le nom des autres loups, et la proie que chacun a déjà proposée. La proie la plus choisie est dévorée. S'ils ne sont pas d'accord, ils revotent au second tour. Au matin, j'annonce qui est mort.",
+  regles2c: "La nuit, tout le monde ferme les yeux et garde son téléphone en main. Quand il vibre, ouvre les yeux, ne regarde que ton écran, et fais ton choix sans un bruit.",
+  regles2f: "Tout le monde a quelque chose à toucher, même les simples villageois. Ainsi, personne ne peut deviner qui a un pouvoir.",
+  regles3c: "Les loups se réveillent ensemble. Sur leur écran, chacun voit ce que les autres choisissent. Quand ils touchent tous le même nom, la proie est désignée. Au matin, j'annonce qui est mort.",
   regles3: "Pendant la nuit, les loups choisissent ensemble une proie. Au matin, j'annonce qui est mort.",
   regles4: "Le jour, les survivants débattent. Tout le monde a le droit de mentir. Puis le village vote, et le joueur le plus désigné est éliminé.",
+  regles4c: "Le jour, les survivants débattent. Tout le monde a le droit de mentir. Puis chacun vote sur son téléphone, et le joueur le plus désigné est éliminé.",
+  regles_i: "Le premier matin, je vous donne une piste. Elle est très floue, et elle ne prouve rien. À vous d'en parler.",
   regles5: "Le village gagne quand tous les loups sont morts. Les loups gagnent quand le village ne peut plus les arrêter.",
+  regles2m: "La nuit, tout le monde ferme les yeux, sauf le maître du jeu. J'appelle les rôles un par un. Quand j'appelle le tien, ouvre les yeux, montre ton choix au maître du jeu sans un bruit, puis referme les yeux.",
+  regles2n: "Le maître du jeu ne joue pas. Il voit toutes les cartes, et il ne révèle rien, même par un sourire.",
   regles6: "Les morts gardent le silence. Ils peuvent ouvrir les yeux, mais ils ne doivent rien révéler.",
 };
+
+// Avec un maître du jeu, personne ne prend le téléphone : on lui montre son choix, ou il touche une épaule.
+Object.assign(L, {
+  mj_cartes: "Je distribue les cartes. Le maître du jeu fait passer le téléphone. Chacun regarde la sienne, en secret.",
+  mj_cartes_fin: "Chacun connaît son destin. Rendez le téléphone au maître du jeu, et montez le son.",
+  mj_voyante_on1: "La Voyante ouvre les yeux. Montre au maître du jeu le joueur dont tu veux découvrir la carte.",
+  mj_loup_on1: "Les loups-garous ouvrent les yeux, et se reconnaissent. En silence, montrez votre proie au maître du jeu.",
+  mj_voleur_on1: "Le Voleur ouvre les yeux. Deux cartes t'attendent, tu peux en voler une.",
+  mj_chienloup_on1: "Le Chien-loup ouvre les yeux. Choisis ton camp : le village, ou les loups.",
+  mj_traitre_on1: "Le Traître ouvre les yeux. Le maître du jeu te montre le nom des loups. Eux ne savent pas qui tu es.",
+  mj_mercenaire_on1: "Le Mercenaire ouvre les yeux. Le maître du jeu te montre ta cible.",
+  mj_amour: "Cupidon a choisi. Si le maître du jeu touche ton épaule, ouvre les yeux, et cherche le regard de l'autre. Vous êtes amoureux.",
+  mj_heritage: "Un héritage attend peut-être quelqu'un. Si le maître du jeu touche ton épaule, ouvre les yeux.",
+  mj_heritage_off: "Refermez les yeux.",
+  mj_charme: "La flûte a chanté cette nuit. Si le maître du jeu touche ton épaule, te voilà sous son charme.",
+  mj_morsure: "Si le maître du jeu touche ton épaule, tu as été mordu cette nuit. Dès la nuit prochaine, tu te réveilleras avec les loups.",
+  mj_tir: "Le Chasseur épaule son fusil une dernière fois. Montre-nous ta cible.",
+  mj_colosse: "Le Colosse s'est battu jusqu'au bout. En secret, il montre au maître du jeu le loup qu'il emporte.",
+  mj_capitaine_vote: "Le village doit élire son capitaine. Sa voix comptera double. Votez à main levée.",
+  mj_vote_res: "Comptez les doigts. Le maître du jeu annonce le condamné.",
+  mj_secret: "Le vote est secret. Le maître du jeu fait passer le téléphone. Chacun y glisse un nom.",
+  mj_tranche: "Capitaine, c'est à toi de trancher. Montre-nous le condamné.",
+  mj_servante_oui: "La Servante se lève, et prend la carte du condamné. Le maître du jeu la lui montre.",
+  mj_dictateur_choix: "Dictateur, lève-toi, et désigne le condamné.",
+  mj_barbier_appel: "Le Barbier sort son rasoir ! Qui est-il ? Lève-toi.",
+  mj_debat_libre: "Prenez votre temps. Quand vous serez prêts à voter, dites-le au maître du jeu.",
+  mj_defi_jacques2: "C'est fini ! Soyez honnêtes. Levez la main si vous vous êtes trompés.",
+});
+const sansTelephone = t => t.replace(/ repose(?:nt)? le téléphone, et /, ' ').replace(/Pren(?:ds|ez) le téléphone(?:, et |\. )(.)/, (_, c) => c.toUpperCase());
+for (const k of Object.keys(L)) if (/_(on1|off)$/.test(k) && !k.startsWith('mj_') && !L['mj_' + k]) { const v = [].concat(L[k]), n = [...new Set(v.map(sansTelephone))]; if (n.some(t => !v.includes(t))) L['mj_' + k] = n.length > 1 ? n : n[0]; }
 
 // Noms des rôles, annoncés quand une carte est retournée, et textes du guide.
 for (const id of ORDRE) {
@@ -330,13 +500,16 @@ for (const id of ORDRE) {
   L['g_' + id] = ROLES[id].texte;
   if (ROLES[id].appels) L['ga_' + id] = ROLES[id].appels;
 }
+THEMES.forEach((t, i) => { L['theme_' + i] = `Le thème, c'est... ${t.replace(/’/g, "'")}.`; });
 NOMS_DE_NUIT.forEach((n, i) => { L['nuit_' + i] = `Écoute-moi, ${n}.`; });
 
 CONTES.forEach((c, i) => c.l.forEach((t, k) => { L[idConte(i, k)] = t; }));
 
 export const LIGNES = L;
 export const REGLES = {
-  tour: ['regles1', 'regles2t', 'regles2e', 'regles3t', 'regles4', 'regles5', 'regles6'],
-  appels: ['regles1', 'regles2', 'regles3', 'regles4', 'regles5', 'regles6'],
+  tour: ['regles1', 'regles2t', 'regles2e', 'regles3t', 'regles_i', 'regles4', 'regles5', 'regles6'],
+  chacun: ['regles1', 'regles2c', 'regles2f', 'regles3c', 'regles_i', 'regles4c', 'regles5', 'regles6'],
+  mj: ['regles1', 'regles2m', 'regles2n', 'regles3', 'regles_i', 'regles4', 'regles5', 'regles6'],
+  appels: ['regles1', 'regles2', 'regles3', 'regles_i', 'regles4', 'regles5', 'regles6'],
 };
 export const variantes = id => (Array.isArray(L[id]) ? L[id].map((t, i) => [`${id}~${i}`, t]) : [[id, L[id]]]);

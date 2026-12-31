@@ -1,24 +1,72 @@
 {
   "name": "Hurlelune, le loup-garou raconté",
   "short_name": "Hurlelune",
-  "description": "Le loup-garou avec un narrateur 100 % audio. Un seul téléphone, 5 à 25 joueurs, 58 personnages.",
+  "description": "Le loup-garou avec un narrateur 100 % audio. Un seul téléphone ou chacun le sien, 4 à 20 joueurs, 58 personnages.",
   "lang": "fr",
-  "id": "./",
+  "id": "/hurlelune/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#2b1836",
   "theme_color": "#2b1836",
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icones/icone-masque.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icones/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icones/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icones/icone-masque.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "screenshots": [
-    { "src": "icones/ecran-accueil.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Accueil" },
-    { "src": "icones/ecran-carte.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Une carte derrière les volets" },
-    { "src": "icones/ecran-debat.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Le débat" }
+    {
+      "src": "icones/ecran-accueil.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Accueil"
+    },
+    {
+      "src": "icones/ecran-carte.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Une carte derrière les volets"
+    },
+    {
+      "src": "icones/ecran-debat.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Le débat"
+    },
+    {
+      "src": "icones/ecran-badges.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Les badges de fin de partie"
+    }
+  ],
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://ghosthawks.github.io/hurlelune/manifest.webmanifest"
+    }
   ]
 }
