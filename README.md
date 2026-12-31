@@ -23,7 +23,7 @@ Le loup-garou raconté à voix haute, par un narrateur 100 % audio. Un seul tél
 - **L'installation sur l'écran d'accueil** proposée dès le QR code, sur Android et sur iPhone.
 - Un nouveau narrateur, de vrais bruitages, un mode clair et un mode nuit.
 
-La V1 reste disponible dans l'historique du dépôt, sous l'étiquette `v1`.
+La V1 est gardée dans la branche `v1` du dépôt.
 
 ## L'installer sur l'écran d'accueil
 

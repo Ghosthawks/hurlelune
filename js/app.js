@@ -8,7 +8,7 @@ import { Son, NARRATEURS, AMBIANCES, FONDS, cleNom } from './son.js';
 import { Jeu, partieEnCours, lignesDeScores } from './jeu.js';
 import { BADGES, sceau, meilleurFlair, statistiques } from './badges.js';
 import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite, demanderPrenoms } from './chacun.js';
-import { habitues, garderHabitues, retenirPrenoms, prets, lireListe, duSoir } from './prenoms.js';
+import { habitues, garderHabitues, retenirPrenoms, prets, lireListe, duSoir, absentsDuSoir } from './prenoms.js';
 import { PEUT_VIBRER, PEUT_NOTIFIER, VIBRATIONS, vibrer, notifsPermises, demanderNotifs, effacerNotifs } from './alertes.js';
 import { NOMS_IA } from './cerveau.js';
 import { DEFIS } from './defis.js';
@@ -317,7 +317,7 @@ const VUES = {
 
   // ---------- 1. Les joueurs ----------
   joueurs() {
-    const soir = duSoir(); if (soir.length && !lire('tableDuSoir', 0)) { app.joueurs = soir.slice(0, MAX); app.ia = []; app.garder(); ecrire('tableDuSoir', 1); }   // la table du réveillon est déjà mise
+    const soir = duSoir(), mise = lire('tableDuSoir', 0); if (soir.length && mise < 2) { if (mise) app.joueurs = absentsDuSoir(app.joueurs); else { app.joueurs = soir.slice(0, MAX); app.ia = []; } app.garder(); ecrire('tableDuSoir', 2); }   // la table du réveillon est déjà mise
     const tables = lire('tables', []), n = app.joueurs.length;
     vue.innerHTML = `${entete("La table")}
       <p>${app.mj ? 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Ne te compte pas : tu es le maître du jeu.' : 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Le narrateur les appellera par leur prénom.'}</p>

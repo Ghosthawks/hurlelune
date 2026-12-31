@@ -1,6 +1,6 @@
 // Fait marcher Hurlelune sans internet. L'application se met à jour dès que le réseau répond,
 // les pistes audio sont gardées une fois pour toutes.
-const SOCLE = 'hurlelune-socle-20', AUDIO = 'hurlelune-audio';
+const SOCLE = 'hurlelune-socle-21', AUDIO = 'hurlelune-audio';
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/app.js', 'js/jeu.js', 'js/chacun.js', 'js/alertes.js', 'js/reseau.js', 'js/qr.js', 'js/cerveau.js', 'js/defis.js', 'js/fetes.js', 'js/badges.js', 'js/prenoms.js', 'js/installer.js', 'js/scanner.js', 'js/moteur.js', 'js/roles.js', 'js/lignes.js', 'js/contes.js', 'js/son.js', 'js/stockage.js', 'js/outils.js', 'js/decor.js', 'js/icones.js',
   'polices/grenze-gotisch.woff2', 'polices/alegreya-sans-400.woff2', 'polices/alegreya-sans-500.woff2', 'polices/alegreya-sans-700.woff2', 'polices/alegreya-sans-800.woff2', 'icones/icone-192.png', 'audio/sons.json'];
 
