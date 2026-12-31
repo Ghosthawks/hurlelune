@@ -8,7 +8,7 @@ import { $, $$, esc, dormir, ic, med, ciel, geler, feuille, fermerFeuille, feuil
 
 const RYTHMES = { rapide: { dodo: 1300, apres: 350, leurre: 0.7 }, normal: { dodo: 2800, apres: 700, leurre: 1 }, lent: { dodo: 5000, apres: 1400, leurre: 1.4 } };
 const APPELS = { loup: 'hurlement2', flute: 'flute', sorciere: 'potion', corbeau: 'plume', louve: 'hurlement' };   // bruitage joué quand on réveille un rôle, présent ou non
-const RELANCE = 35000, TENIR = 550;   // TENIR : temps à garder le doigt sur la lune, pour qu'une paume ne déclenche rien
+const RELANCE = 35000, TENIR = 400;   // TENIR : temps à garder le doigt sur la lune, pour qu'une main qui passe le téléphone ne déclenche rien
 const PATTE = `<svg class="patte" viewBox="0 0 512 512" aria-hidden="true">${ICONES['paw-print']}</svg>`;
 const NOCTURNES = ['loups', 'solitaire', 'assassin', 'poison', 'exorcisme', 'curiosite', 'feu', 'rouille'];
 
@@ -226,7 +226,7 @@ export class Jeu {
   // On a fini avant la fin : on garde le téléphone, et on peut relire sa carte.
   s_rendre(s, jeton) {
     const soir = s.moment === 'soir'; ciel(soir ? 'crepuscule' : 'nuit', 'cachee');
-    const p = this.page(`<p class="note"><b>${soir ? 'C’est vu.' : 'C’est noté.'}</b> Garde le téléphone jusqu’au prénom suivant.</p>${this.fenetre(this.lien.fiche(s.main), s.main)}<p class="doux">Garde le doigt sur les volets pour relire ta carte.</p>${this.peutRevenir() >= 0 ? '<div class="bas"><button class="b s" data-r>Je me suis trompé</button></div>' : ''}`, 'tour attente', s);
+    const p = this.page(`<p class="note"><b>${soir ? 'C’est vu.' : 'C’est noté.'}</b> Garde le téléphone jusqu’${s.vers === null ? 'au signal du narrateur' : 'au prénom suivant'}.</p>${this.fenetre(this.lien.fiche(s.main), s.main)}<p class="doux">Garde le doigt sur les volets pour relire ta carte.</p>${this.peutRevenir() >= 0 ? '<div class="bas"><button class="b s" data-r>Je me suis trompé</button></div>' : ''}`, 'tour attente', s);
     this.brancherFenetre(p, () => {});
     const r = $('[data-r]', p); if (r) r.onclick = () => { if (jeton === this.jeton) this.revenir(); };
   }
