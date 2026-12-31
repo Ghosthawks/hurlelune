@@ -1,6 +1,7 @@
 // Déroule une partie : affiche chaque scène du moteur, la fait raconter, et transmet les réponses.
 import { partie, VERSION_MOTEUR, OPTIONS } from './moteur.js';
 import { ROLES, NOMS_DE_NUIT, nomRole, texteDe } from './roles.js';
+import { LIGNES } from './lignes.js';
 import { ombreLune } from './decor.js';
 import { ICONES } from './icones.js';
 import { ecrire, oublier, lire } from './stockage.js';
@@ -130,13 +131,15 @@ export class Jeu {
     return `<div class="noms ${forme}">${tous.map(i => { const b = bloques.find(x => x.i === i); return `<button class="nom" data-i="${i}" aria-pressed="${choisis.includes(i)}" ${b ? 'disabled' : ''}>${esc(this.nom(i))}${b ? `<small>${esc(b.l)}</small>` : sous[i] ? `<small>${esc(sous[i])}</small>` : ''}</button>`; }).join('')}</div>`;
   }
 
+  // Un texte long, affiché ou sous-titré, ne doit pas se perdre sur le village : la lune remonte.
+  long(s) { return s.titre.length > 17 || s.txt.length > 60 || (this.r.sousTitres && (s.dit || []).some(d => typeof d === 'string' && [].concat(LIGNES[d] || '').some(t => t.length > 85))); }
   // Narration seule
   async s_voix(s, jeton) {
     const jour = s.moment === 'jour', recit = `<p data-legende="${esc(s.txt)}">${esc(s.txt)}</p>`;
     if (s.nuitTombe) { ciel('nuit', 'centre'); this.page(`<h2>${esc(s.titre)}</h2>${recit}`, 'narre', s); return this.raconter(s, jeton, { fx: 'volets', avant: 900, fxFin: 'hurlement', apres: 2600 + this.rythme.apres }); }
     if (s.aube) { ciel('aube', 'centre'); this.page(`<h2>${esc(s.titre)}</h2>${recit}`, 'narre', s); return this.raconter(s, jeton, { fx: 'aube', avant: 2300, apres: 1200 }); }
     if (s.relais) { ciel('nuit', 'centre'); this.page(`<h2>${esc(s.titre)}</h2>${recit}`, 'narre', s); return this.raconter(s, jeton, { apres: s.repos ? 3200 + this.rythme.apres : 500 }); }
-    ciel(jour ? 'jour' : 'crepuscule', s.voit ? 'haut' : s.titre.length > 17 || s.txt.length > 60 ? 'monte' : 'centre');   // un texte long ne doit pas se perdre sur le village
+    ciel(jour ? 'jour' : 'crepuscule', s.voit ? 'haut' : this.long(s) ? 'monte' : 'centre');
     const p = this.page(`${s.voit ? med(s.voit) : ''}<h2>${esc(s.titre)}</h2>${recit}${s.pret ? '<div class="bas pleine"><button class="b" data-ok>Commencer la nuit</button></div>' : '<button class="b t passer" data-ok>Continuer</button>'}`, 'narre', s);
     $('[data-ok]', p).onclick = () => { this.son.ouvrir(); this.repondre(1, jeton); };
     if (s.pret) return this.dire(s.dit, jeton);
