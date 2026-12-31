@@ -217,9 +217,10 @@ export class Jeu {
     return $('.jeu', this.vue);
   }
   boutonHaut() { return `<button class="rond" data-a="pause" aria-label="Pause">${ic('pause')}</button>`; }
-  noms(ids, { choisis = [], sous = {}, bloques = [] } = {}) {
+  noms(ids, { choisis = [], sous = {}, bloques = [], serre = false } = {}) {
     const tous = [...ids, ...bloques.map(b => b.i)].sort((a, b) => a - b);
-    const forme = tous.length < 6 ? 'une' : tous.length > 12 && tous.every(i => this.nom(i).length <= 9) ? 'dense trois' : tous.length > 12 ? 'dense' : '';   // une grande table doit tenir sans défiler : le temps est compté
+    const beaucoup = tous.length > 12 || (tous.length > 8 && innerHeight < (serre ? 900 : 760));   // une grande table doit tenir sans défiler : le temps est compté
+    const forme = tous.length < 6 ? 'une' : !beaucoup ? '' : tous.every(i => this.nom(i).length <= 9) ? 'dense trois' : 'dense';
     return `<div class="noms ${forme}">${tous.map(i => { const b = bloques.find(x => x.i === i); return `<button class="nom" data-i="${i}" aria-pressed="${choisis.includes(i)}" ${b ? 'disabled' : ''}>${esc(this.nom(i))}${b ? `<small>${esc(b.l)}</small>` : sous[i] ? `<small>${esc(sous[i])}</small>` : ''}</button>`; }).join('')}</div>`;
   }
 
@@ -402,7 +403,7 @@ export class Jeu {
     const table = this.lien.table(); let choisis = [];
     const sous = {}; if (!nuit) for (const p of table) if (p.capitaine) sous[p.i] = 'capitaine';
     Object.assign(sous, this.choixDesLoups(s));
-    const ia = this.iaReveillee(s), p = this.page(`<div class="qui">${s.role ? med(s.role) : ''}<h2>${esc(s.titre)}</h2></div>${ia ? '' : this.pourMJ(s)}${s.commun && s.max === 1 ? '' : `<p>${esc(s.txt)}</p>`}${s.meute && s.meute.length > 1 && !this.mjSeul ? this.meute(s) : ''}${s.commun ? `<div class="puces defile signes" role="group" aria-label="Message secret à la meute">${SIGNES.map((t, k) => `<button class="puce" data-signe="${k}" aria-pressed="${s.monSigne === k}">${t}</button>`).join('')}</div>` : ''}${this.noms(s.de, { sous, bloques: s.bloque ? [s.bloque] : [] })}${s.commun ? `<div class="bas"><p class="accord${s.accord ? ' oui' : ''}" data-accord aria-live="polite">${esc(this.accordTexte(s))}</p></div>` : `<div class="bas ${s.sans ? 'deux' : ''}">${s.sans ? `<button class="b s" data-sans>${esc(s.sans)}</button>` : ''}<button class="b" data-ok disabled>${esc(s.ok || 'Valider')}</button></div>`}`, 'acte', s);
+    const ia = this.iaReveillee(s), p = this.page(`<div class="qui">${s.role ? med(s.role) : ''}<h2>${esc(s.titre)}</h2></div>${ia ? '' : this.pourMJ(s)}${s.commun && s.max === 1 ? '' : `<p>${esc(s.txt)}</p>`}${s.meute && s.meute.length > 1 && !this.mjSeul ? this.meute(s) : ''}${s.commun ? `<div class="puces defile signes" role="group" aria-label="Message secret à la meute">${SIGNES.map((t, k) => `<button class="puce" data-signe="${k}" aria-pressed="${s.monSigne === k}">${t}</button>`).join('')}</div>` : ''}${this.noms(s.de, { sous, bloques: s.bloque ? [s.bloque] : [], serre: !!s.commun })}${s.commun ? `<div class="bas"><p class="accord${s.accord ? ' oui' : ''}" data-accord aria-live="polite">${esc(this.accordTexte(s))}</p></div>` : `<div class="bas ${s.sans ? 'deux' : ''}">${s.sans ? `<button class="b s" data-sans>${esc(s.sans)}</button>` : ''}<button class="b" data-ok disabled>${esc(s.ok || 'Valider')}</button></div>`}`, 'acte', s);
     const ok = $('[data-ok]', p) || document.createElement('button');
     const maj = () => {
       this.touches = s.auto && choisis.length >= Math.max(1, s.min) && choisis.length <= s.max ? choisis.slice() : null;

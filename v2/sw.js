@@ -1,7 +1,7 @@
 // Fait marcher Hurlelune sans internet. L'application se met à jour dès que le réseau répond,
 // les pistes audio sont gardées une fois pour toutes.
 // La version d'essai, dans le dossier v2, a sa propre mémoire : elle n'efface jamais celle de l'autre.
-const P = /\/v2\//.test(self.location.pathname) ? 'hurlelune2-' : 'hurlelune-', SOCLE = P + 'socle-11', AUDIO = P + 'audio';
+const P = /\/v2\//.test(self.location.pathname) ? 'hurlelune2-' : 'hurlelune-', SOCLE = P + 'socle-12', AUDIO = P + 'audio';
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/app.js', 'js/jeu.js', 'js/chacun.js', 'js/alertes.js', 'js/reseau.js', 'js/qr.js', 'js/cerveau.js', 'js/defis.js', 'js/fetes.js', 'js/badges.js', 'js/prenoms.js', 'js/installer.js', 'js/scanner.js', 'js/moteur.js', 'js/roles.js', 'js/lignes.js', 'js/contes.js', 'js/son.js', 'js/stockage.js', 'js/outils.js', 'js/decor.js', 'js/icones.js',
   'polices/grenze-gotisch.woff2', 'polices/alegreya-sans-400.woff2', 'polices/alegreya-sans-500.woff2', 'polices/alegreya-sans-700.woff2', 'polices/alegreya-sans-800.woff2', 'icones/icone-192.png', 'audio/sons.json'];
 
@@ -21,7 +21,7 @@ async function audio(req) {
 }
 async function reste(req) {
   const c = await caches.open(SOCLE);
-  const reseau = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; });
+  const reseau = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(req, r.clone()); return r; });
   const attente = new Promise((_, non) => setTimeout(non, 3000));
   try { return await Promise.race([reseau, attente]); } catch { return (await c.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' && (await c.match('index.html'))) || reseau; }
 }

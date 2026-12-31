@@ -307,6 +307,7 @@ const VUES = {
 
   // ---------- 1. Les joueurs ----------
   joueurs() {
+    const soir = duSoir(); if (soir.length && !lire('tableDuSoir', 0)) { app.joueurs = soir.slice(0, MAX); app.ia = []; app.garder(); ecrire('tableDuSoir', 1); }   // la table du réveillon est déjà mise
     const tables = lire('tables', []), n = app.joueurs.length;
     vue.innerHTML = `${entete("La table")}
       <p>${app.mj ? 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Ne te compte pas : tu es le maître du jeu.' : 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Le narrateur les appellera par leur prénom.'}</p>
@@ -319,7 +320,7 @@ const VUES = {
       ${n ? inter('defis', 'Mini-jeux du matin', 'Une roue tire un petit jeu au hasard. Si le village réussit, il gagne un indice. Les loups sabotent en secret.') : ''}
       ${n && app.mj ? quiRaconte() : ''}
       ${n ? '' : '<p class="doux">Pas envie d’écrire les prénoms ?</p><button class="b s fin" data-a="anonymes">Créer des joueurs numérotés</button>'}
-      <div class="bas"><p>${n < MIN ? (n ? `Encore ${MIN - n} joueur${MIN - n > 1 ? 's' : ''} au minimum` : `De ${MIN} à ${MAX} joueurs`) : `${n} joueurs`}</p>${n >= MIN ? '<button class="b t fin" data-a="garder">Enregistrer cette table</button>' : ''}<button class="b" data-a="cartes" ${n < MIN ? 'disabled' : ''}>Choisir les cartes</button></div>`;
+      <div class="bas"><p>${n < MIN ? (n ? `Encore ${MIN - n} joueur${MIN - n > 1 ? 's' : ''} au minimum` : `De ${MIN} à ${MAX} joueurs`) : `${n} joueurs`}</p>${n >= MIN ? '<div class="cote"><button class="b t fin" data-a="garder">Enregistrer</button><button class="b t fin" data-a="vider">Vider la table</button></div>' : ''}<button class="b" data-a="cartes" ${n < MIN ? 'disabled' : ''}>Choisir les cartes</button></div>`;
     const f = $('form', vue);
     f.onsubmit = e => {
       e.preventDefault(); const c = f.nom, l = c.value.split(/[,;\n]+/).map(x => x.trim().slice(0, 18)).filter(Boolean); if (!l.length) return;
@@ -343,6 +344,7 @@ const VUES = {
       if (a.dataset.a === 'cartes') { app.accorder(); return app.aller('cartes'); }
       if (a.dataset.a === 'ia') { if (n >= MAX) return avis(`${MAX} joueurs au maximum.`); const nom = app.nomIA(); app.joueurs.push(nom); app.ia.push(nom); app.garder(); geler(); return VUES.joueurs(); }
       if (a.dataset.a === 'garder') return garderTable();
+      if (a.dataset.a === 'vider') { const avant = [app.joueurs, app.ia]; if (!(await demander('Vider la table ?', 'Les prénoms restent dans la liste : tu pourras les toucher dans l’ordre où vous êtes assis.', 'Vider la table', 'Annuler'))) return; retenirPrenoms(avant[0].filter(x => !avant[1].includes(x))); app.joueurs = []; app.ia = []; app.garder(); geler(); window.scrollTo(0, 0); return VUES.joueurs(); }
       if (a.dataset.a === 'anonymes') return anonymes();
     };
     glisser($('.table', vue), (de, v) => { const [x] = app.joueurs.splice(de, 1); app.joueurs.splice(v, 0, x); app.garder(); const y = window.scrollY; VUES.joueurs(); window.scrollTo(0, y); });
@@ -672,5 +674,7 @@ addEventListener('beforeunload', () => app.son.taire());
 app.aller('accueil', true);
 if (!codeScanne() && !versAppli()) { const g = inviteEnCours(); if (g) { app.codeLu = g.code; app.aller('rejoindre'); app.entrerSalle(g.nom, g); } else if (salleRecente(600e3) && !partieEnCours()) { app.ouvrirSalon(); app.aller('salon'); } else if (installee() && !partieEnCours()) { const s = salleRetenue(); if (s) { app.codeLu = s.code; app.aller('rejoindre'); if (s.nom && s.id) app.entrerSalle(s.nom, s); } } }   // page rechargée en pleine partie, ou appli ouverte juste après l'avoir installée
 versPrenoms();
+// Une nouvelle version vient d'être rangée sur le téléphone : on la montre tout de suite, mais seulement depuis l'accueil, et jamais pendant une partie.
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (app.ou === 'accueil' && !app.salon && !app.invite && !app.jeu && !feuilleOuverte()) location.reload(); }, { once: true });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { horsLigne = true; const d = $('[data-sans-reseau]'); if (d) d.hidden = false; }).catch(() => {});
 window.hurlelune = app; guetterMinuit(app);
