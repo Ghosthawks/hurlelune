@@ -55,7 +55,19 @@ const CIRE = (() => { let d = ''; for (let k = 0; k <= 180; k++) { const a = (k 
 export const sceau = id => { const b = BADGES[id]; return b ? `<span class="sceau ${b.c || ''}" aria-hidden="true"><svg viewBox="0 0 120 120"><path class="cire" d="${CIRE}"/><circle class="bord" cx="60" cy="60" r="43"/><g transform="translate(30 30) scale(.1172)">${ICONES[b.icone]}</g></svg></span>` : ''; };
 // Tous les badges d'une partie, à la suite : [{ i, nom, id }]
 export const listeBadges = (s, badges) => Object.keys(BADGES).flatMap(id => s.joueurs.filter(j => (badges[j.i] || []).includes(id)).map(j => ({ i: j.i, nom: j.nom, id })));
-export const vitrine = l => `<section class="badges"><h3>Les badges de la partie</h3><ul class="vitrine">${l.map(x => `<li>${sceau(x.id)}<b>${esc(BADGES[x.id].nom)}</b><span>${esc(x.nom)}</span></li>`).join('')}</ul></section>`;
+export const vitrine = l => `<section class="badges"><h3>Les badges de la partie</h3><ul class="vitrine">${l.map(x => `<li data-badge="${x.id}">${sceau(x.id)}<b>${esc(BADGES[x.id].nom)}</b><span>${esc(x.nom)}</span></li>`).join('')}</ul></section>`;
+
+// Ce que dit le narrateur : une phrase par badge, puis les prénoms. Sept badges au plus, pour ne pas retenir la table : les six plus beaux, et le dernier pour rire.
+export const annonces = l => { const t = [...new Set(l.map(x => x.id))], ids = t.length > 7 ? [...t.slice(0, 6), t[t.length - 1]] : t; return ids.length ? ['bd_ouvre', { p: 350 }, ...ids.flatMap(id => [`bd_${id}`, ...l.filter(x => x.id === id).flatMap((x, k, q) => (k && k === q.length - 1 ? ['et', { n: x.i }] : [{ n: x.i }])), { p: 450 }])] : []; };
+// Le badge dont parle le narrateur s'allume, sur tous les téléphones. L'écran ne le suit que si personne ne l'a déjà fait défiler.
+export function suivreAnnonce(page, son) {
+  const z = page.querySelector('.badges'); if (!z) return; let libre = true; const lache = () => { libre = false; }; for (const e of ['pointerdown', 'wheel', 'keydown']) page.addEventListener(e, lache, { once: true, passive: true });
+  son.surClip = c => {
+    if (!z.isConnected) { son.surClip = null; return; } const id = (/^bd_(\w+)/.exec(c) || [])[1]; if (!id && c === 'et') return;
+    const l = id ? [...z.querySelectorAll(`[data-badge="${id}"]`)] : []; z.classList.toggle('annonce', l.length > 0); for (const x of z.querySelectorAll('.la')) x.classList.remove('la'); for (const x of l) x.classList.add('la');
+    if (l[0] && libre) l[0].scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+}
 
 // ---------- Les statistiques d'un joueur ----------
 // h : les parties gardées dans le palmarès, de la plus récente à la plus ancienne. cle : ce qui reconnaît un prénom.

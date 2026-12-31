@@ -658,8 +658,8 @@ function addBorder(input, border = 1) {
   return input;
 }
 // Dessine le code en SVG : modules noirs sur fond blanc, avec la marge blanche dont les appareils photo ont besoin.
-export function dessinerQR(texte) {
+export function dessinerQR(texte, nom = 'QR code pour rejoindre la partie') {
   const { data, size } = encode(texte, { ecc: 'M', border: 3 }); let d = '';
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { if (!data[y][x]) continue; let n = 1; while (x + n < size && data[y][x + n]) n++; d += `M${x} ${y}h${n}v1h-${n}z`; x += n - 1; }
-  return `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR code pour rejoindre la partie"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#140918"/></svg>`;
+  return `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="${nom}"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#140918"/></svg>`;
 }

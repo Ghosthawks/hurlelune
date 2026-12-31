@@ -277,7 +277,7 @@ const VUES = {
     const lien = location.origin + location.pathname.replace(/index\.html$/, '') + '#appli', p = aProposer(), t = !p && !installee();
     vue.innerHTML = `${entete('L’appli')}<div class="appli"><img src="icones/icone-192.png" alt="" width="84" height="84"><p>${vientDInstaller() ? '<b>C’est installé.</b> Hurlelune est sur ton écran d’accueil.' : installee() ? '<b>Hurlelune est installé.</b> Tu y joues en ce moment.' : t ? 'Hurlelune s’installe depuis un téléphone. Vise ce code avec le tien.' : 'Mets Hurlelune sur ton écran d’accueil. Le jeu s’ouvre en plein écran, comme une vraie appli. C’est gratuit, sans compte et sans magasin d’applis.'}</p></div>
       ${p ? (enUnBouton() ? `<button class="b" data-installer>${ic('telephone')} Installer Hurlelune</button>` : `<div class="bloc"><h2>Trois gestes</h2>${listeEtapes()}</div>${copier()}`) : ''}
-      <div class="bloc"><h2>${t ? 'À scanner' : 'La passer à quelqu’un'}</h2><p>Avec l’appareil photo de son téléphone. La page s’ouvre et lui propose de l’installer.</p><div class="qr petit">${dessinerQR(lien)}</div>${navigator.share || navigator.clipboard ? `<button class="b s fin" data-a="partager">${ic('partager')} Envoyer le lien</button>` : ''}</div>`;
+      <div class="bloc"><h2>${t ? 'À scanner' : 'La passer à quelqu’un'}</h2><p>${t ? 'Avec l’appareil photo de ton téléphone. La page s’ouvre et te propose de l’installer.' : 'Avec l’appareil photo de son téléphone. La page s’ouvre et lui propose de l’installer.'}</p><div class="qr petit">${dessinerQR(lien, 'QR code pour installer Hurlelune')}</div>${navigator.share || navigator.clipboard ? `<button class="b s fin" data-a="partager">${ic('partager')} Envoyer le lien</button>` : ''}</div>`;
     vue.onclick = async e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-copier]')) return copierLien(lien); const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return app.pile.length > 1 ? history.back() : app.aller('accueil'); if (a.dataset.a === 'partager') { try { if (navigator.share) await navigator.share({ title: 'Hurlelune', text: 'Le loup-garou raconté à voix haute. Installe-le ici :', url: lien }); else copierLien(lien); } catch { /* annulé */ } } };
   },
   // Un joueur a scanné le code : il donne son prénom.
@@ -578,7 +578,7 @@ function ficheRole(id) {
 
 // ---------- Hors ligne et installation ----------
 async function toutTelecharger(avance) {
-  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-mj', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
+  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-mj', n.piste + '-badges', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
   const lots = []; for (const v of voix.filter(v => !v.includes('-'))) { const p = await app.son.prenoms(v + '-noms'); for (const l of Object.keys(p.octets)) lots.push([p, l]); }
   const total = sons.length + lots.length + voix.length * 25; let k = 0;
   for (const v of voix) { await app.son.piste(v, (r, t) => avance((k + (r / t) * 25) / total)); k += 25; avance(k / total); }
@@ -644,3 +644,4 @@ app.aller('accueil', true);
 if (!codeScanne() && !versAppli()) { const g = inviteEnCours(); if (g) { app.codeLu = g.code; app.aller('rejoindre'); app.entrerSalle(g.nom, g); } else if (salleRecente(600e3) && !partieEnCours()) { app.ouvrirSalon(); app.aller('salon'); } else if (installee() && !partieEnCours()) { const s = salleRetenue(); if (s) { app.codeLu = s.code; app.aller('rejoindre'); if (s.nom && s.id) app.entrerSalle(s.nom, s); } } }   // page rechargée en pleine partie, ou appli ouverte juste après l'avoir installée
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { horsLigne = true; const d = $('[data-sans-reseau]'); if (d) d.hidden = false; }).catch(() => {});
 window.hurlelune = app; guetterMinuit(app);
+if (/[?&]__variant=/.test(location.search)) import('./essai-badges.js');   // à supprimer une fois la présentation des badges choisie

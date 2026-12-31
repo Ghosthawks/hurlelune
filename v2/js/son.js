@@ -13,8 +13,8 @@ export const NARRATEURS = {
 export const AMBIANCES = { hasard: 'Surprise', foret: 'Forêt', feu: 'Feu de camp', pluie: 'Pluie', orage: 'Orage', vent: 'Vent d’hiver', marais: 'Marais', mystere: 'Musique', aucune: 'Silence' };
 export const FONDS = Object.keys(AMBIANCES).filter(k => !['hasard', 'aucune'].includes(k));   // « Surprise » en change chaque nuit
 
-// Chaque soirée à thème a sa propre piste : ses phrases (an_…) et son conte.
-const PISTE_DE_FETE = { an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
+// Chaque soirée à thème a sa propre piste : ses phrases (an_…) et son conte. Les badges aussi (bd_…).
+const PISTE_DE_FETE = { bd: 'badges', an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
 const AVANCE = 480, AVANCE_FX = 360;   // le temps que le message arrive partout avant l'heure dite (ms)
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
@@ -22,7 +22,7 @@ export class Son {
   constructor() {
     this.ctx = null; this.pistes = {}; this.enCours = {}; this.tampons = new Map(); this.sources = new Set(); this.jeton = 0;
     this.volumes = { voix: 1, amb: 0.8, fx: 0.9 }; this.narrateur = 'conteur'; this.ambNom = null; this.amb = null; this.derniere = {};
-    this.parle = false; this.niveauLisse = 0; this.perso = new Map(); this.liste = null; this.sourdine = false; this.partage = null; this.recalage = 0; this.boucle = null; this.coupe = false;
+    this.parle = false; this.niveauLisse = 0; this.perso = new Map(); this.liste = null; this.sourdine = false; this.partage = null; this.recalage = 0; this.boucle = null; this.coupe = false; this.surClip = null;   // surClip : prévient l'écran quand une phrase commence
     lireNoms().then(m => { this.perso = m; });
   }
 
@@ -106,7 +106,7 @@ export class Son {
       await Promise.allSettled(l.map(x => this.lot(p, x).then(() => { lots = ++k / l.length; maj(); }))); lots = 1; maj();
     });
     const r = await Promise.allSettled([lire, appeler, mj ? this.piste(n + '-mj') : null, fete ? this.piste(n + '-' + fete) : null]);
-    if (r[0].status === 'fulfilled') this.piste(n + '-plus').catch(() => {});   // le reste arrive pendant la partie
+    if (r[0].status === 'fulfilled') this.piste(n + '-plus').catch(() => {}).then(() => this.piste(n + '-badges')).catch(() => {});   // le reste arrive pendant la partie
     return r[0].status === 'fulfilled';
   }
   async decoder(cle, lireOctets, ms) {
@@ -137,7 +137,7 @@ export class Son {
     if (typeof s === 'string') {
       const l = LIGNES[s]; let id = s, texte = l;
       if (Array.isArray(l)) { let i = Math.floor(Math.random() * l.length); if (l.length > 1 && this.derniere[s] === i) i = (i + 1) % l.length; this.derniere[s] = i; id = `${s}~${i}`; texte = l[i]; }
-      return { texte, son: () => this.clip(p, id), ref: this.reference(p, id) };
+      return { id, texte, son: () => this.clip(p, id), ref: this.reference(p, id) };
     }
     if (s.p) return { pause: s.p / 1000 };
     if (s.fx) return { fx: s.fx };
@@ -187,6 +187,7 @@ export class Son {
       const quoi = x.f ? this.fichier(x.f) : x.n ? (pn && pn.clips[x.n] ? this.clipNom(pn, x.n) : Promise.resolve(null)) : this.clip(p, x.c);
       quoi.catch(() => null).then(d => { if (!d || jeton !== this.jeton || !this.ctx) return; const y = this.poser(d.b, this.quand(depart + x.t * 1000), x.f ? this.gFx : this.entree, x.f ? 1 : v.vitesse); if (y && !x.f) { this.sources.add(y); y.s.onended = () => this.sources.delete(y); } });
       if (texte && x.texte) setTimeout(() => { if (jeton === this.jeton) texte(x.texte); }, Math.max(0, depart + x.t * 1000 - performance.now()));
+      if (x.c && this.surClip) setTimeout(() => { if (jeton === this.jeton && this.surClip) this.surClip(x.c); }, Math.max(0, depart + x.t * 1000 - performance.now()));
     }
   }
   async direEnsemble(morceaux, jeton, v, texte) {
@@ -217,19 +218,26 @@ export class Son {
   positionAmbiance() { const b = this.boucle; if (!b || !this.ambNom || !this.ctx || this.ctx.state !== 'running') return null; const h = performance.now() + 300, L = b.fin - b.debut, pos = b.debut + ((((b.pos - b.debut + (this.quand(h) - b.t)) % L) + L) % L); return { t: 'son', v: this.narrateur, k: 'amb', n: this.ambNom, h, p: +pos.toFixed(3) }; }
   redireAmbiance() { const x = this.positionAmbiance(); if (x) this.annoncer(x); }
 
+  // Les pistes dont ces phrases ont besoin sont-elles là ? On attend celles qui manquent, trois secondes au plus.
+  async prete(suite) {
+    const p = NARRATEURS[this.narrateur].piste, manque = () => [...new Set(suite.filter(s => typeof s === 'string').map(suiteDe))].filter(x => x && !this.pistes[p + x]).map(x => p + x), l = manque();
+    if (l.length) await Promise.race([Promise.allSettled(l.map(x => this.piste(x))), dormir(3000)]); return !manque().length;
+  }
+
   // Dit une suite de morceaux. Renvoie vrai si tout a été dit, faux si on l'a interrompu.
   async dire(suite, { noms = [], texte } = {}) {
     const jeton = ++this.jeton; this.couper();
+    if (this.hoteDuSon) { await this.prete(suite); if (jeton !== this.jeton) return false; }   // pour parler partout à la fois, il faut connaître la durée de chaque phrase
     const v = NARRATEURS[this.narrateur], morceaux = suite.map(s => this.resoudre(s, noms)).filter(Boolean);
     if (!this.ctx || this.ctx.state === 'closed') {   // aucun son possible : on laisse le temps de lire
-      for (const m of morceaux) { if (m.texte) { if (texte) texte(m.texte); await dormir(500 + m.texte.length * 45); } else if (m.pause) await dormir(m.pause * 1000); if (jeton !== this.jeton) return false; }
+      for (const m of morceaux) { if (m.texte) { if (texte) texte(m.texte); if (m.id && this.surClip) this.surClip(m.id); await dormir(500 + m.texte.length * 45); } else if (m.pause) await dormir(m.pause * 1000); if (jeton !== this.jeton) return false; }
       return true;
     }
     if (this.hoteDuSon && this.ctx.state === 'running' && morceaux.every(m => m.ref || m.pause || m.fx)) return this.direEnsemble(morceaux, jeton, v, texte);
     const prets = morceaux.map(m => (m.son ? m.son().catch(() => null) : null));
     this.parle = true; this.baisse.gain.setTargetAtTime(0.42, this.ctx.currentTime, 0.25);
     let t = this.ctx.currentTime + 0.06;
-    const legende = (m, quand) => { if (!texte) return; (async () => { if (await this.jusqua(quand, jeton)) texte(m.texte); })(); };
+    const lancer = m => { if (texte) texte(m.texte); if (m.id && this.surClip) this.surClip(m.id); }, legende = (m, quand) => { (async () => { if (await this.jusqua(quand, jeton)) lancer(m); })(); };
     for (let i = 0; i < morceaux.length; i++) {
       const m = morceaux[i];
       if (m.pause) { t += m.pause; continue; }
@@ -243,7 +251,7 @@ export class Son {
         legende(m, t); t += d.s / vit;
       } else {
         if (!(await this.jusqua(t, jeton))) return false;
-        if (texte) texte(m.texte);
+        lancer(m);
         let dit = this.sourdine ? false : await this.telephone(m.texte, v, jeton);
         if (jeton !== this.jeton) return false;
         if (!dit && m.rang !== undefined) { const r = await this.clip(this.pistes[v.piste], 'joueur' + (m.rang + 1)); if (r) { const x = this.jouer(r.b, this.ctx.currentTime, this.entree, v.vitesse); this.sources.add(x); await this.jusqua(this.ctx.currentTime + r.s / v.vitesse, jeton); dit = true; } }

@@ -423,6 +423,26 @@ const L = {
   le_loup: "Le loup était...",
   merci: "Merci d'avoir joué. On recommence ?",
 
+  // Les badges de fin de partie : le prénom suit la phrase
+  bd_ouvre: "Avant de ranger les cartes, voici les badges de la partie.",
+  bd_solo: "Le badge Seul contre tous. Personne ne l'a vu venir. Bravo à...",
+  bd_coeur: "Le badge du Grand amour. Deux cœurs battent encore, ceux de...",
+  bd_gachette: "Le badge Fine gâchette. Un seul coup, et un loup de moins. Bien joué...",
+  bd_sauveur: "Le badge de l'Ange gardien. Quelqu'un, ici, doit la vie à...",
+  bd_menteur: "Le badge du Meilleur menteur. Jusqu'au bout, vous avez cru...",
+  bd_meute: "Le badge de la Meute soudée. Pas un seul loup n'est tombé. Bravo à...",
+  bd_saboteur: "Le badge du Saboteur. Si le mini-jeu a raté, vous pouvez remercier...",
+  bd_oeil: "Le badge du Troisième œil. Dans la nuit, un loup s'est montré à...",
+  bd_flair: "Le badge du Fin limier. Les meilleurs soupçons de la nuit étaient ceux de...",
+  bd_juste: "Le badge Dans le mille. Personne n'a mieux voté que...",
+  bd_miracule: "Le badge du Miraculé. Les loups sont venus, et au matin, qui était debout ? C'était...",
+  bd_chef: "Le badge du Grand capitaine. Le village a gagné, sous les ordres de...",
+  bd_jeux: "Le badge des mini-jeux. Les meilleurs réflexes du village sont ceux de...",
+  bd_debout: "Le badge du Dernier debout. Au village, il ne restait plus que...",
+  bd_discret: "Le badge du Passe-muraille. Personne n'a jamais voté contre...",
+  bd_innocent: "Le badge de l'Erreur judiciaire. Le village s'est trompé. Toutes nos excuses à...",
+  bd_premier: "Et le badge Parti trop tôt. Une petite pensée pour...",
+
   et: "et",
 
   // Règles racontées

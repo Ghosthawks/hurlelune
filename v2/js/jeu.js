@@ -7,7 +7,7 @@ import { ICONES } from './icones.js';
 import { ecrire, oublier, lire } from './stockage.js';
 import { FONDS } from './son.js';
 import { animer } from './fetes.js';
-import { attribuer, listeBadges, vitrine, meilleurFlair } from './badges.js';
+import { attribuer, listeBadges, vitrine, meilleurFlair, annonces, suivreAnnonce } from './badges.js';
 import { vibrer } from './alertes.js';
 import { DEFIS, jouer as jouerDefi, images } from './defis.js';
 import { decider, voter, avis, direAvis, ecrireAvis } from './cerveau.js';
@@ -593,14 +593,16 @@ export class Jeu {
     const jours = []; for (const e of s.journal) { const c = `${e.n}${e.m}`; if (!jours.length || jours[jours.length - 1].c !== c) jours.push({ c, t: e.m === 'soir' ? 'Avant la nuit' : e.m === 'nuit' ? `Nuit ${e.n}` : `Jour ${e.n}`, l: [] }); jours[jours.length - 1].l.push(e.x); }
     const g = new Set(s.vainqueurs), detail = p => [p.role !== p.carte ? `carte de départ : ${ROLES[p.carte].nom}` : '', p.infecte ? 'contaminé' : p.loup && !ROLES[p.role].loup ? 'passé chez les loups' : '', p.amour !== null ? `amoureux de ${s.joueurs[p.amour].nom}` : '', p.contrat ? 'contrat rempli' : '', p.vivant ? 'en vie' : p.fin ? (p.fin.cause === 'depart' ? `parti le jour ${p.fin.n}` : ['vote', 'bouc'].includes(p.fin.cause) ? `condamné le jour ${p.fin.n}` : NOCTURNES.includes(p.fin.cause) ? `mort la nuit ${p.fin.n}` : `mort le jour ${p.fin.n}`) : ''].filter(Boolean).join(', ');
     const nez = meilleurFlair(s, this.cfg.robots), pts = s.points || this.points, badges = listeBadges(s, s.badges || this.badges || {});
-    const p = this.page(`<h2>${T[s.gagnant]}</h2>${s.vainqueurs.length ? `<p class="gagnants">${esc(s.vainqueurs.map(i => s.joueurs[i].nom).join(', '))}</p>` : ''}${badges.length ? vitrine(badges) : ''}${nez ? `<p>Meilleur flair : <b>${esc(nez.nom)}</b>, ${nez.flair[0]} ${nez.flair[0] > 1 ? 'soupçons justes' : 'soupçon juste'} sur ${nez.flair[1]}.</p>` : ''}<ul>${s.joueurs.slice().sort((a, b) => g.has(b.i) - g.has(a.i)).map(j => `<li class="j ${g.has(j.i) ? 'g' : ''}">${med(j.role)}<div><b>${esc(j.nom)}</b>, ${esc(nomRole(j.role, false))}<br><small>${esc(detail(j))}</small></div></li>`).join('')}</ul>${pts && pts.l.length ? `<section class="soiree"><h3>Scores de la soirée</h3><p class="doux">${pts.parties > 1 ? `Après ${pts.parties} parties.` : 'Première partie.'} Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(pts.l)}</section>` : ''}<details><summary>Lire le récit de la partie</summary><div class="recit">${jours.map(x => `<h3>${x.t}</h3>${x.l.map(l => `<p>${esc(l)}</p>`).join('')}`).join('')}</div></details>${this.basDeFin()}`, 'fin', s);
+    const p = this.page(`<h2>${T[s.gagnant]}</h2>${s.vainqueurs.length ? `<p class="gagnants">${esc(s.vainqueurs.map(i => s.joueurs[i].nom).join(', '))}</p>` : ''}${badges.length ? vitrine(badges) : ''}${nez && !badges.some(b => b.id === 'flair') ? `<p>Meilleur flair : <b>${esc(nez.nom)}</b>, ${nez.flair[0]} ${nez.flair[0] > 1 ? 'soupçons justes' : 'soupçon juste'} sur ${nez.flair[1]}.</p>` : ''}<ul>${s.joueurs.slice().sort((a, b) => g.has(b.i) - g.has(a.i)).map(j => `<li class="j ${g.has(j.i) ? 'g' : ''}">${med(j.role)}<div><b>${esc(j.nom)}</b>, ${esc(nomRole(j.role, false))}<br><small>${esc(detail(j))}</small></div></li>`).join('')}</ul>${pts && pts.l.length ? `<section class="soiree"><h3>Scores de la soirée</h3><p class="doux">${pts.parties > 1 ? `Après ${pts.parties} parties.` : 'Première partie.'} Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(pts.l)}</section>` : ''}<details><summary>Lire le récit de la partie</summary><div class="recit">${jours.map(x => `<h3>${x.t}</h3>${x.l.map(l => `<p>${esc(l)}</p>`).join('')}`).join('')}</div></details>${this.basDeFin()}`, 'fin', s);
     const haut = $('.boutons', this.vue); if (haut) haut.hidden = true;
     const sur = (q, f) => { const b = $(q, p); if (b) b.onclick = f; };
     sur('[data-encore]', () => { this.quitter(); this.app.demarrer(this.cfg.noms, this.cfg.compo); });
     sur('[data-cartes]', () => { this.quitter(); this.app.aller('cartes'); });
     sur('[data-accueil]', () => { this.quitter(); this.app.aller('accueil'); });
     if (!this.muet) this.son.ambiance(null); this.bruit(s.gagnant === 'village' || s.gagnant === 'amoureux' ? 'victoire_village' : s.gagnant === 'loups' || s.gagnant === 'aucun' ? 'victoire_loups' : 'victoire_solo');
-    if (await this.attendre(2600, jeton)) this.dire(s.dit, jeton);
+    suivreAnnonce(p, this.son); const dit = [...(s.dit || [])], mot = dit[dit.length - 1] === 'merci' ? dit.splice(-1) : [];
+    const a = this.lecture || this.muet ? [] : annonces(badges), voix = a.length > 0 && this.son.prete(a);   // sans leur piste, on n'annonce rien : les badges restent à l'écran
+    if (await this.attendre(2600, jeton)) this.dire([...dit, ...((await voix) ? a : []), ...mot], jeton);
   }
 
   // Ce que le moteur ne sait pas : qui est capitaine à la fin, et qui a brillé ou triché aux mini-jeux.
