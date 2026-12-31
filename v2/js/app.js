@@ -8,7 +8,7 @@ import { Son, NARRATEURS, AMBIANCES, FONDS, cleNom } from './son.js';
 import { Jeu, partieEnCours, lignesDeScores } from './jeu.js';
 import { BADGES, sceau, meilleurFlair, statistiques } from './badges.js';
 import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite, demanderPrenoms } from './chacun.js';
-import { habitues, garderHabitues, retenirPrenoms, prets, lireListe } from './prenoms.js';
+import { habitues, garderHabitues, retenirPrenoms, prets, lireListe, duSoir } from './prenoms.js';
 import { PEUT_VIBRER, PEUT_NOTIFIER, VIBRATIONS, vibrer, notifsPermises, demanderNotifs, effacerNotifs } from './alertes.js';
 import { NOMS_IA } from './cerveau.js';
 import { DEFIS } from './defis.js';
@@ -297,10 +297,12 @@ const VUES = {
     f.onsubmit = e => { e.preventDefault(); entrer(f.nom.value); }; vue.onclick = e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-scan]')) return lireQR(); const j = e.target.closest('[data-je]'); if (j) { f.nom.value = j.dataset.je; return entrer(j.dataset.je); } if (e.target.closest('[data-a="retour"]')) { if (app.invite) { app.invite.partir(); app.inviteFini(); } history.back(); } };
     majRejoindre();
     if (app.finPrets) app.finPrets(); app.finPrets = null;
-    if (c && !app.invite) demanderPrenoms(c, x => {   // les prénoms que l'hôte attend encore : on touche le sien, et on entre
-      const z = $('[data-prets]', vue); if (!z || app.ou !== 'rejoindre' || app.codeLu !== c || app.invite || !Array.isArray(x.l) || !x.l.length) return; geler(); z.hidden = false;
-      z.innerHTML = `<p class="grand">${x.jeu ? 'La partie a commencé. Si tu jouais déjà, touche ton prénom.' : 'Ou touche ton prénom :'}</p><div class="puces">${x.l.slice(0, 40).map(n => `<button class="puce" data-je="${esc(n)}">${esc(n)}</button>`).join('')}</div>`; soigner(z);
-    }).then(f => { if (app.ou === 'rejoindre' && app.codeLu === c && !app.invite) app.finPrets = f; else f(); });
+    const choisir = (l, jeu, recu) => {   // on touche son prénom, et on entre
+      const z = $('[data-prets]', vue); if (!z || app.ou !== 'rejoindre' || app.codeLu !== c || app.invite) return; if (recu && !z.hidden) geler(); z.hidden = !l.length;
+      z.innerHTML = `<p class="grand">${jeu ? 'La partie a commencé. Si tu jouais déjà, touche ton prénom.' : 'Ou touche ton prénom :'}</p><div class="puces">${l.slice(0, 40).map(n => `<button class="puce" data-je="${esc(n)}">${esc(n)}</button>`).join('')}</div>`; soigner(z);
+    };
+    if (duSoir().length) choisir(duSoir());   // la liste du soir est déjà là ; l'hôte dira lesquels sont encore libres
+    if (c && !app.invite) demanderPrenoms(c, x => { if (Array.isArray(x.l)) choisir(x.l, x.jeu, 1); }).then(f => { if (app.ou === 'rejoindre' && app.codeLu === c && !app.invite) app.finPrets = f; else f(); });
   },
 
   // ---------- 1. Les joueurs ----------
@@ -309,7 +311,7 @@ const VUES = {
     vue.innerHTML = `${entete("La table")}
       <p>${app.mj ? 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Ne te compte pas : tu es le maître du jeu.' : 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Le narrateur les appellera par leur prénom.'}</p>
       <form class="ajout"><input type="text" name="nom" placeholder="Prénom" aria-label="Prénom" maxlength="400" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="b">Ajouter</button></form>
-      ${puces(prets(app.joueurs), 'Touche-les dans l’ordre où vous êtes assis.')}
+      ${puces(prets(app.joueurs), 'Touche-les dans l’ordre où vous êtes assis.', true)}
       ${tables.length ? `<div class="puces defile">${tables.map((t, i) => `<button class="puce" data-table="${i}">${esc(t.nom)}</button>`).join('')}</div>` : ''}
       <ol class="table">${app.joueurs.map((j, i) => rangee(j, i)).join('')}</ol>
       ${n ? `<button class="b s fin" data-a="ia">${ic('plus')} Ajouter un joueur IA</button>` : ''}
@@ -330,7 +332,7 @@ const VUES = {
     };
     f.nom.onpaste = e => { const t = (e.clipboardData && e.clipboardData.getData('text')) || ''; if (/[\r\n\t]/.test(t.trim())) { e.preventDefault(); f.nom.value = [f.nom.value.trim(), t.trim().replace(/[\r\n\t]+/g, ', ')].filter(Boolean).join(', ').slice(0, 400); } };
     vue.onclick = async e => {
-      if (e.target.closest('[data-liste-prenoms]')) return modifierPrenoms(); const h = e.target.closest('[data-pret]'); if (h) { if (app.joueurs.length >= MAX) return avis(`${MAX} joueurs au maximum.`); app.joueurs.push(h.dataset.pret); app.garder(); const y = window.scrollY; VUES.joueurs(); window.scrollTo(0, y); return; }
+      if (e.target.closest('[data-liste-prenoms]')) return modifierPrenoms(); if (e.target.closest('[data-tous]')) { app.joueurs.push(...prets(app.joueurs)); app.garder(); geler(); return VUES.joueurs(); } const h = e.target.closest('[data-pret]'); if (h) { if (app.joueurs.length >= MAX) return avis(`${MAX} joueurs au maximum.`); app.joueurs.push(h.dataset.pret); app.garder(); const y = window.scrollY; VUES.joueurs(); window.scrollTo(0, y); return; }
       const t = e.target.closest('[data-table]'); if (t) { app.joueurs = tables[+t.dataset.table].joueurs.slice(0, MAX); app.garder(); return VUES.joueurs(); }
       const x = e.target.closest('[data-oter]'); if (x) { app.joueurs.splice(+x.dataset.oter, 1); app.garder(); geler(); return VUES.joueurs(); }
       const s = e.target.closest('[data-son]'); if (s) return prononcer(app.joueurs[+s.dataset.son]);
@@ -607,7 +609,7 @@ const proposer = () => (vientDInstaller() ? '<div class="encart"><p><b>C’est i
   : !aProposer() ? '' : `<div class="encart"><img src="icones/icone-192.png" alt="" width="52" height="52"><p><b>Mets l’appli sur ton téléphone</b>Plein écran, et sous la main pour la prochaine partie.</p><button class="b s fin" data-installer>${ic('telephone')} Installer</button></div>`);
 app.proposer = proposer;
 // Des prénoms à toucher, et de quoi changer la liste.
-const puces = (l, aide) => (l.length ? `<div class="prets">${aide ? `<p class="doux">${aide}</p>` : ''}<div class="puces">${l.map(n => `<button class="puce" data-pret="${esc(n)}">${esc(n)}</button>`).join('')}<button class="puce crayon" data-liste-prenoms aria-label="Modifier la liste des prénoms">${ic('crayon')}</button></div></div>` : '');
+const puces = (l, aide, tous) => (l.length ? `<div class="prets">${aide ? `<p class="doux">${aide}</p>` : ''}<div class="puces">${l.map(n => `<button class="puce" data-pret="${esc(n)}">${esc(n)}</button>`).join('')}${tous && l.length > 1 && app.joueurs.length + l.length <= MAX ? `<button class="puce tous" data-tous>${app.joueurs.length ? `Les ${l.length} autres` : `Tout le monde (${l.length})`}</button>` : ''}<button class="puce crayon" data-liste-prenoms aria-label="Modifier la liste des prénoms">${ic('crayon')}</button></div></div>` : '');
 function modifierPrenoms() {
   const f = feuille(`<h2>Prénoms prêts</h2><p>Sépare-les par une virgule.</p><textarea name="prenoms" rows="6" aria-label="Prénoms, séparés par une virgule" autocapitalize="words" spellcheck="false">${esc(habitues().join(', '))}</textarea><button class="b" data-ok>Enregistrer</button><button class="b s fin" data-non>Annuler</button>`);
   $('[data-non]', f).onclick = () => fermerFeuille(); $('[data-ok]', f).onclick = () => { const l = garderHabitues(lireListe($('textarea', f).value)); fermerFeuille(true); avis(l.length ? `${l.length} prénom${l.length > 1 ? 's' : ''} enregistré${l.length > 1 ? 's' : ''}.` : 'La liste est vide.'); const y = window.scrollY; if (['joueurs', 'salon', 'reglages'].includes(app.ou)) VUES[app.ou](); window.scrollTo(0, y); };
