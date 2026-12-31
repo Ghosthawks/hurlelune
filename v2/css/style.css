@@ -1,0 +1,343 @@
+/* Hurlelune. Théâtre d'ombres sur la lande : la lune est le narrateur, ses halos sont sa voix. */
+@font-face { font-family: 'Grenze Gotisch'; src: url(../polices/grenze-gotisch.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Alegreya Sans'; src: url(../polices/alegreya-sans-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Alegreya Sans'; src: url(../polices/alegreya-sans-500.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Alegreya Sans'; src: url(../polices/alegreya-sans-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Alegreya Sans'; src: url(../polices/alegreya-sans-800.woff2) format('woff2'); font-weight: 800; font-display: swap; }
+
+:root {
+  --genet: #efbd3c; --genet-sombre: #d99e1f; --loup: #cf4b40; --seul: #cbb4e0; --encre: #1b1022; --craie: #f7ece3;
+  --titre: 'Grenze Gotisch', 'Palatino Linotype', serif; --corps: 'Alegreya Sans', 'Trebuchet MS', system-ui, sans-serif;
+  --decoupe: 13px 17px 12px 19px; --decoupe-s: 9px 12px 10px 13px;
+}
+body, body[data-ciel="crepuscule"] {
+  --fond: #2b1836; --onde3: #3b2146; --onde2: #573057; --onde1: #834768; --lune: #f3d27c; --cratere: #e6bd5a;
+  --c1: #a35a6d; --c2: #5a3059; --c3: #1d1026; --c4: #120918; --vitre: #ffd66b; --volet: #3a2140;
+  --texte: var(--craie); --doux: #cdb5c8; --trait: rgba(247, 236, 227, .18); --champ: rgba(255, 255, 255, .07);
+  --action: var(--genet); --sur-action: #2a1530; --alerte: #ff9a86;
+}
+body[data-ciel="nuit"] {
+  --fond: #000; --onde3: #050507; --onde2: #0a0a0f; --onde1: #111119; --lune: #3b4152; --cratere: #333848;
+  --c1: #000; --c2: #000; --c3: #000; --c4: #000; --vitre: #1d1a12; --volet: #000;
+  --texte: #a9b3c9; --doux: #6f7890; --trait: rgba(150, 165, 200, .24); --champ: rgba(150, 165, 200, .07);
+  --action: #5d6d92; --sur-action: #fff; --alerte: #b98079;
+}
+body[data-ciel="aube"] {
+  --fond: #6f4a77; --onde3: #8a5a80; --onde2: #b3748a; --onde1: #dc9a8c; --lune: #fbe3a8; --cratere: #f2cf86;
+  --c1: #b27a8b; --c2: #6c4a6f; --c3: #33203d; --c4: #21142a; --vitre: #6a4a5e; --volet: #4a3050;
+  --texte: #fff6ec; --doux: #f0d9d9; --trait: rgba(255, 246, 236, .3); --champ: rgba(255, 255, 255, .12); --sur-action: #2a1530;
+}
+body[data-ciel="jour"] {
+  --fond: #c3d4d2; --onde3: #cfddd9; --onde2: #dce6e0; --onde1: #eaf0e5; --lune: #f6d264; --cratere: #f0c64c;
+  --c1: #93ab9f; --c2: #5f7f70; --c3: #2c4238; --c4: #1b2b24; --vitre: #92ab9e; --volet: #20332a;
+  --texte: #16241e; --doux: #42574f; --trait: rgba(22, 36, 30, .24); --champ: rgba(255, 255, 255, .5);
+  --action: #22392f; --sur-action: #fdf6e3; --alerte: #a02a20;
+}
+body[data-ciel="sang"] {
+  --fond: #3a0d17; --onde3: #52121c; --onde2: #761a22; --onde1: #a02a2a; --lune: #e8694a; --cratere: #d55438;
+  --c1: #6a1820; --c2: #430f18; --c3: #1f060c; --c4: #140408; --vitre: #f3a65b; --volet: #2c0a11;
+  --texte: #ffeae2; --doux: #eab4a8; --trait: rgba(255, 234, 226, .24); --champ: rgba(255, 255, 255, .08); --action: #ffd9c4; --sur-action: #3a0d17;
+}
+
+/* ---------- Mode clair, mode nuit ---------- */
+/* La nuit du jeu ne change jamais : un écran clair trahirait celui qui joue. */
+body[data-theme="clair"][data-ciel="crepuscule"] {
+  --fond: #e6dcef; --onde3: #eee5f3; --onde2: #f5edf6; --onde1: #fdf6ef; --lune: #f3c451; --cratere: #e5b03c;
+  --c1: #c3a6c8; --c2: #8c6794; --c3: #4b2f58; --c4: #2f1c3b; --vitre: #ffd66b; --volet: #5b3c68;
+  --texte: #2b1536; --doux: #675070; --trait: rgba(43, 21, 54, .22); --champ: rgba(255, 255, 255, .55); --action: #4a2461; --sur-action: #fdf3e2; --alerte: #a3281d;
+}
+body[data-theme="clair"][data-ciel="aube"] {
+  --fond: #f2d3c6; --onde3: #f6dfd0; --onde2: #f9e8d8; --onde1: #fef3e2; --lune: #f7cd6a; --cratere: #ecbc53;
+  --c1: #d5a196; --c2: #996b76; --c3: #4c3051; --c4: #31203a; --vitre: #ffd66b; --volet: #5b3c55;
+  --texte: #33172c; --doux: #6f4a58; --trait: rgba(51, 23, 44, .22); --champ: rgba(255, 255, 255, .5); --action: #54254b; --sur-action: #fdf3e2;
+}
+body[data-theme="clair"][data-ciel="sang"] {
+  --fond: #edbcae; --onde3: #f1c9bb; --onde2: #f5d5c7; --onde1: #fae3d5; --lune: #cf4b40; --cratere: #b93f36;
+  --c1: #c97f70; --c2: #8f443f; --c3: #48181c; --c4: #2e0c11; --vitre: #ffc46b; --volet: #54202a;
+  --texte: #3a0b11; --doux: #722f2e; --trait: rgba(58, 11, 17, .24); --champ: rgba(255, 255, 255, .42); --action: #7b1c20; --sur-action: #fff1e6; --alerte: #7b1c20;
+}
+body[data-theme="nuit"][data-ciel="crepuscule"] { --fond: #1b0f23; --onde3: #27172f; --onde2: #3a2140; --onde1: #573148; --c1: #6d3f51; --c2: #3b2140; --c3: #130a19; --c4: #0b0610; }
+body[data-theme="nuit"][data-ciel="aube"] {
+  --fond: #3a2743; --onde3: #49314e; --onde2: #61405a; --onde1: #855a60; --lune: #ecc98a; --cratere: #dcb571; --c1: #6d4a59; --c2: #402c46; --c3: #1d1225; --c4: #130b19; --vitre: #ffd66b; --volet: #2f1f36; --doux: #d3bccb;
+}
+body[data-theme="nuit"][data-ciel="jour"] {
+  --fond: #14211f; --onde3: #1b2b28; --onde2: #243833; --onde1: #31493f; --lune: #dcb95a; --cratere: #cba748; --c1: #2f4a41; --c2: #203630; --c3: #101d19; --c4: #0a1411; --vitre: #b99a48; --volet: #0b1613;
+  --texte: #e6ede3; --doux: #a1b6ab; --trait: rgba(230, 237, 227, .22); --champ: rgba(230, 237, 227, .08); --action: #dcb95a; --sur-action: #17231f; --alerte: #ff9a86;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { height: 100%; -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100dvh; background: var(--fond); color: var(--texte); font: 500 1.0625rem/1.42 var(--corps); transition: background-color .9s; overflow-x: hidden; }
+h1, h2, .cadran .temps { overflow-wrap: anywhere; }
+h1, h2, h3 { font-family: var(--titre); font-weight: 560; line-height: 1; margin: 0; letter-spacing: .002em; text-wrap: balance; }
+p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--genet); outline-offset: 2px; }
+#vue:focus { outline: none; }
+[hidden] { display: none !important; }
+
+/* ---------- La lune et la lande ---------- */
+#scene { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#lune { --d: 58vmin; --x: 50vw; --y: 40dvh; position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%)); transition: transform .9s cubic-bezier(.3, .7, .2, 1), width .9s cubic-bezier(.3, .7, .2, 1), height .9s cubic-bezier(.3, .7, .2, 1), opacity .5s; }
+.onde { position: absolute; inset: 0; border-radius: 50%; transition: background-color .9s; }
+.o1 { background: var(--onde1); transform: scale(calc(1.34 + var(--v, 0) * .16)); }
+.o2 { background: var(--onde2); transform: scale(calc(1.86 + var(--v, 0) * .34)); }
+.o3 { background: var(--onde3); transform: scale(calc(2.6 + var(--v, 0) * .55)); }
+#disque-lune { position: absolute; inset: 0; }
+#disque-lune svg { width: 100%; height: 100%; display: block; }
+.lune-fond { fill: var(--lune); transition: fill .9s; } .crateres { fill: var(--cratere); transition: fill .9s; } .ombre-lune { fill: var(--onde1); }
+#decor { position: absolute; left: 0; right: 0; bottom: 0; height: 46dvh; transition: transform 1s cubic-bezier(.3, .7, .2, 1), opacity .6s; }
+.lande { width: 100%; height: 100%; display: block; }
+.c1 { fill: var(--c1); } .c2 { fill: var(--c2); } .c3 { fill: var(--c3); } .c4 { fill: var(--c4); } .loup-colline { fill: var(--c3); }
+.vitre { fill: var(--vitre); } .volet { fill: var(--volet); }
+.lande * { transition: fill .9s; }
+body[data-lune="accueil"] #lune { --d: min(58vmin, 34dvh); --y: 43dvh; }
+body[data-lune="centre"] #lune, body[data-lune="tenue"] #lune { --d: min(46vmin, 30dvh); --y: 31dvh; }
+body[data-lune="monte"] #lune { --d: min(36vmin, 23dvh); --y: 23dvh; }
+body[data-lune="coin"] #lune { --d: 96px; --x: calc(50vw + min(50vw, 260px) - 34px); --y: 26px; }
+body[data-lune="haut"] #lune { --d: 74px; --y: 78px; }
+body[data-lune="cachee"] #lune { opacity: 0; --d: 60px; --y: -80px; }
+body[data-lune="coin"] #decor, body[data-lune="haut"] #decor, body[data-lune="cachee"] #decor, body[data-lune="tenue"] #decor { transform: translateY(72%); }
+body[data-lune="coin"] .o3, body[data-lune="haut"] .o3 { transform: scale(calc(2.3 + var(--v, 0) * .5)); }
+body[data-ciel="nuit"] #decor { opacity: 0; }
+
+/* ---------- Structure ---------- */
+#vue { position: relative; width: 100%; max-width: 540px; min-height: 100dvh; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 20px); display: flex; flex-direction: column; gap: 18px; }
+.entete { display: flex; align-items: center; gap: 12px; min-height: 48px; padding-right: 78px; }
+.entete h1 { font-size: 2.35rem; }
+.rond { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: var(--decoupe-s); }
+.rond svg, .ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.entete .rond { margin-left: -12px; }
+.doux { color: var(--doux); }
+.b { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; padding: 10px 20px; border-radius: var(--decoupe); background: var(--action); color: var(--sur-action); font-weight: 800; font-size: 1.16rem; line-height: 1.15; text-align: center; transition: transform .12s, background-color .3s, opacity .2s; }
+.b:active:not(:disabled) { transform: scale(.985); }
+.b:disabled { opacity: .38; }
+.b.s { background: transparent; color: var(--texte); box-shadow: inset 0 0 0 2px var(--trait); font-weight: 700; }
+.b.t { background: transparent; color: var(--texte); min-height: 48px; font-weight: 700; font-size: 1.05rem; }
+.b.fin { min-height: 48px; font-size: 1.05rem; }
+.bas { position: sticky; bottom: 0; margin: auto -20px calc(-1 * (env(safe-area-inset-bottom) + 20px)); padding: 14px 20px calc(env(safe-area-inset-bottom) + 18px); display: grid; gap: 10px; background: var(--fond); transition: background-color .9s; z-index: 2; }
+.bas::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(to top, var(--fond), transparent); pointer-events: none; }
+.bas p { text-align: center; font-size: 1rem; }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lien { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; font-weight: 700; min-height: 44px; }
+.alerte { color: var(--alerte); font-weight: 700; }
+
+/* ---------- Accueil ---------- */
+.accueil { justify-content: space-between; min-height: calc(100dvh - 40px); display: flex; flex-direction: column; flex: 1; }
+.accueil h1 { font-size: clamp(4.1rem, 21vw, 6rem); font-weight: 620; margin: 4px 0 6px -3px; }
+.accueil .sous { font-size: 1.16rem; max-width: 25ch; line-height: 1.3; }
+.essai { display: inline-block; margin-top: 10px; padding: 3px 12px 4px; border-radius: 12px 14px 11px 15px; background: var(--champ); font-weight: 700; font-size: 1rem; }
+.jouer { position: fixed; left: 50%; top: 43dvh; width: min(58vmin, 34dvh); height: min(58vmin, 34dvh); transform: translate(-50%, -50%); border-radius: 50%; color: #3a1c3b; font: 640 clamp(2.7rem, 13vw, 3.7rem)/1 var(--titre); }
+.jouer:active { transform: translate(-50%, -50%) scale(.97); }
+.portes { display: grid; gap: 4px; }
+.portes .rang { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; }
+.portes .rang button { min-height: 48px; font-weight: 700; font-size: 1.12rem; padding: 0 2px; color: var(--craie); }
+.portes .b { margin-bottom: 8px; }
+
+/* ---------- Champs, listes, réglages ---------- */
+.ajout { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.ajout .b { width: auto; padding: 0 20px; }
+input[type="text"] { width: 100%; min-height: 56px; border: 0; border-radius: var(--decoupe); background: var(--champ); box-shadow: inset 0 0 0 2px var(--trait); padding: 0 16px; font-size: 1.2rem; font-weight: 700; }
+input[type="text"]::placeholder { color: var(--doux); font-weight: 500; }
+input[type="text"]:focus { outline: none; box-shadow: inset 0 0 0 2.5px var(--genet); }
+.table { list-style: none; margin: 0; padding: 0; }
+.table li { display: grid; grid-template-columns: 40px 30px 1fr 48px 48px; align-items: center; min-height: 58px; border-bottom: 1px solid var(--trait); background: var(--fond); position: relative; }
+.table li.prise { z-index: 3; border-radius: var(--decoupe-s); box-shadow: 0 0 0 2px var(--genet); }
+.poignee { height: 56px; margin-left: -6px; display: grid; place-items: center; color: var(--doux); touch-action: none; cursor: grab; }
+.table .rg { color: var(--doux); font-variant-numeric: tabular-nums; }
+.table .nm { text-align: left; font-size: 1.24rem; font-weight: 700; min-height: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table .nm small { display: block; font-size: .86rem; font-weight: 500; color: var(--doux); line-height: 1.1; }
+.puces { display: flex; gap: 8px; flex-wrap: wrap; }
+.defile { flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px; padding: 2px 20px 4px; scrollbar-width: none; }
+.defile::-webkit-scrollbar { display: none; }
+.puce { flex: none; min-height: 46px; padding: 0 16px; border-radius: var(--decoupe-s); box-shadow: inset 0 0 0 2px var(--trait); font-weight: 700; }
+.puce[aria-pressed="true"], .puce[aria-checked="true"] { background: var(--action); color: var(--sur-action); box-shadow: none; }
+.bloc { display: grid; gap: 10px; }
+.bloc h2 { font-size: 1.7rem; }
+.reglage { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--trait); }
+.reglage:last-child { border-bottom: 0; }
+.reglage > b { font-size: 1.14rem; font-weight: 800; }
+.reglage > span { color: var(--doux); font-size: 1rem; margin-top: -6px; }
+.inter { display: grid; grid-template-columns: 1fr 58px; align-items: center; gap: 14px; text-align: left; width: 100%; min-height: 48px; }
+.inter b { font-size: 1.14rem; font-weight: 800; display: block; } .inter span { color: var(--doux); font-size: 1rem; font-weight: 500; }
+.inter i { width: 58px; height: 34px; border-radius: 18px; background: var(--champ); box-shadow: inset 0 0 0 2px var(--trait); position: relative; transition: background-color .2s; }
+.inter i::after { content: ''; position: absolute; width: 24px; height: 24px; border-radius: 50%; left: 5px; top: 5px; background: var(--doux); transition: transform .2s, background-color .2s; }
+.inter[aria-checked="true"] i { background: var(--action); box-shadow: none; } .inter[aria-checked="true"] i::after { transform: translateX(24px); background: var(--sur-action); }
+input[type="range"] { width: 100%; height: 44px; accent-color: var(--genet); background: transparent; }
+
+/* ---------- Médaillons et cartes ---------- */
+.med { display: inline-block; width: 56px; height: 56px; flex: none; position: relative; }
+.med svg { width: 100%; height: 100%; display: block; } .med circle { fill: var(--genet); } .med g { fill: var(--encre); color: var(--encre); }
+.med.loups circle { fill: var(--loup); } .med.solo circle { fill: var(--seul); }
+.med em { position: absolute; right: -4px; bottom: -3px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; background: var(--craie); color: var(--encre); font: 800 .95rem/24px var(--corps); text-align: center; }
+body[data-ciel="nuit"] .med circle { fill: #6b6240; } body[data-ciel="nuit"] .med.loups circle { fill: #74413c; } body[data-ciel="nuit"] .med.solo circle { fill: #625a70; } body[data-ciel="nuit"] .med g { fill: #0a070c; color: #0a070c; }
+.choisies { display: flex; flex-wrap: wrap; gap: 10px 8px; min-height: 56px; }
+.choisies .med { width: 50px; height: 50px; }
+.balance { display: grid; gap: 6px; }
+.balance .rail { height: 14px; position: relative; border-radius: 7px; background: linear-gradient(90deg, var(--loup) 0 30%, var(--champ) 30% 70%, var(--genet) 70%); }
+.balance .rail i { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--craie); border: 5px solid var(--fond); transition: left .35s cubic-bezier(.3, .7, .2, 1); }
+.balance div:last-child { display: flex; justify-content: space-between; color: var(--doux); font-size: 1rem; } .balance strong { color: var(--texte); }
+.famille { display: grid; } .famille > .b { margin-top: 14px; }
+.famille h3 { font-size: 1.55rem; padding: 14px 0 4px; }
+.role { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--trait); }
+.role button.info { text-align: left; min-height: 56px; display: block; width: 100%; }
+.role b { font-size: 1.18rem; font-weight: 800; display: block; line-height: 1.2; } .role span.c { color: var(--doux); font-size: 1rem; line-height: 1.25; display: block; font-weight: 500; }
+.pas { display: grid; grid-template-columns: 44px 26px 44px; align-items: center; text-align: center; font-weight: 800; font-size: 1.2rem; }
+.coche { width: 48px; height: 48px; border-radius: var(--decoupe-s); box-shadow: inset 0 0 0 2px var(--trait); display: grid; place-items: center; }
+.coche[aria-checked="true"] { background: var(--action); color: var(--sur-action); box-shadow: none; }
+.auto { min-width: 48px; text-align: center; font-weight: 800; font-size: 1.2rem; }
+
+/* ---------- Partie ---------- */
+.haut { display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
+.haut span { font-weight: 700; color: var(--doux); }
+.boutons { display: flex; margin-right: -10px; } .haut .recul { margin: 0 0 0 -12px; }
+.chrono { font: 600 2.1rem/1 var(--titre); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: center; }
+.fil { height: 5px; border-radius: 3px; background: var(--champ); overflow: hidden; margin-top: -12px; flex: none; } .fil i { display: block; height: 100%; border-radius: 3px; background: var(--action); transform-origin: left; transition: transform .1s linear; }
+.jeu { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.narre { padding-top: 45dvh; text-align: center; align-items: center; gap: 10px; }
+.narre h2 { font-size: clamp(2.7rem, 12vw, 3.6rem); } .narre p { font-size: 1.24rem; line-height: 1.32; max-width: 30ch; min-height: 5.3em; text-wrap: balance; }
+body[data-lune="haut"] .narre { padding-top: 17dvh; justify-content: flex-start; } body[data-lune="monte"] .narre { padding-top: 33dvh; } .narre .med { width: 128px; height: 128px; margin-bottom: 4px; }
+.narre .liste { font-size: 1.3rem; font-weight: 800; }
+.passer { margin-top: auto; } .narre .passer { width: auto; padding: 0 26px; border-radius: 24px; } body[data-ciel="jour"]:not([data-lune="haut"]) .narre .passer { color: #fdf6e3; background: rgba(27, 43, 36, .78); } body[data-ciel="jour"] :focus-visible { outline-color: var(--texte); }
+.qui { display: flex; align-items: center; gap: 14px; }
+.qui h2 { font-size: 2.5rem; }
+.acte > p { font-size: 1.2rem; }
+.noms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.noms.une { grid-template-columns: 1fr; } .noms.dense { gap: 6px; } .noms.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nom { min-height: 56px; padding: 8px 14px; border-radius: var(--decoupe-s); box-shadow: inset 0 0 0 2px var(--trait); font-weight: 700; font-size: 1.18rem; text-align: left; overflow-wrap: anywhere; line-height: 1.15; }
+.dense .nom { min-height: 48px; padding: 6px 11px; font-size: 1.08rem; }
+.nom small { display: block; font-size: .92rem; font-weight: 500; color: var(--doux); }
+.nom[aria-pressed="true"] { background: var(--action); color: var(--sur-action); box-shadow: none; } .nom[aria-pressed="true"] small { color: inherit; opacity: .85; }
+.nom.voisin { box-shadow: inset 0 0 0 3px var(--action); }
+.nom:disabled { opacity: .45; }
+.choix { display: grid; gap: 10px; }
+.choix .b { min-height: 60px; flex-direction: column; gap: 2px; } .choix small { font-weight: 500; font-size: 1rem; opacity: .92; }
+.voit { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+.voit .med { width: 168px; height: 168px; } .voit h2 { font-size: 3rem; } .voit p { font-size: 1.24rem; max-width: 28ch; }
+.voit ul, .fin ul { list-style: none; margin: 0; padding: 0; } .voit li { font-weight: 800; font-size: 1.5rem; }
+.deuxcartes { display: flex; justify-content: center; gap: 18px; text-align: center; } .deuxcartes .med { width: 92px; height: 92px; } .deuxcartes b { display: block; max-width: 100px; line-height: 1.15; }
+/* Le tour dans le noir : on garde le doigt sur la lune pour prendre la main. */
+.doigt { position: fixed; left: 50%; top: 31dvh; width: calc(min(46vmin, 30dvh) + 44px); height: calc(min(46vmin, 30dvh) + 44px); transform: translate(-50%, -50%); border-radius: 50%; touch-action: none; -webkit-touch-callout: none; }
+.doigt svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); fill: none; stroke: var(--genet); stroke-width: 4; stroke-linecap: round; } .doigt circle { stroke-dasharray: 296; stroke-dashoffset: 296; }
+.doigt.tenu circle { stroke-dashoffset: 0; transition: stroke-dashoffset .4s linear; }
+.passe p { min-height: 0; } .passe h2, .geant { font-size: clamp(3.4rem, 16vw, 4.8rem); } .passe p.doux { font-size: 1.12rem; margin-top: 10px; }
+.meute { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .meute li { display: grid; grid-template-columns: 22px auto 1fr; gap: 8px; align-items: center; font-size: 1.12rem; line-height: 1.2; } .patte { width: 20px; height: 20px; fill: currentColor; opacity: .8; } .meute.serre { grid-template-columns: 1fr 1fr; gap: 4px 12px; } .serre li { font-size: 1.04rem; align-content: start; } .meute.serre q { font-size: .98rem; padding: 3px 10px 4px; } .meute span { color: var(--doux); } .meute q { grid-column: 2 / -1; quotes: '«\00a0' '\00a0»'; font-weight: 700; padding: 4px 12px 5px; border-radius: 4px 14px 14px 14px; background: var(--champ); justify-self: start; } .signes .puce { min-height: 42px; padding: 0 13px; font-size: 1rem; } .signes { flex: none; }
+.attente .note { font-size: 1.2rem; max-width: 30ch; }
+.noir { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+
+/* La fenêtre aux volets : on appuie pour ouvrir, on relâche pour cacher. */
+.tour { align-items: center; text-align: center; gap: 14px; }
+.tour h2 { font-size: clamp(3rem, 14vw, 4rem); }
+.fenetre { width: min(100%, 330px); height: clamp(250px, calc(100dvh - 412px), 452px); flex: none; position: relative; perspective: 1100px; border-radius: 10px; background: #150b1b; box-shadow: 0 0 0 9px #5b3b2c, 0 0 0 12px #3b241c; margin: 10px 0 8px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.dedans { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 14px 16px; color: var(--craie); text-align: center; visibility: hidden; }
+.ouverte .dedans { visibility: visible; }
+.dedans .med { width: auto; height: auto; flex: 0 1 150px; min-height: 0; aspect-ratio: 1; } .dedans h3 { font-size: 2.7rem; } .dedans p { font-size: 1.18rem; line-height: 1.26; }
+.dedans .surnom { margin-top: 4px; padding: 5px 14px 7px; background: rgba(255, 255, 255, .1); border-radius: var(--decoupe-s); font-size: 1rem; } .dedans .surnom b { font: 560 1.5rem/1 var(--titre); display: block; }
+.dedans .secret { color: #ffb8a8; font-weight: 700; }
+.vg, .vd { position: absolute; top: 0; bottom: 0; width: 50%; background: repeating-linear-gradient(90deg, #6d8f8c 0 calc(25% - 1.5px), #486562 calc(25% - 1.5px) 25%); transition: transform .3s cubic-bezier(.3, .7, .3, 1); backface-visibility: hidden; box-shadow: inset 0 0 0 1px #3b5654; }
+.vg { left: 0; transform-origin: left; border-radius: 8px 0 0 8px; } .vd { right: 0; transform-origin: right; border-radius: 0 8px 8px 0; }
+.vg::before, .vd::before { content: ''; position: absolute; left: 0; right: 0; top: 14%; height: 72%; border: solid #55726f; border-width: 15px 0; }
+.vg svg, .vd svg { position: absolute; left: 50%; top: 45%; width: 34%; transform: translate(-50%, -50%); fill: #150b1b; }
+.ouverte .vg { transform: rotateY(-112deg); } .ouverte .vd { transform: rotateY(112deg); }
+.tour .bas, .bas.pleine { width: calc(100% + 40px); }
+body[data-ciel="nuit"] .fenetre { background: #050407; box-shadow: 0 0 0 8px #1d1512, 0 0 0 10px #100b09; } body[data-ciel="nuit"] .dedans { color: var(--texte); } body[data-ciel="nuit"] .dedans .secret { color: #c99187; }
+body[data-ciel="nuit"] .vg, body[data-ciel="nuit"] .vd { background: repeating-linear-gradient(90deg, #1d2a2a 0 calc(25% - 1.5px), #121b1b calc(25% - 1.5px) 25%); box-shadow: inset 0 0 0 1px #0d1414; } body[data-ciel="nuit"] .vg::before, body[data-ciel="nuit"] .vd::before { border-color: #16211f; } body[data-ciel="nuit"] .vg svg, body[data-ciel="nuit"] .vd svg { fill: #050407; }
+
+.cadran { padding-top: 42dvh; text-align: center; align-items: stretch; gap: 14px; }
+body[data-lune="monte"] .cadran { padding-top: 29dvh; } body:has(.cadran .rappel:not([hidden])) #decor { transform: translateY(46%); }
+.cadran .temps { font: 600 clamp(4.4rem, 22vw, 6rem)/.86 var(--titre); font-variant-numeric: tabular-nums; }
+/* ---------- Chacun son téléphone ---------- */
+.modes { display: grid; gap: 14px; }
+.mode { display: grid; grid-template-columns: 64px 1fr; gap: 6px 18px; align-items: center; text-align: left; padding: 20px 18px 22px; border-radius: 20px 26px 18px 29px; background: var(--champ); box-shadow: inset 0 0 0 2px var(--trait); }
+.mode:first-child { background: var(--action); color: var(--sur-action); box-shadow: none; }
+.mode b { font: 560 1.95rem/1 var(--titre); } .mode > span:last-child { grid-column: 2; font-size: 1.06rem; line-height: 1.3; }
+.tels { grid-row: span 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; } .tels i { width: 22px; height: 38px; border-radius: 5px 6px 4px 6px; background: currentColor; box-shadow: inset 0 0 0 3px currentColor, inset 0 0 0 20px var(--action); } .tels .ic { width: 52px; height: 52px; stroke-width: 1.7; } .mode:not(:first-child) .tels i { width: 30px; height: 52px; box-shadow: inset 0 0 0 3px currentColor, inset 0 0 0 30px var(--fond); }
+.qr { background: #fff; border-radius: 16px 20px 15px 22px; padding: 6px; width: 100%; max-width: 400px; margin: 0 auto; } .qr svg { display: block; width: 100%; height: auto; }
+.papier .qr { max-width: min(100%, 46dvh); }
+.code { font: 800 2.3rem/1 var(--corps); letter-spacing: .08em; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+label.bloc b { font-size: 1.14rem; font-weight: 800; }
+.table span.nm { display: block; min-height: 0; padding: 7px 0; } .table li.vide { display: flex; color: var(--doux); }
+.plus { border-top: 1px solid var(--trait); } .papier .plus { border: 0; }
+.accord { font-weight: 700; min-height: 56px; display: grid; place-items: center; border-radius: var(--decoupe); box-shadow: inset 0 0 0 2px var(--trait); padding: 6px 14px; } .bas .accord { font-size: 1.12rem; } .accord.oui { background: var(--action); color: var(--sur-action); box-shadow: none; }
+.attendre p { min-height: 0; }
+.vivants .absent { color: var(--doux); font-weight: 500; }
+.b[data-pret][aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--action); } .b small { font-weight: 500; font-size: 1rem; opacity: .9; }
+/* ---------- Le maître du jeu, et ce que voient les morts ---------- */
+.mj { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; padding: 10px 14px; border-radius: var(--decoupe-s); background: var(--champ); font-size: 1.16rem; line-height: 1.25; }
+.tableau { list-style: none; margin: 0; padding: 0; } .tableau li { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--trait); line-height: 1.2; }
+.tableau .med, .papier .tableau .med { width: 44px; height: 44px; } .tableau b { font-size: 1.14rem; font-weight: 800; } .tableau b .ic { width: 18px; height: 18px; vertical-align: -3px; } .tableau span:not(.med) { display: block; color: var(--doux); font-size: 1rem; }
+.tableau em { font-style: normal; font-weight: 700; font-size: 1rem; text-align: right; max-width: 9.5rem; } .tableau .mort { opacity: .55; } .tableau .mort b { text-decoration: line-through; }
+#souffleur { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; margin: 0 auto; max-width: 540px; max-height: 74dvh; overflow-y: auto; padding: 22px 20px calc(env(safe-area-inset-bottom) + 18px); display: grid; gap: 18px; background: var(--fond); border-top: 3px solid var(--action); animation: monte .24s cubic-bezier(.2, .8, .2, 1); } #souffleur p { font-size: 1.42rem; line-height: 1.36; font-weight: 700; }
+/* ---------- Mini-jeux du matin ---------- */
+.roue { position: relative; width: 100%; max-width: 400px; margin: auto; } .roue svg { width: 100%; display: block; } .roue g { transform-origin: 100px 100px; transition: transform 4.1s cubic-bezier(.13, .68, .12, 1); } .roue i { position: absolute; left: 50%; top: -14px; margin-left: -15px; border: 15px solid transparent; border-top: 28px solid var(--loup); border-bottom: 0; }
+.roue path { stroke: var(--fond); stroke-width: 1.5; } .roue .q0 { fill: #22392f; } .roue .q1 { fill: #efbd3c; } .roue .q2 { fill: #cf4b40; } .roue circle { fill: var(--fond); } .roue text { font: 560 11px var(--titre); fill: #fdf6e3; } .roue .q1 + text { fill: #1b1022; }
+.tirage { text-align: center; font: 560 2.1rem/1.1 var(--titre) !important; min-height: 2.4em; }
+.narre .regle { min-height: 0; font-size: 1.3rem; }
+.decompte { flex: 1; display: grid; place-items: center; font: 640 9rem/1 var(--titre); }
+.defi { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 1.3rem; font-weight: 700; } .defi .score { font: 640 5rem/1 var(--titre); font-variant-numeric: tabular-nums; }
+.cible-lune { width: 62vmin; height: 62vmin; max-width: 300px; max-height: 300px; border-radius: 50%; background: var(--lune); box-shadow: 0 0 0 22px var(--onde1), 0 0 0 48px var(--onde2); margin: 48px; } .rouge .cible-lune { background: var(--loup); }
+.battant { width: min(64vw, 260px); aspect-ratio: 3 / 4; border-radius: 130px 130px 12px 12px; background: repeating-linear-gradient(90deg, #6b4430 0 calc(20% - 2px), #4a2d1f calc(20% - 2px) 20%); box-shadow: 0 0 0 12px #3b241c; position: relative; } .battant i { position: absolute; right: 16%; top: 54%; width: 26px; height: 26px; border-radius: 50%; border: 6px solid var(--genet); } .battant.coup { animation: coup .12s; } @keyframes coup { 40% { transform: scale(.965) rotate(-.6deg); } }
+.grille { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 360px; } .grille .med { width: 100%; height: auto; aspect-ratio: 1; } .grille button.non { opacity: .25; } .compte .grille { display: flex; flex-wrap: wrap; justify-content: center; } .compte .grille > span { width: calc(20% - 8px); } .compte .grille .med circle, .intrus .grille .med circle { fill: var(--genet); }
+.grille.six { grid-template-columns: repeat(3, 1fr); max-width: none; gap: 14px; } .grille.six button { position: relative; padding: 10px; border-radius: var(--decoupe); box-shadow: inset 0 0 0 2px var(--trait); } .grille.six button[aria-pressed="true"] { box-shadow: inset 0 0 0 4px var(--action); } .grille.six b { position: absolute; right: 6px; top: 6px; min-width: 32px; height: 32px; border-radius: 16px; background: var(--action); color: var(--sur-action); font: 800 1.15rem/32px var(--corps); text-align: center; } .balle.tenue { background: var(--genet); } @media (min-height: 720px) and (max-width: 600px) { .grille.six { grid-template-columns: 1fr 1fr; } .grille.six button { padding: 14px 22px; } .grille.six .med { max-width: 124px; margin: auto; display: block; } }
+.reponses { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 340px; } .reponses button { min-height: 88px; font: 640 3rem/1 var(--titre); border-radius: var(--decoupe); box-shadow: inset 0 0 0 2px var(--trait); } .reponses .oui { background: var(--action); color: var(--sur-action); } .reponses .non { background: var(--loup); color: #fff; }
+.piste { position: relative; width: 100%; flex: 1; min-height: 340px; touch-action: none; } .balle { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; background: var(--lune); box-shadow: 0 0 0 12px var(--onde1); } .balle.tombee { background: var(--loup); }
+#lien { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translateX(-50%); width: max-content; max-width: 70vw; padding: 7px 14px; border-radius: var(--decoupe-s); background: var(--craie); color: var(--encre); font-weight: 700; font-size: 1rem; text-align: center; z-index: 9; pointer-events: none; }
+#lien:empty { display: none; } body[data-ciel="nuit"] #lien { background: #14141b; color: var(--doux); }
+.rappel { font-size: 1.16rem; font-weight: 700; line-height: 1.25; padding: 9px 14px; border-radius: var(--decoupe-s); background: var(--champ); max-width: 34ch; margin: 0 auto; }
+.avis { display: grid; gap: 3px; font-weight: 500; }
+.vivants { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-weight: 700; font-size: 1.12rem; }
+.vivants:has(> :nth-child(13)) { font-size: 1rem; gap: 1px 11px; }
+.vivants .mort { text-decoration: line-through; color: var(--doux); font-weight: 500; } .vivants svg.ic { width: 18px; height: 18px; vertical-align: -3px; }
+.barres { display: grid; gap: 9px; } .barres div { display: grid; grid-template-columns: minmax(6rem, 42%) 1fr 2rem; gap: 10px; align-items: center; font-weight: 700; font-size: 1.12rem; }
+.barres small { grid-column: 1 / -1; margin-top: -6px; font-size: 1rem; font-weight: 500; color: var(--doux); line-height: 1.2; }
+.barres span { overflow-wrap: anywhere; line-height: 1.1; } .barres i { height: 24px; background: var(--action); border-radius: 4px 8px 6px 9px; transform-origin: left; animation: pousse .7s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes pousse { from { transform: scaleX(0); } }
+.mortel { align-items: center; text-align: center; justify-content: center; gap: 12px; }
+.mortel h2 { font-size: clamp(3.4rem, 17vw, 5rem); } .mortel .carte { min-height: 230px; display: grid; justify-items: center; align-content: start; gap: 8px; opacity: 0; transform: rotateY(70deg); transition: opacity .3s, transform .5s cubic-bezier(.2, .7, .2, 1); }
+.mortel .carte.vue { opacity: 1; transform: none; } .mortel .med { width: 148px; height: 148px; } .mortel .carte b { font: 560 2.1rem/1 var(--titre); }
+.fin h2 { font-size: clamp(3rem, 14vw, 4.2rem); } .fin .gagnants { font-size: 1.24rem; font-weight: 700; }
+.fin li.j { display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--trait); line-height: 1.25; } .fin .med { width: 48px; height: 48px; } .fin li small { color: var(--doux); font-size: 1rem; font-weight: 500; } .fin li.g b::after { content: ' ★'; color: var(--genet-sombre); }
+.soiree { display: grid; gap: 4px; } .soiree h3 { font-size: 1.7rem; } .plus1 { font-weight: 800; color: var(--doux); } .puces.centre { justify-content: center; gap: 6px; } .puces.centre .puce { padding: 0 12px; font-size: 1rem; } .attendre .bas p { margin: 0 auto; }
+.recit { display: grid; gap: 4px; } .recit h3 { font-size: 1.5rem; padding-top: 12px; } .recit p { padding-left: 12px; border-left: 3px solid var(--trait); }
+details summary { min-height: 48px; display: flex; align-items: center; font-weight: 800; font-size: 1.16rem; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 3px; } details summary::-webkit-details-marker { display: none; }
+
+/* ---------- Légende, feuilles, avis ---------- */
+#legende { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 84px); margin: 0 auto; max-width: 540px; padding: 0 26px; text-align: center; font-size: 1.12rem; line-height: 1.34; color: var(--texte); pointer-events: none; text-wrap: balance; z-index: 1; }
+#legende:empty { display: none; }
+body[data-ciel="nuit"] #legende { color: var(--doux); }
+#feuille { position: fixed; inset: 0; z-index: 10; background: rgba(8, 3, 12, .62); display: flex; align-items: flex-end; justify-content: center; }
+.papier { width: 100%; max-width: 540px; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; background: #3b2146; color: var(--craie); --texte: var(--craie); --doux: #d6c0d2; --trait: rgba(247, 236, 227, .2); --action: var(--genet); --sur-action: #2a1530; --champ: rgba(255, 255, 255, .08); --fond: #3b2146; border-radius: 22px 26px 0 0; padding: 24px 20px calc(env(safe-area-inset-bottom) + 20px); display: grid; gap: 14px; animation: monte .28s cubic-bezier(.2, .8, .2, 1); }
+body[data-ciel="nuit"] .papier { background: #0d0d13; --texte: #a9b3c9; color: #a9b3c9; --doux: #6f7890; --action: #5d6d92; --sur-action: #fff; --fond: #0d0d13; }
+body[data-theme="clair"]:not([data-ciel="nuit"]) .papier { background: #faf4fb; color: #2b1536; --texte: #2b1536; --doux: #675070; --trait: rgba(43, 21, 54, .2); --action: #4a2461; --sur-action: #fdf3e2; --champ: rgba(74, 36, 97, .08); --fond: #faf4fb; }
+body[data-theme="nuit"]:not([data-ciel="nuit"]) .papier { background: #251530; --fond: #251530; }
+body[data-theme="clair"]:not([data-ciel="nuit"], [data-ciel="jour"]) .narre .passer { color: #fdf3e2; background: rgba(30, 14, 40, .72); }
+body[data-theme="clair"] .rappel { background: rgba(255, 255, 255, .6); }
+#bulle { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; z-index: 12; width: min(300px, calc(100vw - 24px)); padding: 15px 16px 14px; display: grid; gap: 12px; background: var(--craie); color: var(--encre); --texte: var(--encre); --action: #4a2461; --sur-action: #fdf3e2; --trait: rgba(27, 16, 34, .28); border-radius: 20px 8px 19px 22px; opacity: 0; transform: translateY(-14px) scale(.96); transform-origin: top right; transition: opacity .22s, transform .28s cubic-bezier(.2, .8, .2, 1); font-size: 1.05rem; line-height: 1.3; }
+#bulle.vu { opacity: 1; transform: none; } #bulle b { display: block; font-size: 1.14rem; line-height: 1.2; } #bulle div { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; } #bulle .b { padding: 8px 10px; }
+@keyframes monte { from { transform: translateY(40px); opacity: 0; } }
+.papier h2 { font-size: 2.3rem; } .papier .med { width: 104px; height: 104px; } .papier .grand { font-size: 1.16rem; }
+.fiche { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; }
+#avis { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translate(-50%, 20px); max-width: 88vw; background: var(--craie); color: var(--encre); font-weight: 700; padding: 12px 18px; border-radius: var(--decoupe-s); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 20; text-align: center; }
+#avis.vu { opacity: 1; transform: translate(-50%, 0); }
+.charge { height: 12px; border-radius: 6px; background: var(--champ); overflow: hidden; } .charge i { display: block; height: 100%; width: 0; background: var(--genet); transition: width .2s; }
+.texte-long { display: grid; gap: 14px; font-size: 1.14rem; } .texte-long p { padding: 2px 0 2px 14px; border-left: 3px solid var(--trait); transition: border-color .2s; } .texte-long p.lu { border-color: var(--genet); }
+.lignes { display: grid; } .lignes > div { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--trait); font-size: 1.12rem; } .lignes b { font-variant-numeric: tabular-nums; }
+
+@media (max-height: 740px) {
+  .tour { gap: 8px; margin-top: -8px; } .tour h2 { font-size: clamp(2.3rem, 10vw, 2.9rem); } .tour > p { font-size: 1rem; line-height: 1.25; } .attente .note { font-size: 1.08rem; } .fenetre { height: clamp(230px, calc(100dvh - 312px), 452px); }
+  .dedans { gap: 5px; padding: 10px 12px; } .dedans h3 { font-size: 2.1rem; } .dedans p { font-size: 1.04rem; line-height: 1.2; }
+}
+@media (max-height: 700px) { .bas.choix { position: static; } #decor { transform: translateY(18%); } }
+@media (max-height: 640px) {
+  body[data-lune="centre"] #lune { --d: min(38vmin, 24dvh); --y: 25dvh; } .narre { padding-top: 35dvh; } body[data-lune="monte"] #lune { --d: 88px; --y: 84px; } body[data-lune="monte"] .narre { padding-top: 21dvh; } .cadran { padding-top: 25dvh; } body[data-lune="monte"] .cadran { padding-top: 21dvh; } .accueil h1 { font-size: 3.6rem; } .dedans .med { display: none; } .tour h2 { font-size: 1.95rem; }
+  body[data-lune="tenue"] .passe { padding-top: 40dvh; } body[data-lune="centre"]:has(.cadran) #lune { --d: 90px; --y: 80px; } .cadran .temps { font-size: 3.6rem; }
+}
+@media (max-width: 350px) { .portes .rang { grid-template-columns: repeat(2, 1fr); } .table li { grid-template-columns: 34px 22px 1fr 44px 44px; } .table .nm { font-size: 1.1rem; } }
+@media (min-width: 700px) { #vue { padding-left: 28px; padding-right: 28px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } .o1, .o2, .o3 { --v: 0 !important; } }
+
+/* Le jeu se tient debout : à plat, le téléphone demande qu'on le redresse. */
+#couche { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) { #couche { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--fond); color: var(--texte); font: 560 2.4rem/1.1 var(--titre); text-align: center; padding: 20px; } }
