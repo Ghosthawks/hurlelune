@@ -167,7 +167,9 @@ export class Jeu {
     if (!suite || !suite.length) return true;
     if (this.mjSeul) suite = suite.map(d => (typeof d === 'string' && LIGNES['mj_' + d] ? 'mj_' + d : d));
     this.dernierDit = suite; if (this.lecture) return this.faireLire(suite, jeton, surMot);
-    const ok = await this.son.dire(suite, { noms: this.cfg.noms, texte: (t, m) => { if (jeton !== this.jeton) return; this.legende(t); if (surMot) surMot(t, m); } });
+    const annonce = this.annonce = { jeton }; let ok;
+    do { annonce.encore = false; ok = await this.son.dire(suite, { noms: this.cfg.noms, texte: (t, m) => { if (jeton !== this.jeton) return; this.legende(t); if (surMot) surMot(t, m); } }); } while (!ok && annonce.encore && jeton === this.jeton && this.annonce === annonce);
+    if (this.annonce === annonce) this.annonce = null;
     if (jeton === this.jeton) this.legende('');
     return ok && jeton === this.jeton;
   }
@@ -655,6 +657,7 @@ export class Jeu {
   redire() {
     const s = this.etape.value;
     if (['voix', 'mort', 'leurre', 'dodo', 'scores', 'passe'].includes(s.k)) return this.montrer();
+    if (this.annonce && this.annonce.jeton === this.jeton) { this.annonce.encore = true; return this.son.taire(); }   // l'annonce n'est pas finie : elle reprend du début, et la suite (chronomètre, boutons) l'attend toujours
     const d = this.dernierDit; if (d) this.dire(d, this.jeton);   // débat, vote, choix : on répète sans toucher au temps
   }
   relire() {

@@ -209,7 +209,7 @@ export class JeuHote extends JeuPartage {
 
   // ---------- Réponses ----------
   montrer() {
-    clearTimeout(this.accord); finAlerte(); Object.assign(this, { touchesDe: {}, signes: {}, bulletins: {}, accordTrouve: null, debatVu: null, clos: false, avisDits: this.etape.value.k === 'debat' && !this.etape.value.dit ? this.avisDits : [], phase: 0, depart: 0, scoresDefi: {}, essai: null }); this.prets.clear();
+    clearTimeout(this.accord); finAlerte(); Object.assign(this, { touchesDe: {}, signes: {}, bulletins: {}, accordTrouve: null, debatVu: null, clos: false, cloture: false, avisDits: this.etape.value.k === 'debat' && !this.etape.value.dit ? this.avisDits : [], phase: 0, depart: 0, scoresDefi: {}, essai: null }); this.prets.clear();
     super.montrer(); this.diffuser(); this.animer(); if (this.etape.value.k !== 'voix') this.premiereVue = true;
   }
   repondre(x, jeton) {
@@ -233,7 +233,10 @@ export class JeuHote extends JeuPartage {
     if (x.id !== this.idScene) return;
     if (s.k === 'scrutin') {
       if (!s.votants.includes(i) || !Array.isArray(x.r)) return; const r = x.r.filter(v => s.de.includes(v) && (s.soi || v !== i)).slice(0, 1);
-      if (touche) this.touchesDe[i] = r; else if (x.t === 'rep') this.voter(i, r); return;
+      if (touche) this.touchesDe[i] = r; else if (x.t === 'rep') {
+        const deja = this.bulletins[i];   // chaque téléphone renvoie son vote tant que la scène dure : un bulletin déjà reçu ne relance pas la clôture
+        if (deja && deja.length === r.length && deja[0] === r[0]) { delete this.touchesDe[i]; if (!this.cloture) this.compterVotes(); } else this.voter(i, r);
+      } return;
     }
     if (s.k === 'debat') { if (x.t === 'pret' && this.lien.table()[i].vivant) { if (x.r) this.prets.add(i); else this.prets.delete(i); this.voirPrets(); } else if (x.t === 'rasoir' && s.lame === i) super.repondre(s.secs ? `barbier:${this.debatVu ? this.debatVu.reste : s.secs}` : 'barbier', this.jeton); return; }
     if (x.t !== 'rep') return;
@@ -319,7 +322,7 @@ export class JeuHote extends JeuPartage {
   attenteVotes() { const n = this.votesAttendus().length; return n ? `On attend encore ${n} vote${n > 1 ? 's' : ''}.` : 'Tout le monde a voté.'; }
   monVote() { const s = this.etape.value; this.ecranVote({ ...s, de: s.de.filter(x => s.soi || x !== this.moi) }, this.jeton, { peut: s.votants.includes(this.moi), choix: this.bulletins[this.moi], attente: this.attenteVotes(), voter: l => this.voter(this.moi, l) }); }
   voter(i, l) { if (this.clos) return; this.bulletins[i] = l; delete this.touchesDe[i]; if (i === this.moi) this.monVote(); else this.progres(); this.diffuser(); this.compteurs(); this.compterVotes(); }
-  compterVotes() { clearTimeout(this.accord); if (!this.clos && !this.votesAttendus().length && Object.keys(this.bulletins).length) this.accord = setTimeout(() => { if (!this.votesAttendus().length && !this.enPause) this.depouiller(); }, 1200); }
+  compterVotes() { clearTimeout(this.accord); this.cloture = false; if (!this.clos && !this.votesAttendus().length && Object.keys(this.bulletins).length) { this.cloture = true; this.accord = setTimeout(() => { this.cloture = false; if (!this.votesAttendus().length && !this.enPause) this.depouiller(); }, 1200); } }
   async depouiller() {
     const s = this.etape.value; if (this.clos || s.k !== 'scrutin') return; this.clos = true; const r = {};
     for (const i of s.votants) { const l = this.bulletins[i] || this.touchesDe[i]; if (l) r[i] = l.slice(); }   // un nom touché sans valider compte quand même
