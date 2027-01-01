@@ -13,11 +13,12 @@
 <body>
 <i aria-hidden="true"></i><p id="t" role="status">Ouverture…</p>
 <script>
+addEventListener('hashchange', () => location.reload());   // le lien complet collé dans un onglet déjà ouvert
 (async () => {
   const dire = x => { document.body.className = 'non'; document.getElementById('t').textContent = x; }, PRIVE = 'Cette page est privée. Ouvre-la avec le lien complet.';
   try {
     const h = new URLSearchParams(location.hash.slice(1)), dans = h.get('k'), salle = h.get('r');
-    if (!('serviceWorker' in navigator) || !window.caches || !window.crypto || !crypto.subtle) return dire('Ce navigateur ne peut pas ouvrir la version de test. Essaie avec Chrome, sans navigation privée.');
+    if (!('serviceWorker' in navigator) || !window.caches || !window.crypto || !crypto.subtle) return dire(`Ici, la version de test ne peut pas s’ouvrir. Copie le lien et ouvre-le dans ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'Chrome'}, sans navigation privée.`);
     const coffre = await caches.open('hurlelune3-cle'), garde = await coffre.match('cle'), k = dans || (garde && await garde.text()); if (!k) return dire(PRIVE);
     // La clé ouvre-t-elle vraiment le coffre ?
     try { const o = new Uint8Array(await (await fetch('d/index', { cache: 'no-cache' })).arrayBuffer()), c = await crypto.subtle.importKey('raw', Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)), 'AES-GCM', false, ['decrypt']); await crypto.subtle.decrypt({ name: 'AES-GCM', iv: o.subarray(0, 12) }, c, o.subarray(12)); }
