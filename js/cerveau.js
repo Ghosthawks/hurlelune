@@ -5,7 +5,7 @@ export const NOMS_IA = ['Gaspard', 'Ursule', 'Hector', 'Clotilde', 'Basile', 'C�
 const au = l => l[Math.floor(Math.random() * l.length)], melange = l => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const flair = (i, j, g) => { let h = (i + 1) * 7349 + (j + 1) * 9151 + (g % 65521) * 31; h = (h ^ (h >>> 7)) * 2654435761 >>> 0; return (h % 1000) / 1000; };   // une première impression, la même toute la partie
 
-const CHERCHE = new Set(['voyante', 'detective', 'renard', 'confesseur', 'fouine', 'veilleur', 'devin', 'medium']), AIDE = new Set(['protecteur', 'aubergiste', 'marionnettiste', 'rebouteux', 'enfant']), MORD = new Set(['loup', 'vorace', 'solitaire', 'assassin', 'enrage']);
+const CHERCHE = new Set(['voyante', 'medecin', 'detective', 'renard', 'confesseur', 'fouine', 'veilleur', 'devin', 'medium']), AIDE = new Set(['protecteur', 'aubergiste', 'marionnettiste', 'rebouteux', 'enfant']), MORD = new Set(['loup', 'vorace', 'solitaire', 'assassin', 'enrage']);
 
 // Ce que le joueur i a vu, lu et entendu depuis le début de la partie.
 export function memoire(jeu, i) {
@@ -20,6 +20,7 @@ export function memoire(jeu, i) {
     else if (s.role === 'soeur' || s.role === 'frere') l.forEach(x => sur.set(x, false));
     else if (s.role === 'renard') l.forEach(x => (/Aucun/.test(s.titre) ? sur.set(x, false) : douter(x, 1.4)));
     else if (s.role === 'petite') l.forEach(x => douter(x, 1.4));
+    else if (s.role === 'medecin') l.forEach(x => (s.mordu ? sur.set(x, true) : douter(x, -.3)));
     else if (s.role === 'detective' && l.length === 2) { const [a, b] = l; if (sur.has(a)) sur.set(b, /Même/.test(s.titre) === sur.get(a)); else if (sur.has(b)) sur.set(a, /Même/.test(s.titre) === sur.get(b)); }
   };
   let urne = null;

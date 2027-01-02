@@ -2,7 +2,7 @@
 // Textes originaux. Aucun prénom ni aucun nom de rôle : personne ne doit croire qu'on l'appelle.
 export const CONTES = [
   { titre: 'Le puits', l: [
-    "On raconte qu'à Hurlelune, il y avait un puits qui répondait quand on lui parlait.",
+    "On raconte qu'au village, il y avait un puits qui répondait quand on lui parlait.",
     "Les enfants y criaient leur nom, et le puits le répétait, un peu plus grave.",
     "Un soir d'hiver, la fille du meunier se pencha au bord, et ne cria rien du tout.",
     "Le puits, lui, dit son nom quand même.",
@@ -25,7 +25,7 @@ export const CONTES = [
     "Les curieux veillèrent, pour voir ce qui se passait pendant la treizième heure.",
     "Au matin, ils avaient tous la même histoire : ils s'étaient endormis juste avant.",
     "Seul un chat, assis sur le clocher, avait l'air de savoir quelque chose.",
-    "Depuis, à Hurlelune, on ne dit plus bonne nuit. On dit : à tout à l'heure.",
+    "Depuis, au village, on ne dit plus bonne nuit. On dit : à tout à l'heure.",
     "Et l'on pose toujours un bol de lait au pied du clocher.",
     "Le matin, le bol est vide, et l'horloge est à l'heure.",
   ] },
@@ -40,7 +40,7 @@ export const CONTES = [
     "On courut après la charrette, mais elle ne laissait pas de traces.",
     "Un seul avait refusé de vendre : le vieux berger, qui trouvait la sienne trop jolie.",
     "Il la prêta à tout le village, une heure chacun, le temps de se réchauffer.",
-    "Depuis, à Hurlelune, les ombres ne ressemblent pas toujours à leur propriétaire.",
+    "Depuis, au village, les ombres ne ressemblent pas toujours à leur propriétaire.",
     "Regarde bien la tienne, la prochaine fois qu'on allumera la lampe.",
   ] },
   { titre: 'La deuxième assiette', l: [
@@ -58,7 +58,7 @@ export const CONTES = [
     "La chandelle brûle encore. On dit que la soupe est bien meilleure.",
   ] },
   { titre: 'Le bal des épouvantails', l: [
-    "Cette année-là, les oiseaux n'avaient plus peur des épouvantails de Hurlelune.",
+    "Cette année-là, les oiseaux n'avaient plus peur des épouvantails du village.",
     "Ils se posaient sur leurs bras, et leur racontaient les nouvelles.",
     "Le fermier, furieux, planta un épouvantail plus grand, avec un vrai manteau.",
     "Le lendemain, le manteau était boutonné jusqu'en haut. Le fermier n'y était pour rien.",
@@ -72,7 +72,7 @@ export const CONTES = [
     "Au matin, les souliers sont usés. Et la récolte n'a jamais été aussi belle.",
   ] },
   { titre: 'La porte de laine', l: [
-    "La vieille tisserande de Hurlelune travaillait la nuit, les mains dans le noir.",
+    "La vieille tisserande du village travaillait la nuit, les mains dans le noir.",
     "Elle disait que la laine se souvient mieux quand on ne la regarde pas.",
     "Dans ses couvertures, on trouvait parfois un dessin qu'elle n'avait pas voulu.",
     "Une barque, la veille d'un orage. Un berceau, neuf mois avant tout le monde.",
@@ -86,7 +86,7 @@ export const CONTES = [
     "Et quand on lui demande où mène la porte, elle répond : chez lui, j'espère.",
   ] },
   { titre: 'La rivière qui remonte', l: [
-    "Sous le vieux pont, la rivière de Hurlelune coule dans les deux sens.",
+    "Sous le vieux pont, la rivière du village coule dans les deux sens.",
     "Le jour, elle descend vers la mer, comme toutes les rivières bien élevées.",
     "La nuit, elle remonte, et rapporte ce qu'on a perdu.",
     "Des bagues, des clés, une chaussure gauche, une lettre jamais envoyée.",
@@ -100,7 +100,7 @@ export const CONTES = [
     "Si tu as perdu quelque chose, va donc voir. Mais demande poliment.",
   ] },
   { titre: 'Une lettre pour la lune', l: [
-    "Le facteur de Hurlelune reçut un jour une lettre adressée à la lune.",
+    "Le facteur du village reçut un jour une lettre adressée à la lune.",
     "Pas de rue, pas de numéro. Mais le timbre était bon.",
     "C'était un homme sérieux. Une lettre timbrée, ça se distribue.",
     "Il monta sur la colline, puis sur l'arbre, puis sur la dernière branche.",
@@ -114,7 +114,7 @@ export const CONTES = [
     "Depuis, les soirs de pleine lune, on laisse les volets ouverts.",
   ] },
   { titre: 'Le banc du brouillard', l: [
-    "Le brouillard de Hurlelune n'est pas comme les autres. Il a ses habitudes.",
+    "Le brouillard du village n'est pas comme les autres. Il a ses habitudes.",
     "Il arrive à cinq heures, fait le tour de la place, et s'assoit sur le banc.",
     "Les vieux le saluent. Les jeunes lui passent à travers, ce qui est mal élevé.",
     "Un hiver, il ne vint pas. On y voyait clair, et c'était insupportable.",
@@ -184,7 +184,7 @@ export const CONTES = [
     "Si tu en trouves une, ne cherche pas ce qu'elle ouvre. Demande-toi ce que tu fermes.",
   ] },
   { titre: "L'écho en retard", l: [
-    "Dans la carrière de Hurlelune, l'écho répond, mais il a toujours un jour de retard.",
+    "Dans la carrière du village, l'écho répond, mais il a toujours un jour de retard.",
     "On y crie bonjour le lundi, et bonjour revient le mardi, un peu enroué.",
     "Les bergers s'en servent pour se laisser des messages. C'est gratuit, et rien ne se perd.",
     "Un soir, un homme très en colère y cria des choses qu'on ne dit pas.",
@@ -212,7 +212,7 @@ export const CONTES = [
     "On sait seulement qu'il aime le miel, et qu'il ne finit jamais sa croûte.",
   ] },
   { titre: 'Le parapluie têtu', l: [
-    "Il pleut si souvent à Hurlelune que les parapluies y prennent des habitudes.",
+    "Il pleut si souvent au village que les parapluies y prennent des habitudes.",
     "Ils rentrent seuls à la maison, secouent leurs gouttes, et se mettent dans un coin.",
     "Un jour, un parapluie noir arriva sans personne dessous, et choisit une maison.",
     "C'était celle d'un vieil homme qui ne sortait plus.",
@@ -227,7 +227,7 @@ export const CONTES = [
   ] },
   // Les contes de fête : seulement les soirs où le village est décoré.
   { titre: 'La dernière minute', fete: 'an', l: [
-    "À Hurlelune, la dernière minute de l'année appartient à tout le monde.",
+    "Au village, la dernière minute de l'année appartient à tout le monde.",
     "On la garde dans une boîte, chez l'horloger, et on l'ouvre au douzième coup.",
     "Une année, la boîte était vide. Quelqu'un s'était servi.",
     "On chercha partout, sous les lits, dans les bottes, au fond des marmites.",
@@ -241,7 +241,7 @@ export const CONTES = [
     "C'est pour laisser le temps à ceux qui en ont encore besoin.",
   ] },
   { titre: 'La lanterne', fete: 'halloween', l: [
-    "Une fois l'an, à Hurlelune, on pose une lanterne sur chaque fenêtre.",
+    "Une fois l'an, au village, on pose une lanterne sur chaque fenêtre.",
     "Ce n'est pas pour éclairer la route. C'est pour que les morts reconnaissent leur maison.",
     "Un automne, un petit garçon oublia d'allumer la sienne.",
     "Vers minuit, on frappa trois coups, très poliment.",
@@ -255,7 +255,7 @@ export const CONTES = [
     "L'automne d'après, on a frappé trois coups chez les voisins, très poliment.",
   ] },
   { titre: 'La neige sans traces', fete: 'noel', l: [
-    "La neige de Hurlelune garde tout, les pas, les pattes, et les secrets.",
+    "La neige du village garde tout, les pas, les pattes, et les secrets.",
     "Alors, une nuit de décembre, on s'étonna d'une place toute lisse.",
     "Devant chaque porte, il y avait un paquet. Autour, pas une seule trace.",
     "Le cantonnier fit le tour du village, une lampe à la main.",
@@ -269,7 +269,7 @@ export const CONTES = [
     "On laisse seulement une lampe allumée, et l'on attend.",
   ] },
   { titre: 'Le facteur aux parfums', fete: 'amour', l: [
-    "Il y avait, à Hurlelune, un facteur qui ne savait pas lire.",
+    "Il y avait, au village, un facteur qui ne savait pas lire.",
     "Il portait les lettres au parfum, et ne se trompait jamais.",
     "Un matin de février, il en trouva une qui ne sentait rien du tout.",
     "Il fit chaque maison, et la posa contre chaque porte, pour voir.",

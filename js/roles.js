@@ -129,6 +129,11 @@ export const ROLES = {
     court: 'Compare deux joueurs chaque nuit.',
     texte: "Chaque nuit, tu choisis deux joueurs, et tu apprends s'ils sont dans le même camp.",
   },
+  medecin: {
+    nom: 'Médecin', art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, fam: 'savoir',
+    court: 'Sent qui a été contaminé.',
+    texte: "Chaque nuit, tu auscultes un joueur, et tu apprends s'il a été contaminé. Un joueur contaminé garde sa carte, mais il joue avec les loups.",
+  },
   medium: {
     nom: 'Médium', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'savoir',
     court: 'Pose des questions aux morts.',
@@ -276,7 +281,7 @@ export const ROLES = {
 
   solitaire: {
     nom: 'Loup solitaire', art: 'le', camp: 'solo', loup: 1, poids: -5, max: 1,
-    court: 'Chasse avec la meute, mais veut gagner seul.',
+    court: 'Le loup blanc : chasse avec la meute, mais veut gagner seul.', aussi: 'Loup blanc',
     texte: "Tu chasses avec la meute, mais tu veux être le dernier vivant. Une nuit sur deux, tu peux dévorer un autre loup.",
   },
   flute: {
@@ -368,7 +373,7 @@ function assembler(n, nbLoups, suite, speciaux, style) {
   const maxSpe = style === 'chaos' ? n : Math.max(2, Math.round(n * (style === 'premiere' ? 0.3 : 0.5)));
   let nbSpe = 0;
   for (const id of suite) {
-    if (id === 'chaperon' && !compo.chasseur) continue;
+    if ((id === 'chaperon' && !compo.chasseur) || (id === 'medecin' && !compo.enrage && !compo.maudit)) continue;
     if (id === 'assassin' && n < 9) continue;
     if (MENACES.includes(id) && menaces >= (n < 14 ? 1 : 2)) continue;
     const q = ROLES[id].pas || 1;
@@ -394,6 +399,7 @@ export function composer(n, style = 'classique', alea = Math.random) {
     suite = m(ORDRE.filter(r => ROLES[r].camp !== 'loups' && !ROLES[r].loup && r !== 'villageois'));
     const a = suite.indexOf('chaperon'), b = suite.indexOf('chasseur');   // le Chaperon rouge vient toujours après le Chasseur
     if (a < b) { suite.splice(b + 1, 0, 'chaperon'); suite.splice(a, 1); }
+    const c = suite.indexOf('medecin'), d = suite.indexOf('maudit'); if (c < d) { suite.splice(d + 1, 0, 'medecin'); suite.splice(c, 1); }   // et le Médecin après le Maudit
     speciaux = m(['enrage', 'solitaire', 'vorace', 'chienloup', 'louveteau', 'devin', 'louve', 'traitre']);
   }
   let mieux = null, ecart = Infinity;
@@ -413,6 +419,7 @@ export function verifier(compo, n) {
   if (total < besoin) pb.push(`Il manque ${besoin - total} carte${besoin - total > 1 ? 's' : ''}.`);
   if (total > besoin) pb.push(`Il y a ${total - besoin} carte${total - besoin > 1 ? 's' : ''} en trop.`);
   if (compo.chaperon && !compo.chasseur) pb.push('Le Chaperon rouge a besoin du Chasseur.');
+  if (compo.medecin && !compo.enrage && !compo.maudit) pb.push('Le Médecin a besoin du Maudit ou du Loup enragé : sans eux, personne n’est contaminé.');
   const meute = loups + (compo.traitre || 0), proies = 1 + (compo.vorace || 0);   // la 1re nuit coûte une ou deux vies
   if (!loups) pb.push('Ajoute au moins un loup.');
   else if (meute * 2 >= n - proies) pb.push('Trop de loups : ils gagneraient dès la première nuit.');

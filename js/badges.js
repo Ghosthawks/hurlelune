@@ -1,27 +1,9 @@
 // Les badges de fin de partie, et les statistiques de chacun. Tout se calcule sur ce qui s'est vraiment passé.
-import { ICONES } from './icones.js';
 import { ROLES } from './roles.js';
 import { esc } from './outils.js';
 
-export const BADGES = {
-  solo: { nom: 'Seul contre tous', txt: 'Gagner sans personne à ses côtés.', icone: 'trophy', c: 'solo' },
-  coeur: { nom: 'Grand amour', txt: 'Finir la partie en vie, tous les deux.', icone: 'linked-rings', c: 'solo' },
-  gachette: { nom: 'Fine gâchette', txt: 'Abattre un loup d’une balle ou d’un coup de rasoir.', icone: 'musket' },
-  sauveur: { nom: 'Ange gardien', txt: 'Sauver quelqu’un des loups.', icone: 'health-potion' },
-  menteur: { nom: 'Meilleur menteur', txt: 'Gagner avec les loups, sans se faire prendre.', icone: 'domino-mask', c: 'loups' },
-  meute: { nom: 'Meute soudée', txt: 'Gagner sans perdre un seul loup.', icone: 'wolf-howl', c: 'loups' },
-  saboteur: { nom: 'Saboteur', txt: 'Être un loup, et faire rater le mini-jeu du village.', icone: 'spy', c: 'loups' },
-  oeil: { nom: 'Troisième œil', txt: 'Voir la carte d’un loup pendant la nuit.', icone: 'third-eye' },
-  flair: { nom: 'Fin limier', txt: 'Avoir les soupçons de la nuit les plus justes.', icone: 'magnifying-glass' },
-  juste: { nom: 'Dans le mille', txt: 'Voter contre les loups plus souvent que les autres.', icone: 'bullseye' },
-  miracule: { nom: 'Miraculé', txt: 'Être attaqué la nuit, et finir la partie debout.', icone: 'heart-wings' },
-  chef: { nom: 'Grand capitaine', txt: 'Être encore capitaine quand le village gagne.', icone: 'imperial-crown' },
-  jeux: { nom: 'As des mini-jeux', txt: 'Réussir le plus de mini-jeux du matin.', icone: 'podium' },
-  debout: { nom: 'Dernier debout', txt: 'Être le seul villageois encore en vie.', icone: 'flying-flag' },
-  discret: { nom: 'Passe-muraille', txt: 'Survivre sans une seule voix contre soi.', icone: 'invisible' },
-  innocent: { nom: 'Erreur judiciaire', txt: 'Être condamné par le village, et innocent.', icone: 'injustice', c: 'perdu' },
-  premier: { nom: 'Parti trop tôt', txt: 'Être le premier éliminé.', icone: 'ghost', c: 'perdu' },
-};
+import { BADGES, medaille, nomBadge } from './collection.js';
+export { BADGES };
 export const meilleurFlair = (s, robots = []) => s.joueurs.filter(j => j.flair && j.flair[0] && !robots.includes(j.i)).sort((a, b) => b.flair[0] / b.flair[1] - a.flair[0] / a.flair[1] || b.flair[0] - a.flair[0])[0] || null;
 
 // Qui reçoit quoi : { numéro du joueur : [badges] }. Deux au plus par personne ; les badges de consolation vont à ceux qui n'ont rien d'autre.
@@ -47,19 +29,24 @@ export function attribuer(s, robots = [], plus = {}) {
   for (const j of H) if (j.vivant && !j.loup && s.nuits > 1 && st(j).voix === 0 && s.votes) donner(j, 'discret', 1);
   for (const j of H) if (j.fin && ['vote', 'bouc'].includes(j.fin.cause) && !j.loup && j.camp === 'village') donner(j, 'innocent', 1);
   const morts = s.joueurs.filter(j => j.fin && j.fin.cause !== 'depart').sort((x, y) => x.fin.n - y.fin.n || (x.fin.m === 'jour') - (y.fin.m === 'jour')), t = morts[0]; if (t && !robots.includes(t.i) && (!morts[1] || morts[1].fin.n !== t.fin.n || morts[1].fin.m !== t.fin.m)) donner(t, 'premier', 1);
+  // Personne ne repart les mains vides : du plus rare au plus simple, jusqu'à ce que chacun ait le sien.
+  const cause = j => (j.fin ? j.fin.cause : ''), plusVise = premiers(H.filter(j => st(j).voix > 1), j => st(j).voix), electeurs = premiers(H.filter(j => st(j).votes > 1), j => st(j).votes);
+  for (const j of H) {
+    if (j.contrat) donner(j, 'contrat'); if (cause(j) === 'chagrin') donner(j, 'veuf'); if (['feu', 'exorcisme'].includes(cause(j))) donner(j, 'cuit'); if (cause(j) === 'balle') donner(j, 'balle'); if (['rasoir', 'barbier'].includes(cause(j))) donner(j, 'rase');
+    if (j.loup && ['vote', 'bouc'].includes(cause(j))) donner(j, 'demasque', 1); if (v.has(j.i) && !j.vivant) donner(j, 'posthume', 1); if (j.role !== j.carte || j.infecte) donner(j, 'girouette', 1); if (j.charme) donner(j, 'envoute', 1);
+  }
+  for (const [l, id] of [[plusVise.length < 3 ? plusVise : [], 'aimant'], [H.filter(j => st(j).votes > 1 && !st(j).justes && !j.loup), 'myope'], [H.filter(j => j.amour !== null && j.amour !== undefined), 'foudre'], [H.filter(j => cause(j) === 'loups'), 'croque'], [H.filter(j => v.has(j.i) && j.role === 'villageois'), 'paysan'],
+    [s.nuits > 4 ? H.filter(j => j.vivant) : [], 'marathon'], [s.nuits < 3 ? H.filter(j => v.has(j.i)) : [], 'eclair'], [electeurs.length < 4 ? electeurs : [], 'electeur'], [H.filter(j => j.vivant), 'survivant'], [H.filter(j => v.has(j.i)), 'equipe'], [H, 'joueur']]) for (const j of l) donner(j, id, 1);
   return r;
 }
 
-// ---------- Le cachet ----------
-// Un bord dentelé, une couronne de hachures, et le signe du badge.
-const DENTS = (() => { let d = ''; const n = 44; for (let k = 0; k < n * 2; k++) { const a = (k / (n * 2)) * Math.PI * 2, r = k % 2 ? 54.5 : 58.5; d += `${k ? 'L' : 'M'}${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`; } return d + 'Z'; })();
-export const sceau = (id, i = 0) => { const b = BADGES[id]; return b ? `<span class="sceau ${b.c || ''}" style="--i:${i}" aria-hidden="true"><svg viewBox="0 0 120 120"><path class="cire" d="${DENTS}"/><circle class="bord" cx="60" cy="60" r="50.5"/><circle class="hachure" cx="60" cy="60" r="46"/><circle class="bord" cx="60" cy="60" r="41.5"/><g transform="translate(32 32) scale(.1094)">${ICONES[b.icone]}</g></svg></span>` : ''; };
 // Tous les badges d'une partie, à la suite : [{ i, nom, id }]
 export const listeBadges = (s, badges) => Object.keys(BADGES).flatMap(id => s.joueurs.filter(j => (badges[j.i] || []).includes(id)).map(j => ({ i: j.i, nom: j.nom, id })));
-export const vitrine = l => `<section class="badges"><h3>Les badges de la partie</h3><ul class="vitrine">${l.map(x => `<li data-badge="${x.id}">${sceau(x.id)}<b>${esc(BADGES[x.id].nom)}</b><span>${esc(x.nom)}</span></li>`).join('')}</ul></section>`;
+// Un joueur sur son téléphone voit d'abord les siens.
+export const vitrine = (tous, moi) => { const l = moi >= 0 ? [...tous.filter(x => x.i === moi), ...tous.filter(x => x.i !== moi)] : tous; return `<section class="badges"><h3>Les badges de la partie</h3><ul class="vitrine">${l.map(x => `<li data-badge="${x.id}"${x.i === moi ? ' class="mien"' : ''}>${medaille(x.id)}<b>${nomBadge(x.id)}</b><span>${esc(x.nom)}</span></li>`).join('')}</ul></section>`; };
 
-// Ce que dit le narrateur : une phrase par badge, puis les prénoms. Sept badges au plus, pour ne pas retenir la table : les six plus beaux, et le dernier pour rire.
-export const annonces = l => { const t = [...new Set(l.map(x => x.id))], ids = t.length > 7 ? [...t.slice(0, 6), t[t.length - 1]] : t; return ids.length ? ['bd_ouvre', { p: 350 }, ...ids.flatMap(id => [`bd_${id}`, ...l.filter(x => x.id === id).flatMap((x, k, q) => (k && k === q.length - 1 ? ['et', { n: x.i }] : [{ n: x.i }])), { p: 450 }])] : []; };
+// Ce que dit le narrateur : une phrase par badge, puis les prénoms. Cinq badges au plus, pour ne pas retenir la table : les quatre plus beaux, et le dernier pour rire.
+export const annonces = tous => { const l = tous.filter(x => BADGES[x.id].dit), t = [...new Set(l.map(x => x.id))], ids = t.length > 5 ? [...t.slice(0, 4), t[t.length - 1]] : t; return ids.length ? ['bd_ouvre', { p: 350 }, ...ids.flatMap(id => [`bd_${id}`, ...l.filter(x => x.id === id).flatMap((x, k, q) => (k && k === q.length - 1 ? ['et', { n: x.i }] : [{ n: x.i }])), { p: 450 }])] : []; };
 // Le badge dont parle le narrateur s'allume, sur tous les téléphones. L'écran ne le suit que si personne ne l'a déjà fait défiler.
 export function suivreAnnonce(page, son) {
   const z = page.querySelector('.badges'); if (!z) return; let libre = true; const lache = () => { libre = false; }; for (const e of ['pointerdown', 'wheel', 'keydown']) page.addEventListener(e, lache, { once: true, passive: true });

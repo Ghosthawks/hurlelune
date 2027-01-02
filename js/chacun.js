@@ -9,11 +9,15 @@ import { cleNom } from './son.js';
 import { decider, voter } from './cerveau.js';
 import { DEFIS, derniers, lireScore, MANCHES, REGLES_DUEL, reussi, scoreIA, tirer } from './defis.js';
 import { affiche } from './duel.js';
+import { chasser, fermerChasse, tableauDeChasse } from './attente.js';
+import { demo, fermerDemo } from './demo.js';
+import { detendre, SEUIL, secouer, tendre } from './spectacle.js';
 import { ombreLune } from './decor.js';
 import { aProposer, retenirSalle, oublierSalle } from './installer.js';
 import { prets } from './prenoms.js';
 import { animer } from './fetes.js';
 import { carte, prendreDavance } from './carte.js';
+import { emb } from './emblemes.js';
 import { nuitTombe } from './gravure.js';
 import { prechargerRoue } from './roue.js';
 import { ecrire, lire, ADRESSE } from './stockage.js';
@@ -54,6 +58,7 @@ export class Salon {
     if (!p || !secret) return x.t === 'ici' ? this.canal.envoyer({ t: 'inconnu' }, { a: id }) : null;
     p.vu = Date.now(); if (p.ici === false) this.battre();
     if (x.t === 'ici') { if (x.v !== p.version || x.e !== this.epoque) this.renvoyer(p); }
+    else if (x.t === 'score') { if (!this.jeu && Number.isFinite(x.r)) { p.chasse = Math.max(p.chasse ?? 0, Math.min(99, Math.max(0, Math.round(x.r)))); this.diffuser(); this.app.chasseBouge(); } }
     else if (x.t === 'depart') { if (this.jeu) { p.vu = 0; if (this.jeu.fini && !this.jeu.enAttente) { p.parti = true; avis(`${p.nom} a quitté la salle.`); } } else this.places = this.places.filter(q => q !== p);   // parti après la fin : sa place se libère à la partie suivante
       this.battre(); this.diffuser(); this.app.salonBouge(); }
     else if (this.jeu) this.jeu.recevoir(this.places.indexOf(p), x);
@@ -87,11 +92,13 @@ export class Salon {
     if (p.vue.compte) p.vue.compte.reste = this.jeu && this.jeu.compte ? Math.max(0, this.jeu.compte.reste) : 0;
     this.canal.envoyer({ t: 'vue', e: this.epoque, v: p.version, vue: p.vue }, { a: p.id, secret: 1 });
   }
-  diffuser(force) { const h = this.hote; this.places.forEach((p, i) => this.montrer(p, { s: { k: 'salon', id: 'salon', nuit: 0, moment: 'soir' }, moi: i, noms: this.noms, hote: h ? h.nom : '', fete: this.app.fete() || '', ...(this.mj ? { mj: 1, ...(this.app.reglages.lecteur === 'mj' ? { lu: 1 } : {}) } : {}) }, p === force)); }
+  // Le classement de la salle d'attente, du meilleur au moins bon.
+  chasseurs() { return this.places.filter(p => p.chasse !== undefined).map(p => [p.nom, p.chasse]).sort((a, b) => b[1] - a[1]); }
+  diffuser(force) { const h = this.hote; this.places.forEach((p, i) => this.montrer(p, { s: { k: 'salon', id: 'salon', nuit: 0, moment: 'soir' }, moi: i, noms: this.noms, hote: h ? h.nom : '', fete: this.app.fete() || '', chasse: this.chasseurs(), ...(this.mj ? { mj: 1, ...(this.app.reglages.lecteur === 'mj' ? { lu: 1 } : {}) } : {}) }, p === force)); }
 }
 
 // Ce que tout le monde peut voir d'une scène publique. Le reste ne quitte jamais le téléphone de l'hôte.
-const PUBLIC = ['k', 'nuit', 'moment', 'titre', 'txt', 'voit', 'p', 'role', 'camp', 'cause', 'urne', 'marques', 'votes', 'secs', 'reste', 'silence', 'nuitTombe', 'aube', 'relais', 'dort', 'repos', 'pret', 'cartes', 'gagnant', 'vainqueurs', 'joueurs', 'journal', 'nuits', 'centre', 'rumeur', 'rappel', 'fete', 'ouvre'];
+const PUBLIC = ['k', 'nuit', 'moment', 'titre', 'txt', 'voit', 'p', 'role', 'camp', 'cause', 'urne', 'marques', 'votes', 'secs', 'reste', 'silence', 'nuitTombe', 'aube', 'relais', 'dort', 'repos', 'pret', 'cartes', 'gagnant', 'vainqueurs', 'joueurs', 'journal', 'nuits', 'centre', 'rumeur', 'rappel', 'fete', 'ouvre', 'condamne'];
 const extraire = (s, l) => Object.fromEntries(l.filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 
 // ---------- Écrans communs à l'hôte et aux joueurs ----------
@@ -119,7 +126,7 @@ class JeuPartage extends Jeu {
     const n = this.choixDesLoups(s); $$('.nom', this.vue).forEach(b => { const i = +b.dataset.i, t = n[i]; let m = $('small', b); if (!t) { if (m) m.remove(); return; } if (!m) { m = document.createElement('small'); b.append(m); } m.textContent = t; });
     const a = $('[data-accord]', this.vue); if (a) { a.textContent = typo(this.accordTexte(s)); a.classList.toggle('oui', !!s.accord); }
   }
-  place() { return `<div class="vivants">${this.vivants()}</div>`; }
+  place() { return `<div class="vivants sceaux">${this.vivants()}</div>`; }
   // Le duel, chacun sur son téléphone. Phases : 0 l'affiche, 1 la règle, 2 le jeu, 3 le résultat. « l » : ceux qui jouent cette manche, « finis » : ceux dont le score est arrivé.
   async ecranDuel(s, jeton, rendre, bas = '') {
     if (s.phase === 0) return void this.afficheDuel(s);
@@ -213,7 +220,6 @@ export class JeuHote extends JeuPartage {
       v.s = { ...extraire(s, PUBLIC), id: this.idScene };
       if (s.k === 'debat') { v.s.avis = this.avisDits || []; v.s.lame = s.lame === i; v.s.prets = this.prets.size; v.s.pret = this.prets.has(i); v.s.vivants = t.filter(x => x.vivant).length; }
       if (s.k === 'parole' && s.p === i) Object.assign(v, { vibre: 'jour', coup: this.idScene });
-      if (s.k === 'mort' && s.p === i) Object.assign(v, { vibre: 'mort', coup: this.idScene });
       if (s.k === 'fin') { v.s.points = this.points; v.s.badges = this.badges; v.s.robots = this.cfg.robots || []; Object.assign(v, { vibre: 'fin', coup: this.idScene }); }
     }
     return v;
@@ -225,6 +231,16 @@ export class JeuHote extends JeuPartage {
     return { ...x, vises, signes, monSigne: this.signes[i] ?? null, accord: this.accordTrouve || null };
   }
   touchDe(i) { return (i === this.moi ? this.touches : this.touchesDe[i]) || null; }
+
+  // ---------- Passer le narrateur : la moitié des joueurs le veut, ou l'hôte décide seul ----------
+  get passes() { return this.passes_ ||= new Set(); }
+  humains() { return this.salon.places.map((p, i) => i).filter(i => !this.salon.places[i].robot && this.salon.present(this.salon.places[i])); }
+  besoinPasser() { return Math.floor(this.humains().length / 2) + 1; }
+  parler(oui, long) { const avant = this.enParole; if (oui) this.passes.clear(); super.parler(oui, long); if (this.enParole || avant) this.direPasser(); }
+  direPasser() { if (this.salon.canal) this.salon.canal.envoyer({ t: 'voix', id: this.idScene, on: this.enParole && this.etape.value.moment !== 'nuit' ? 1 : 0, n: this.passes.size, sur: this.besoinPasser() }); }
+  boutonsPasser() { const nuit = this.etape.value.moment === 'nuit', n = this.passes.size; return `${nuit || (this.moi < 0 && !n) ? '' : `<button ${this.moi < 0 ? 'disabled' : `aria-pressed="${this.passes.has(this.moi)}"`}>Passer <b>${n}/${this.besoinPasser()}</b></button>`}<button data-forcer>${nuit ? 'Passer' : 'Forcer'}</button>`; }
+  voterPasser(i = this.moi, oui = !this.passes.has(i)) { if (!this.enParole || i < 0) return; if (oui) this.passes.add(i); else this.passes.delete(i); if (this.passes.size >= this.besoinPasser()) return this.passer(); this.majPasser(); this.direPasser(); }
+  passer() { super.passer(); this.passes.clear(); this.direPasser(); }
 
   // ---------- Réponses ----------
   montrer() {
@@ -243,7 +259,7 @@ export class JeuHote extends JeuPartage {
     return 1;
   }
   recevoir(i, x) {
-    if (this.enAttente || !this.etape || this.etape.done || this.fini) return; const s = this.etape.value, touche = x.t === 'touche';
+    if (this.enAttente || !this.etape || this.etape.done || this.fini) return; if (x.t === 'passe') { if (x.id === this.idScene && this.etape.value.moment !== 'nuit') this.voterPasser(i, !!x.r); return; } const s = this.etape.value, touche = x.t === 'touche';
     if (s.k === 'vague') {
       const p = s.scenes[i]; if (!p || x.id !== p.id) return; if (x.t === 'signe') { if (p.commun && (x.r === null || SIGNES[x.r])) { this.signes[i] = x.r; this.meuteBouge(); } return; } if (!touche && x.t !== 'rep') return; const r = this.valider(p, x.r, touche); if (r === undefined) return;
       if (touche) { this.touchesDe[i] = r.length >= Math.max(1, p.min) ? r : null; if (p.commun) this.meuteBouge(); return; }
@@ -500,7 +516,7 @@ export class Invite {
   async ecouter(noms, lu, fete) {
     const son = this.app.son; son.partage = { heure: () => this.decalage ?? null }; if (son.coupe) return; const cle = noms.join() + (lu ? '/lu' : '') + '/' + (fete || ''); if (this.prets === cle) return; this.prets = cle;
     this.rafale();
-    await son.ouvrir(); son.preparer(['volets', 'hurlement', 'hurlement2', 'aube', 'mort', 'cloche', 'gong', 'reussi', 'rate']); if (fete) son.preparer(['fete_' + fete, 'minuit']); if ((lu || await son.charger(son.narrateur, null, noms, false, fete)) && !this.ferme) this.dire({ t: 'oreille' });   // si le maître du jeu raconte lui-même, inutile de télécharger la voix
+    await son.ouvrir(); son.preparer(['volets', 'hurlement', 'hurlement2', 'aube', 'cloche', 'gong', 'reussi', 'rate', 'suspense', 'verdict', 'revele', 'coeur', 'toc']); if (fete) son.preparer(['fete_' + fete, 'minuit']); if ((lu || await son.charger(son.narrateur, null, noms, false, fete)) && !this.ferme) this.dire({ t: 'oreille' });   // si le maître du jeu raconte lui-même, inutile de télécharger la voix
   }
   async recu(x, de, secret) {
     if (x.t === 'son') { if (this.entre) this.app.son.recevoirSon(x); return; } if (x.t === 'heure') return this.mettreALHeure(x);
@@ -512,6 +528,7 @@ export class Invite {
     else if (x.t === 'hote') { if (this.pause !== !!x.pause) { this.pause = !!x.pause; this.app.inviteBouge(); } }
     else if (x.t === 'vibre') { if (!this.app.jeu || this.app.jeu.etape.value.k === 'salon') { vibrer(this.app, 'tour'); avis(PEUT_VIBRER ? 'Deux coups forts : ce sera ton signal, la nuit.' : 'Ce téléphone ne vibre pas. Écoute le narrateur : il appellera ton rôle.', 4500); } }
     else if (x.t === 'temps') { if (this.app.jeu && this.app.jeu.temps) this.app.jeu.temps(x); }
+    else if (x.t === 'voix') { if (this.app.jeu && this.app.jeu.voix) this.app.jeu.voix(x); }
     else if (x.t === 'nb') { if (this.app.jeu && this.app.jeu.compteurs) this.app.jeu.compteurs(x); }
     else if (x.t === 'vue' && secret) { if (x.e === this.epoque && x.v <= this.v) return; this.epoque = x.e; this.v = x.v; if (this.enVol && x.vue.s.id !== this.enVol.x.id) this.enVol = null; this.app.vueRecue(x.vue); this.ecouter(x.vue.noms, x.vue.lu, x.vue.fete); }
   }
@@ -529,7 +546,7 @@ export class JeuInvite extends JeuPartage {
   donnees() { return { table: this.v.table, ...this.v.tout }; }
   sauver() { /* tout est chez l'hôte */ }
   boutonHaut() { return `<button class="rond" data-a="pause" aria-label="Ma carte et options">${ic('carte')}</button>`; }
-  quitter() { super.quitter(); this.invite.partir(); this.app.inviteFini(); }
+  quitter() { fermerChasse(); super.quitter(); this.invite.partir(); this.app.inviteFini(); }
   ranger() { this.jeton++; this.fini = true; this.arreterCompte(); clearInterval(this.horloge); this.dormirTelephone(); }
   autrePartie(vue) { return !!vue.partie && !!this.partie && vue.partie !== this.partie; }
   recevoir(vue) {
@@ -544,7 +561,7 @@ export class JeuInvite extends JeuPartage {
     if (s.k === 'salon' || (s.k === 'defi' && (s.phase !== a.s.phase || (s.depart && !a.s.depart) || s.essai !== a.s.essai))) this.montrer();
   }
   montrer() {
-    const s = this.etape.value, jeton = ++this.jeton; finAlerte(); if (s.k !== 'salon' && this.app.fermerBulle) this.app.fermerBulle(); clearInterval(this.horloge); this.touches = null; this.temps = null; $('#ombre').setAttribute('d', ''); if (this.voitTout && $('#feuille [data-tableau]')) this.majTableau(); else fermerFeuille(true); window.scrollTo(0, 0); this.legende('');
+    const s = this.etape.value, jeton = ++this.jeton; finAlerte(); if (s.k !== 'salon') { fermerChasse(); fermerDemo(); if (this.app.fermerBulle) this.app.fermerBulle(); } clearInterval(this.horloge); this.touches = null; this.temps = null; $('#ombre').setAttribute('d', ''); if (this.voitTout && $('#feuille [data-tableau]')) this.majTableau(); else fermerFeuille(true); window.scrollTo(0, 0); this.legende(''); detendre(); this.recit = null; const q = this.son; q.surNom = q.surFin = q.surArret = null; this.majPasser();
     this.regler(this.v && this.v.compte); if (this.v && this.v.vibre && !this.coups.has(this.v.coup)) { this.coups.add(this.v.coup); signaler(this.app, this.v.vibre, !!this.v.appele); }
     this['s_' + s.k](s, jeton); this.vue.focus({ preventScroll: true });
   }
@@ -558,13 +575,23 @@ export class JeuInvite extends JeuPartage {
   signer(s, k) { this.invite.dire({ t: 'signe', id: s.id, r: k }); }
   get nomIci() { return this.v && this.v.moi >= 0 ? this.v.noms[this.v.moi] : ''; }
   async dire() { return true; }   // c'est l'hôte qui fait parler tous les téléphones
+  // Quand le prénom est dit chez l'hôte. Sans nouvelles, on montre quand même, un peu plus tard.
+  quandNom(i, faire, jeton) { const c = cleNom(this.nom(i)); let fait = false; const f = () => { if (fait || jeton !== this.jeton) return; fait = true; this.son.surNom = this.son.surArret = null; faire(); }; this.son.surNom = x => { if (x === c) f(); }; this.son.surArret = f; this.attendre(this.v && this.v.lu ? 3200 : this.invite.decalage == null ? 4200 : 8500, jeton).then(o => { if (o) f(); }); }
+  // « Passer » : on vote, l'hôte compte. L'annonce peut arriver un peu avant l'écran auquel elle se rapporte.
+  voix(x) { this.voixDite = x.on ? { ...x, moi: this.voixDite && this.voixDite.id === x.id && x.n > 0 && this.voixDite.moi } : null; this.majPasser(); }
+  majPasser() { this.enParole = !!this.voixDite && !this.fini && this.etape.value.id === this.voixDite.id; super.majPasser(); }
+  boutonsPasser() { const v = this.voixDite; return `<button aria-pressed="${!!v.moi}">Passer <b>${v.n}/${v.sur}</b></button>`; }
+  voterPasser() { const v = this.voixDite; if (!v) return; v.moi = !v.moi; this.invite.dire({ t: 'passe', id: v.id, r: v.moi ? 1 : 0 }); v.n = Math.max(0, v.n + (v.moi ? 1 : -1)); this.majPasser(); }
   bruit() { /* idem */ }
+
+  scores() { return tableauDeChasse(this.v ? this.v.noms : [], this.v && this.v.chasse, this.nomIci) || '<p class="doux">Personne n’a encore chassé. À toi de commencer.</p>'; }
 
   // ---------- Écrans ----------
   s_salon(s) {
-    prendreDavance(); prechargerRoue(); ciel('crepuscule', 'monte'); const h = this.v ? this.v.hote : '';
-    const p = this.page(`<h2>Tu es dans la partie</h2><p>${h ? `${esc(h)} va distribuer les cartes.` : this.v && this.v.mj ? 'Le maître du jeu va distribuer les cartes.' : 'La partie va commencer.'} Garde cette page ouverte.</p>${this.nomIci ? `<button class="b t changer" data-changer>Tu n’es pas ${esc(this.nomIci)} ?</button>` : ''}<div class="vivants">${(this.v ? this.v.noms : []).map(n => `<span>${esc(n)}</span>`).join('')}</div>${aProposer() ? `<button class="b s fin installer" data-installer>${ic('telephone')} Installer l’appli</button>` : ''}<div class="bas pleine"><p>${PEUT_VIBRER ? 'Force de la vibration, la nuit' : 'Ce téléphone ne sait pas vibrer depuis une page web. Il fera un cri de chouette : monte le son.'}</p><div class="puces centre" role="radiogroup" aria-label="Force du signal">${VIBRATIONS.map(([v, n]) => `<button class="puce" role="radio" aria-checked="${this.r.vibration === v}" data-vib="${v}">${PEUT_VIBRER ? n : n.replace('douce', 'doux').replace('Normale', 'Normal').replace('Forte', 'Fort').replace('Aucune', 'Aucun')}</button>`).join('')}</div></div>`, 'narre attendre', s);
-    this.app.proposerNotifs(); p.onclick = async e => { if (e.target.closest('[data-installer]')) return this.app.installer(); if (e.target.closest('[data-changer]')) return this.app.changerPrenom(); const b = e.target.closest('[data-vib]'); if (!b) return; this.app.regler('vibration', b.dataset.vib); $$('[data-vib]', p).forEach(x => x.setAttribute('aria-checked', x === b)); if (b.dataset.vib === 'aucune') return avis('Aucun signal : pense à regarder ton écran.', 3000); if (!PEUT_VIBRER) await this.son.ouvrir(); vibrer(this.app, 'tour'); avis(PEUT_VIBRER ? 'Rien senti ? Choisis plus fort, ou active la vibration dans les réglages du téléphone.' : 'Rien entendu ? Monte le son et enlève le mode silencieux.', 4200); };
+    dispatchEvent(new Event('hurlelune-scores'));
+    prendreDavance(); prechargerRoue(); if (!this.app.demoOuverte) ciel('crepuscule', 'haut'); const h = this.v ? this.v.hote : '';
+    const p = this.page(`<h2>Tu es dans la partie</h2><p>${h ? `${esc(h)} va distribuer les cartes.` : this.v && this.v.mj ? 'Le maître du jeu va distribuer les cartes.' : 'La partie va commencer.'} Garde cette page ouverte.</p>${this.nomIci ? `<button class="b t changer" data-changer>Tu n’es pas ${esc(this.nomIci)} ?</button>` : ''}<div class="vivants sceaux">${(this.v ? this.v.noms : []).map((n, i, l) => `<span>${emb(l, i)}${esc(n)}</span>`).join('')}</div><div class="encart-chasse"><b>En attendant : la chasse</b><div data-chasse>${this.scores()}</div><div class="deux"><button class="b fin" data-chasser>Jouer</button><button class="b s fin" data-demo>Voir la démo</button></div></div>${aProposer() ? `<button class="b s fin installer" data-installer>${ic('telephone')} Installer l’appli</button>` : ''}<div class="bloc vibre"><p>${PEUT_VIBRER ? 'Force de la vibration, la nuit' : 'Ce téléphone ne sait pas vibrer depuis une page web. Il fera un cri de chouette : monte le son.'}</p><div class="puces centre" role="radiogroup" aria-label="Force du signal">${VIBRATIONS.map(([v, n]) => `<button class="puce" role="radio" aria-checked="${this.r.vibration === v}" data-vib="${v}">${PEUT_VIBRER ? n : n.replace('douce', 'doux').replace('Normale', 'Normal').replace('Forte', 'Fort').replace('Aucune', 'Aucun')}</button>`).join('')}</div></div>`, 'narre attendre', s);
+    this.app.proposerNotifs(); p.onclick = async e => { if (e.target.closest('[data-demo]')) return demo(this.app); if (e.target.closest('[data-chasser]')) { this.son.ouvrir(); this.son.preparer(['toc', 'tic', 'gong']); return chasser({ son: (n, g) => this.son.effet(n, g, true), fini: r => { ecrire('chasse', Math.max(lire('chasse', 0), r)); this.invite.dire({ t: 'score', r }); }, classement: () => this.scores() }); } if (e.target.closest('[data-installer]')) return this.app.installer(); if (e.target.closest('[data-changer]')) return this.app.changerPrenom(); const b = e.target.closest('[data-vib]'); if (!b) return; this.app.regler('vibration', b.dataset.vib); $$('[data-vib]', p).forEach(x => x.setAttribute('aria-checked', x === b)); if (b.dataset.vib === 'aucune') return avis('Aucun signal : pense à regarder ton écran.', 3000); if (!PEUT_VIBRER) await this.son.ouvrir(); vibrer(this.app, 'tour'); avis(PEUT_VIBRER ? 'Rien senti ? Choisis plus fort, ou active la vibration dans les réglages du téléphone.' : 'Rien entendu ? Monte le son et enlève le mode silencieux.', 4200); };
   }
   s_dort(s) {
     if (s.appel) return this.sommeil(s); if (this.voitTout && s.moment === 'nuit') return this.ecranTableau(s);
@@ -573,6 +600,7 @@ export class JeuInvite extends JeuPartage {
   }
   s_attente(s) { ciel(s.moment === 'nuit' ? 'nuit' : 'jour', 'centre'); this.page(`<h2>${esc(s.titre)}</h2><p>${esc(s.txt || '')}</p>`, 'narre', { ...s, main: undefined }); }
   s_voix(s, jeton) {
+    if (s.condamne) { const p = this.ecranDuNom(s), i = this.cfg.noms.indexOf(s.titre); return this.quandNom(i, () => this.tomber(p, i, 'sentence'), jeton); }
     if (s.dort) return this.sommeil(s); if (s.fete) animer(s.fete, s.ouvre ? 6 : 4); const nuit = s.nuitTombe || s.relais; ciel(nuit ? 'nuit' : s.aube ? 'aube' : s.moment === 'soir' ? 'crepuscule' : 'jour', s.nuitTombe ? 'centre' : nuit ? 'cachee' : s.voit ? 'haut' : 'monte');
     if (s.nuitTombe) { nuitTombe(); this.page(`<h2>${esc(s.titre)}</h2><p>${esc(s.txt)}</p>`, 'narre', s); }   // la même chute de la nuit que chez l'hôte
     else if (nuit) this.page(`<div class="voit"><h2>${esc(s.titre)}</h2><p class="doux">${esc(s.txt)}</p></div>`, '', s);
@@ -580,14 +608,14 @@ export class JeuInvite extends JeuPartage {
     this.dire(s.dit, jeton);
   }
   s_mort(s, jeton) {
-    ciel('sang', 'cachee'); const moi = s.p === this.moi, texte = s.role ? this.titreDe(s.role) : s.camp ? (s.camp === 'loups' ? 'C’était un loup-garou' : 'Ce n’était pas un loup-garou') : 'Sa carte reste secrète';
-    const p = this.page(`<h2>${moi ? (s.cause === 'depart' ? 'Au revoir' : 'Tu es mort') : esc(this.nom(s.p))}</h2>${this.carteDuMort(s)}<p class="verdict">${esc(texte)}</p>${moi ? `<p>${s.cause === 'depart' ? 'Tu quittes la partie. Tu peux fermer cette page.' : 'Garde le silence jusqu’à la fin.'}</p>` : ''}`, 'mortel', s);
-    this.attendre(2900, jeton).then(o => { if (o) this.montrerMort(p, s); }); this.dire(s.dit, jeton);
+    const moi = s.p === this.moi, part = s.cause === 'depart', texte = s.role ? this.titreDe(s.role) : s.camp ? (s.camp === 'loups' ? 'C’était un loup-garou' : 'Ce n’était pas un loup-garou') : 'Sa carte reste secrète', titre = moi ? (part ? 'Au revoir' : 'Tu es mort') : this.nom(s.p);
+    const p = this.ecranMort(s, texte, moi ? `<p class="adieu">${part ? 'Tu quittes la partie. Tu peux fermer cette page.' : 'Garde le silence jusqu’à la fin.'}</p>` : '', titre), connu = !p.classList.contains('attend');
+    this.quandNom(s.p, () => { this.tomber(p, s.p, s.cause, titre); p.classList.remove('attend'); this.attendre(connu ? 700 : 1300, jeton).then(o => { if (o) this.montrerMort(p, s); }); }, jeton);
   }
   s_debat(s) {
     ciel('jour', s.rappel ? 'monte' : 'centre'); const total = s.secs, vivant = (this.lien.table()[this.moi] || {}).vivant; let reste = s.reste ?? total, marche = false;
     const p = this.page(`<div class="temps" ${total ? '' : 'hidden'}>${this.duree(reste || 0)}</div>${s.rappel ? `<p class="rappel">${esc(s.rappel)}</p>` : ''}<p class="rappel avis" data-avis hidden></p>${this.place()}<div class="bas">${vivant ? '<button class="b" data-pret aria-pressed="false"></button>' : '<p>Tu es mort : garde le silence.</p>'}${s.lame ? `<button class="b s fin" data-rasoir>${ic('rasoir')} Sortir mon rasoir</button>` : ''}</div>`, 'cadran', s), aff = $('.temps', p);
-    const dessiner = () => { aff.textContent = this.duree(Math.max(0, reste)); if (total) $('#ombre').setAttribute('d', ombreLune(Math.max(0, Math.min(1, reste / total)))); };
+    const dessiner = () => { aff.textContent = this.duree(Math.max(0, reste)); if (tendre(marche ? reste : SEUIL + 1, total || 0) && reste <= 10 && reste > 0) secouer(this.app, 'coeur'); if (total) $('#ombre').setAttribute('d', ombreLune(Math.max(0, Math.min(1, reste / total)))); };
     this.temps = x => { if (x.id !== this.etape.value.id) return; reste = x.reste; marche = x.marche; if (total) dessiner(); };
     if (total) { dessiner(); this.horloge = setInterval(() => { if (marche && !this.invite.pause && reste > 0) { reste--; dessiner(); } }, 1000); }
     const b = $('[data-pret]', p); if (b) b.onclick = () => { this.monPret = !this.monPret; this.invite.dire({ t: 'pret', id: s.id, r: this.monPret }); this.voirPrets(this.etape.value); };
@@ -619,10 +647,9 @@ export class JeuInvite extends JeuPartage {
   s_scrutin(s) { ciel('jour', 'coin'); this.montrerVote(s); }
   montrerVote(s) { const jeton = ++this.jeton; this.ecranVote(s, jeton, { peut: s.peut, choix: s.choix, attente: this.attenteVotes(s), voter: l => { this.invite.repondre(s.id, l); this.etape.value = { ...s, choix: l }; this.v = { ...this.v, s: this.etape.value }; this.montrerVote(this.etape.value); } }); }
   s_leve(s, jeton) { ciel('jour', 'coin'); this.ecranQuestion(s, jeton); }
-  s_scores(s, jeton) { super.s_scores({ ...s }, jeton); const b = $('[data-ok]', this.vue); if (b) b.hidden = true; }
   async raconter(s, jeton) { await this.dire(s.dit, jeton); }   // c'est l'hôte qui passe à la suite
   titreDe(r) { return this.app.nomRole(r); }
-  cloturer(s) { if (lire('derniereFin', 0) === this.v.partie) return; ecrire('derniereFin', this.v.partie); this.app.noterPartie(s, { ...this.cfg, robots: s.robots || [] }, s.badges, s.points, this.moi); }
+  cloturer(s) { if (lire('derniereFin', 0) === this.v.partie) return; ecrire('derniereFin', this.v.partie); this.gains = this.app.noterPartie(s, { ...this.cfg, robots: s.robots || [] }, s.badges, s.points, this.moi); }
   // ---------- La fin : l'écran reste tant que le joueur le lit. Rien ne le chasse, sauf la nuit d'une nouvelle partie. ----------
   basDeFin() { return '<div class="bas"><p data-suite aria-live="polite"></p><button class="b rouge" data-rejoindre hidden></button><button class="b s fin" data-accueil>Retour au menu</button></div>'; }
   s_fin(s, jeton) { super.s_fin(s, jeton); this.fini = false; }

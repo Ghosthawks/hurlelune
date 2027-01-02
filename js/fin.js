@@ -2,6 +2,7 @@
 import { ROLES, nomRole } from './roles.js';
 import { carte } from './carte.js';
 import { listeBadges, meilleurFlair, vitrine } from './badges.js';
+import { medaille, nomBadge, COLLECTION } from './collection.js';
 import { lire, ecrire, oublier } from './stockage.js';
 import { esc, med } from './outils.js';
 
@@ -24,9 +25,14 @@ function recit(journal) {
   return `<div class="recit">${jours.map(x => `<h3>${x.t}</h3>${x.l.map(l => `<p>${esc(l)}</p>`).join('')}`).join('')}</div>`;
 }
 // Tout ce qu'on lit quand la partie est finie. relu : on la rouvre depuis l'historique, le récit est déjà déplié.
-export function corpsDeFin(s, { robots = [], points = null, badges = {}, relu } = {}) {
+// Ce qui vient d'entrer dans la collection. gains : { joueur : [badges] }. Sur son téléphone, on ne voit que les siens.
+function neufs(s, gains, moi) {
+  const l = Object.entries(gains || {}).filter(([i, b]) => b.length && (!(moi >= 0) || +i === moi)); if (!l.length) return '';
+  return `<section class="neufs${moi >= 0 ? '' : ' tous'}"><h3>${moi >= 0 ? 'Nouveau dans ta collection' : 'Nouveau dans les collections'}</h3>${l.map(([i, b]) => `<div>${moi >= 0 ? '' : `<p>${esc(s.joueurs[i].nom)}</p>`}<ul>${b.slice(0, 12).map((id, k) => `<li>${medaille(id, { i: k, n: 1 })}<b>${nomBadge(id)}</b>${COLLECTION[id].cat === 'role' ? '<span>Personnage</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</section>`;
+}
+export function corpsDeFin(s, { robots = [], points = null, badges = {}, relu, gains, moi = -1 } = {}) {
   const g = new Set(s.vainqueurs), l = listeBadges(s, badges), nez = meilleurFlair(s, robots);
-  return `${mainGagnante(s)}<h2>${TITRES_FIN[s.gagnant]}</h2>${s.vainqueurs.length ? `<p class="gagnants">${esc(s.vainqueurs.map(i => s.joueurs[i].nom).join(', '))}</p>` : ''}${l.length ? vitrine(l) : ''}${nez && !l.some(b => b.id === 'flair') ? `<p>Meilleur flair : <b>${esc(nez.nom)}</b>, ${nez.flair[0]} ${nez.flair[0] > 1 ? 'soupçons justes' : 'soupçon juste'} sur ${nez.flair[1]}.</p>` : ''}<ul>${s.joueurs.slice().sort((a, b) => g.has(b.i) - g.has(a.i)).map(j => `<li class="j ${g.has(j.i) ? 'g' : ''}">${med(j.role, 0, !j.vivant)}<div><b>${esc(j.nom)}</b>, ${esc(nomRole(j.role, false))}<br><small>${esc(detail(s, j))}</small></div></li>`).join('')}</ul>${points && points.l.length ? `<section class="soiree"><h3>Scores de la soirée</h3><p class="doux">${points.parties > 1 ? `Après ${points.parties} parties.` : 'Première partie.'} Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(points.l)}</section>` : ''}${s.journal.length ? `<details${relu ? ' open' : ''}><summary>Lire le récit de la partie</summary>${recit(s.journal)}</details>` : ''}`;
+  return `${mainGagnante(s)}<h2>${TITRES_FIN[s.gagnant]}</h2>${s.vainqueurs.length ? `<p class="gagnants">${esc(s.vainqueurs.map(i => s.joueurs[i].nom).join(', '))}</p>` : ''}${moi >= 0 ? neufs(s, gains, moi) : ''}${l.length ? vitrine(l, moi) : ''}${moi >= 0 ? '' : neufs(s, gains, moi)}${nez && !l.some(b => b.id === 'flair') ? `<p>Meilleur flair : <b>${esc(nez.nom)}</b>, ${nez.flair[0]} ${nez.flair[0] > 1 ? 'soupçons justes' : 'soupçon juste'} sur ${nez.flair[1]}.</p>` : ''}<ul>${s.joueurs.slice().sort((a, b) => g.has(b.i) - g.has(a.i)).map(j => `<li class="j ${g.has(j.i) ? 'g' : ''}">${med(j.role, 0, !j.vivant)}<div><b>${esc(j.nom)}</b>, ${esc(nomRole(j.role, false))}<br><small>${esc(detail(s, j))}</small></div></li>`).join('')}</ul>${points && points.l.length ? `<section class="soiree"><h3>Scores de la soirée</h3><p class="doux">${points.parties > 1 ? `Après ${points.parties} parties.` : 'Première partie.'} Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(points.l)}</section>` : ''}${s.journal.length ? `<details${relu ? ' open' : ''}><summary>Lire le récit de la partie</summary>${recit(s.journal)}</details>` : ''}`;
 }
 
 // ---------- L'historique ----------

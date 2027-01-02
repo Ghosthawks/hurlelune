@@ -6,7 +6,7 @@ import { ROLES, NOMS_DE_NUIT, nomRole, texteDe, cartesNecessaires, totalCartes }
 import { CONTES, idConte } from './contes.js';
 import { FETES } from './fetes.js';
 
-export const VERSION_MOTEUR = 10;   // 10 : le duel. Une partie des versions 8 et 9 se reprend avec ses anciennes règles (voir partieEnCours)
+export const VERSION_MOTEUR = 11;   // 11 : le Médecin, et « Passer » à plusieurs. 10 : le duel. Une partie des versions 8 et 9 se reprend avec ses anciennes règles (voir partieEnCours)
 
 export function hasard(graine) {
   let a = graine >>> 0;
@@ -39,7 +39,7 @@ export const OPTIONS = {
   defis: true,           // un mini-jeu, tout le village ensemble, pour mériter l'indice
   rumeur: true,          // au matin, le narrateur annonce le nom le plus soupçonné pendant la nuit
   contamines: false,     // la Voyante voit aussi si un joueur a été contaminé (par le Loup enragé, ou parce que c'était le Maudit)
-  consignes: 'courtes',  // 'courtes' : le narrateur explique chaque chose une seule fois, pour toujours ; 'completes' : à chaque fois
+  consignes: 'courtes',  // 'directes' : jamais d'explication ; 'courtes' : une seule fois, pour toujours ; 'conteur' : pareil, mais l'ambiance reste ; 'completes' : tout, à chaque fois
 };
 
 export const EVENEMENTS = {
@@ -474,6 +474,11 @@ export function* partie(cfg) {
       note(`${p.nom} flaire ${trio.map(q => q.nom).join(', ')} : ${loup ? 'il y a un loup' : 'aucun loup'}.`, p.i);
       yield S('info', { role: 'renard', titre: loup ? 'Tu flaires un loup' : 'Aucun loup ici', liste: ids(trio), txt: loup ? 'Il y a au moins un loup parmi ces joueurs.' : 'Aucun de ces joueurs n’est un loup. Tu perds ton flair.' });
     },
+    * medecin(p, dit) {
+      const r = yield cible('medecin', dit, { txt: 'Choisis un joueur à ausculter.', de: ids(autres(p)), ok: 'L’ausculter' }), q = J[r[0]];
+      note(`${p.nom} ausculte ${q.nom} : ${q.infecte ? 'contaminé' : 'pas contaminé'}.`, p.i);
+      yield S('info', { role: 'medecin', titre: q.infecte ? 'Contaminé' : 'Pas contaminé', liste: ids([q]), mordu: q.infecte ? 1 : 0, txt: q.infecte ? 'Ce joueur joue maintenant avec les loups. Sa carte n’a pas changé.' : 'Personne ne l’a mordu. Sa carte peut quand même cacher un loup.' });
+    },
     * detective(p, dit) {
       const de = autres(p);
       if (de.length < 2) { yield rien('detective', dit, 'Il ne reste plus assez de joueurs à comparer.'); return; }
@@ -888,7 +893,7 @@ export function* partie(cfg) {
     }
     for (const r of ['aubergiste', 'sonneur', 'juge', 'dictateur', 'garde', 'institutrice']) yield* role(r);
     if (J.some(p => !p.vivant)) yield* role('medium');
-    for (const r of ['protecteur', 'comedien', 'pyromane', 'voyante', 'detective', 'confesseur', 'renard', 'fouine', 'rebouteux']) yield* role(r);
+    for (const r of ['protecteur', 'comedien', 'pyromane', 'voyante', 'medecin', 'detective', 'confesseur', 'renard', 'fouine', 'rebouteux']) yield* role(r);
 
     // La meute : les loups ouvrent les yeux ensemble, et s'entendent par gestes.
     if (meutePossible()) {
@@ -952,7 +957,7 @@ export function* partie(cfg) {
     }
     for (const r of ['aubergiste', 'sonneur', 'juge', 'dictateur', 'garde', 'institutrice']) yield* reveil(r, jouer(r));
     if (J.some(p => !p.vivant)) yield* reveil('medium', jouer('medium'));
-    for (const r of ['protecteur', 'comedien', 'pyromane', 'voyante', 'detective', 'confesseur', 'renard', 'fouine', 'rebouteux']) yield* reveil(r, jouer(r));
+    for (const r of ['protecteur', 'comedien', 'pyromane', 'voyante', 'medecin', 'detective', 'confesseur', 'renard', 'fouine', 'rebouteux']) yield* reveil(r, jouer(r));
 
     // La meute se réveille ensemble
     if (meutePossible()) {
@@ -1368,7 +1373,7 @@ export function* partie(cfg) {
     if (chacun) yield* vague(J, 0, { libre: 1 }); else for (const p of J) yield* enMain(p, 0, p.i, J[p.i + 1]);
     for (const p of J) if (p.role === 'voleur' && centre.length && centre.every(c => ROLES[c].loup)) { voler(p, 0); prevenir(p, { titre: nomRole(p.role), voit: p.role, txt: 'Le temps a manqué : le hasard a choisi ta nouvelle carte.' }); }
   } else for (const p of J) yield S('carte', { p: p.i, encore: false, dit: ['a_toi', N(p.i)], ...fiche(p) });
-  yield S('voix', { titre: 'Tout est prêt', txt: chacun ? 'Gardez votre téléphone en main, et fermez les yeux.' : 'Posez le téléphone au centre de la table et montez le son.', dit: [...(surnomUtile ? ['noms_de_nuit'] : []), chacun ? 'cartes_fin_c' : 'cartes_fin'], pret: 1 });
+  yield S('voix', { titre: 'Tout est prêt', txt: chacun ? 'Gardez votre téléphone en main, et fermez les yeux.' : opts.mj ? 'Reprends le téléphone. Tout le monde ferme les yeux, sauf toi.' : 'Posez le téléphone au centre de la table et montez le son.', dit: [...(surnomUtile ? ['noms_de_nuit'] : []), chacun ? 'cartes_fin_c' : 'cartes_fin'], pret: 1 });
   for (const p of J) if (p.role === 'innocent') { note(`Tout le village sait que ${p.nom} est innocent.`, p.i); yield S('voix', { titre: p.nom, voit: 'innocent', txt: 'Tout le village le sait : ce joueur est innocent.', dit: ['innocent', N(p.i)] }); }
   if (compo.sectaire) {
     const ordre = melanger(J.map(p => p.i), alea), gauche = ordre.slice(0, Math.floor(J.length / 2)).sort((a, b) => a - b);
@@ -1384,7 +1389,7 @@ export function* partie(cfg) {
   }
 }
 
-const DE_NUIT = new Set(['voyante', 'sorciere', 'protecteur', 'renard', 'corbeau', 'veilleur', 'aubergiste', 'sonneur', 'juge', 'dictateur', 'garde', 'institutrice', 'medium', 'comedien', 'pyromane', 'detective', 'confesseur', 'fouine', 'rebouteux', 'exorciste', 'petite', 'boulanger', 'flute', 'assassin']);
+const DE_NUIT = new Set(['voyante', 'medecin', 'sorciere', 'protecteur', 'renard', 'corbeau', 'veilleur', 'aubergiste', 'sonneur', 'juge', 'dictateur', 'garde', 'institutrice', 'medium', 'comedien', 'pyromane', 'detective', 'confesseur', 'fouine', 'rebouteux', 'exorciste', 'petite', 'boulanger', 'flute', 'assassin']);
 const PREMIERE_NUIT = new Set(['voleur', 'chienloup', 'heritier', 'cupidon', 'enfant', 'soeur', 'frere', 'mercenaire']);
 const MUES = ['maudit', 'enfant', 'chienloup', 'voleur', 'heritier', 'servante', 'enrage'];   // ceux par qui un loup inconnu peut encore exister
 const CALMES = ['Tu dors profondément.', 'Le vent siffle sous la porte.', 'Tu rêves d’un feu de cheminée.', 'La lune passe derrière un nuage.', 'Un hibou veille sur ton toit.', 'Tu te retournes sous la couverture.'];

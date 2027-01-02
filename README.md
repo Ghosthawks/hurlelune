@@ -11,12 +11,25 @@ Le loup-garou raconté à voix haute, par un narrateur 100 % audio. Un seul tél
   <img src="icones/ecran-badges.png" width="24%" alt="La fin de la partie et ses badges">
 </p>
 
-## Ce qu'apporte la V3
+## Ce qu'apporte la V4
+
+- **Un nouveau narrateur**, à la voix grave et inquiétante, en vrai maître du jeu. L'écho, le ton et la façon de parler se règlent : Direct (le strict minimum), Normal, Conteur (l'ambiance sans les explications) ou Bavard (tout, à chaque partie). Chaque bouton fait entendre un extrait.
+- **Passer le narrateur** : quand il parle trop, les joueurs votent sur leur téléphone. L'hôte a son bouton « Forcer ».
+- **Une collection de 166 badges** : personne ne finit une partie sans badge. 37 badges de partie, 70 exploits dont 10 secrets, et un badge par personnage.
+- **Un emblème gravé pour chaque joueur**, de sa place dans la salle jusqu'à sa tombe.
+- **Des grands moments plus forts** : les votes tombent un par un sous le roulement de tambour, le nom du condamné claque, la mort a une image selon sa cause, les trente dernières secondes du débat se tendent, et la victoire a son final.
+- **La chasse au loup** dans la salle d'attente, chacun pour soi, avec un classement, pendant que l'hôte prépare la partie.
+- **Une démonstration de trente secondes** à la toute première partie. On peut la passer.
+- **Trois formules** : Rapide, Classique, Longue. Le détail des réglages reste derrière un bouton.
+- **Le Médecin** : chaque nuit, il ausculte un joueur et apprend si les loups l'ont contaminé.
+- **Des bruitages refaits**, courts et proches du cinéma.
+
+## Ce qu'avait apporté la V3
 
 - **Un nouveau style, la gravure ancienne** : papier noir et encre crème la nuit, papier crème et encre noire le jour, papier rouge quand quelqu'un meurt.
-- **58 cartes vivantes** : chaque personnage respire, cligne des yeux, penche la tête et bouge les mains, comme une marionnette. On peut tourner sa carte du doigt, et quand on écoute son rôle, ses lèvres bougent.
+- **59 cartes vivantes** : chaque personnage respire, cligne des yeux, penche la tête et bouge les mains, comme une marionnette. On peut tourner sa carte du doigt, et quand on écoute son rôle, ses lèvres bougent.
 - **Des cartes holographiques**, d'une à trois couleurs : plus le rôle est fort, plus la carte en a.
-- **58 images de mort** : les fils sont coupés, la marionnette s'écroule, et sa tombe se lève, avec une phrase rien que pour elle.
+- **59 images de mort** : les fils sont coupés, la marionnette s'écroule, et sa tombe se lève, avec une phrase rien que pour elle.
 - **La lune raconte** : ses anneaux gravés vibrent avec la voix du narrateur, et deviennent les rayons du soleil au matin.
 - **Un accueil avec de vrais boutons**, chacun avec sa vignette gravée. « Rejoindre » est là dès le premier écran : celui qui arrive scanne le QR code, et il est dans la partie.
 - **Le loup** attend derrière la colline de l'accueil et suit le doigt. On le touche, il hurle : c'est aussi le moyen de vérifier le son avant de jouer. La nuit, les fenêtres s'éteignent une à une, et il bondit au moment où on l'entend hurler.
@@ -30,7 +43,7 @@ Le loup-garou raconté à voix haute, par un narrateur 100 % audio. Un seul tél
 - **Un duel pour les égalités** : au premier vote à égalité, personne ne meurt. Si le vote suivant finit encore à égalité, les joueurs concernés s'affrontent à un mini-jeu, et le perdant est condamné. Chacun sur son téléphone, ou face à face, chacun sa moitié d'écran. Dans les réglages : un duel tout de suite, ou le capitaine qui tranche.
 - **Les amoureux savent pour qui ils jouent** : un loup amoureux d'un villageois lit que son camp n'est plus la meute, et comment gagner à deux.
 - **Une fin qu'on prend le temps de lire** : chaque invité reste sur l'écran de fin autant qu'il veut, même si l'hôte relance ou s'en va, et repart au menu quand il veut. Chaque téléphone garde ses soixante dernières parties dans le palmarès, avec les cartes et le récit.
-- **La même lumière pour tous** : chaque carte éclaire pareil le visage de celui qui la regarde, pour ne trahir personne.
+- **Un écran sombre la nuit** : les dessins de chaque rôle ont la même clarté, pour ne trahir personne.
 - **Moins d'animations**, dans les réglages, pour ceux qui préfèrent ou pour un téléphone fatigué.
 
 La V2 avait apporté un téléphone par joueur, le maître du jeu, les joueurs IA, les mini-jeux, les soirées à thème et les badges.
@@ -79,7 +92,7 @@ Chaque fête a son accueil, son conte, sa phrase de fin, et quatre événements 
 
 ## Badges et statistiques
 
-À la fin de chaque partie, le jeu remet des badges d'après ce qui s'est vraiment passé : le meilleur menteur, la fine gâchette, l'ange gardien, l'erreur judiciaire… Il y en a dix-sept, deux au plus par joueur. Le narrateur les annonce à voix haute, et le badge dont il parle s'allume sur tous les téléphones. Dans le palmarès, chaque prénom ouvre une fiche : parties gagnées, parties finies en vie, résultats par camp, carte la plus reçue, séries et badges. Tout reste sur le téléphone.
+À la fin de chaque partie, le jeu remet des badges d'après ce qui s'est vraiment passé : le meilleur menteur, la fine gâchette, l'ange gardien, l'erreur judiciaire… Chacun en reçoit au moins un. Le narrateur annonce les plus beaux à voix haute, et le badge dont il parle s'allume sur tous les téléphones. Ils vont dans la collection, avec les exploits gagnés partie après partie et un badge pour chaque personnage joué. Dans le palmarès, chaque prénom ouvre une fiche : parties gagnées, parties finies en vie, résultats par camp, carte la plus reçue, séries et badges. Tout reste sur le téléphone.
 
 ## Les prénoms prêts
 
@@ -119,7 +132,7 @@ Cet indice se mérite. Une roue tire un mini-jeu au hasard, et tout le village j
 
 ## Ce qu'il y a dedans
 
-- De 4 à 20 joueurs, 58 personnages, aucun achat, aucune publicité, aucun compte.
+- De 4 à 20 joueurs, 59 personnages, aucun achat, aucune publicité, aucun compte.
 - Un narrateur enregistré qui mène toute la partie : cartes, nuits, morts, débat minuté, vote, victoire.
 - Il appelle les joueurs par leur prénom (plus de 1 200 prénoms enregistrés). Pour les autres, on peut enregistrer la prononciation au micro.
 - Pas assez nombreux ? Des joueurs IA complètent la table : ils ont une carte, ils votent, ils peuvent mentir, et le narrateur parle pour eux.
@@ -138,7 +151,7 @@ Cet indice se mérite. Une roue tire un mini-jeu au hasard, et tout le village j
 
 **Les gens simples** : Villageois, Cupidon, Sœurs, Frères, Innocent.
 
-**Ceux qui savent** : Voyante, Petite Fille, Renard, Montreur d'ours, Veilleur, Détective, Médium, Confesseur, Fouine, Boulanger.
+**Ceux qui savent** : Voyante, Petite Fille, Renard, Montreur d'ours, Veilleur, Détective, Médecin, Médium, Confesseur, Fouine, Boulanger.
 
 **Ceux qui protègent** : Sorcière, Protecteur, Ancien, Aubergiste, Chaperon rouge, Marionnettiste, Rebouteux.
 
@@ -148,7 +161,7 @@ Cet indice se mérite. Une roue tire un mini-jeu au hasard, et tout le village j
 
 **Ceux qui changent** : Enfant sauvage, Voleur, Servante, Comédien, Héritier, Maudit.
 
-**Seuls contre tous** : Loup solitaire, Joueur de flûte, Ange, Assassin, Sectaire, Mercenaire.
+**Seuls contre tous** : Loup solitaire (le « loup blanc »), Joueur de flûte, Ange, Assassin, Sectaire, Mercenaire.
 
 ## Pour modifier le jeu
 
@@ -166,7 +179,7 @@ Aucune étape de construction : ce sont des fichiers HTML, CSS et JavaScript ser
 | `js/chacun.js` | Le jeu à plusieurs téléphones : la salle, l'hôte et les joueurs |
 | `js/carte.js` | Les cartes en relief : on les tourne, elles vivent, elles meurent |
 | `js/holo.js` | Le dessin des cartes : profondeur, reflets, fils de marionnette |
-| `js/cartes.js` | Les 58 cartes : plans gravés, couleurs, articulations (fabriqué, à ne pas modifier à la main) |
+| `js/cartes.js` | Les 59 cartes : plans gravés, couleurs, articulations (fabriqué, à ne pas modifier à la main) |
 | `js/epitaphes.js` | La phrase sur chaque tombe |
 | `js/gravure.js`, `js/decor.js` | La lune, le village, le loup, les mâchoires |
 | `js/alertes.js` | Vibrations et notifications |
@@ -181,12 +194,16 @@ Aucune étape de construction : ce sont des fichiers HTML, CSS et JavaScript ser
 | `js/prenoms.js` | Les prénoms prêts à toucher |
 | `js/installer.js` | L'installation sur l'écran d'accueil, étape par étape |
 | `js/badges.js` | Les badges de fin de partie et les statistiques |
+| `js/collection.js` | Les 166 badges à collectionner |
+| `js/emblemes.js` | Les emblèmes des joueurs et les sceaux des badges |
+| `js/spectacle.js`, `js/final.js` | Les grands moments : votes, condamnation, mort, victoire |
+| `js/attente.js`, `js/demo.js` | La chasse de la salle d'attente, et la démonstration |
 | `js/app.js` | Les menus, la préparation, le palmarès |
 | `js/son.js` | Narrateur, ambiances, bruitages |
 | `outils/simuler.mjs` | Joue des milliers de parties au hasard pour vérifier les règles |
 | `outils/robots.mjs` | Fait jouer des tables entières de joueurs IA |
 | `outils/scenarios.mjs` | Vérifie les règles sur des cas précis |
-| `outils/fabriquer_voix.py` | Réenregistre le narrateur quand un texte change (`bref` : seulement ses phrases courtes) |
+| `outils/fabriquer_voix.py` | Réenregistre le narrateur quand un texte change (voir l'usage en tête du fichier) |
 | `outils/prononciations.txt` | Comment dire les prénoms difficiles |
 | `outils/fabriquer_sons.py` | Remonte les ambiances et les bruitages à partir des enregistrements |
 | `outils/gravure/` | L'atelier qui dessine les cartes, le village et l'icône |

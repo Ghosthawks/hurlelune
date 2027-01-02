@@ -62,7 +62,7 @@ kit.oeil,kit.tete,kit.bouche,kit.bras=oeil,tete,bouche,bras
 for n_,f_ in(('poing',_po),('doigts',_do),('index',_in),('paume',_pa)): setattr(kit,n_,main(n_,f_))
 import kit2; kit2.patte=main('patte',kit2.patte)
 import base
-import village1,village2,village3,village4,village5,village6,village7,loups,solos,refonte
+import village1,village2,village3,village4,village5,village6,village7,village8,loups,solos,refonte
 from base import CARTES,faire as _faire
 def faire(id):
     c=_faire(id); k=ETAT['ferme']

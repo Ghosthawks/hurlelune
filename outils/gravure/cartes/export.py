@@ -1,6 +1,6 @@
 # Découpe chaque carte, range ses plans sur une seule image et note leur place et leur profondeur.
 import sys,json,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import village1,village2,village3,village4,village5,village6,village7,loups,solos,refonte
+import village1,village2,village3,village4,village5,village6,village7,village8,loups,solos,refonte
 from base import *; from decors import DECORS; from PIL import Image
 DEMO=os.environ.get('SORTIE','/home/claude/hurlelune-v3/demo/'); SC=os.path.join(os.path.dirname(os.path.abspath(__file__)),'scenes-g.json')
 ANCIENS=dict(nuit=['c-g-loup0',384,484,0,0,125,1,[0,0,-66],1],etoiles=['c-g-voyante0',384,484,0,-14,110,1,[0,0,77],1],collines=['c-g-loup1',350,230,0,96,78,.7,[2,0,0],1])

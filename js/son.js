@@ -7,21 +7,22 @@ import { lireNoms, garderNom, effacerNom } from './stockage.js';
 export const cleNom = s => s.replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export const NARRATEURS = {
-  conteur: { nom: 'Le Conteur', detail: 'Voix grave, au coin du feu.', piste: 'conteur', vitesse: 1, echo: 0, hauteur: 0.7 },
-  spectre: { nom: 'Le Spectre', detail: 'Lent et caverneux.', piste: 'conteur', vitesse: 0.9, echo: 0.5, hauteur: 0.4 },
+  homme: { nom: 'Homme', detail: 'Une voix d’homme, grave et inquiétante.', piste: 'homme', hauteur: 0.6 },
 };
+// L'écho et le ton se règlent à part. Le ton ralentit ou accélère la bande : plus lent, donc plus grave.
+export const ECHOS = { non: 0, leger: 0.16, caverne: 0.5 }, TONS = { grave: 0.91, normal: 1, vif: 1.08 };
 export const AMBIANCES = { hasard: 'Surprise', foret: 'Forêt', feu: 'Feu de camp', pluie: 'Pluie', orage: 'Orage', vent: 'Vent d’hiver', marais: 'Marais', mystere: 'Musique', aucune: 'Silence' };
 export const FONDS = Object.keys(AMBIANCES).filter(k => !['hasard', 'aucune'].includes(k));   // « Surprise » en change chaque nuit
 
 // Chaque soirée à thème a sa propre piste : ses phrases (an_…) et son conte. Les badges aussi (bd_…).
-const PISTE_DE_FETE = { bd: 'badges', an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { if (id.startsWith('b_') || id === 'appele1') return '-bref'; if (id.startsWith('du_')) return '-duel'; const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
+const PISTE_DE_FETE = { bd: 'badges', an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { if (id.startsWith('b_') || id === 'appele1') return '-bref'; if (id.startsWith('demo')) return '-demo'; if (id.startsWith('du_')) return '-duel'; const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
 const AVANCE = 480, AVANCE_FX = 360;   // le temps que le message arrive partout avant l'heure dite (ms)
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 export class Son {
   constructor() {
     this.ctx = null; this.pistes = {}; this.enCours = {}; this.tampons = new Map(); this.sources = new Set(); this.jeton = 0;
-    this.volumes = { voix: 1, amb: 0.8, fx: 0.9 }; this.narrateur = 'conteur'; this.ambNom = null; this.amb = null; this.derniere = {}; this.vibre = 0;
+    this.volumes = { voix: 1, amb: 0.8, fx: 0.9 }; this.narrateur = 'homme'; this.echoVoix = 'non'; this.ton = 'normal'; this.ambNom = null; this.amb = null; this.derniere = {}; this.vibre = 0;
     this.parle = false; this.niveauLisse = 0; this.perso = new Map(); this.liste = null; this.sourdine = false; this.partage = null; this.recalage = 0; this.boucle = null; this.coupe = false; this.surClip = null;   // surClip : prévient l'écran quand une phrase commence
     lireNoms().then(m => { this.perso = m; });
   }
@@ -54,11 +55,14 @@ export class Son {
   }
   regler() {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, n = NARRATEURS[this.narrateur];
+    const t = this.ctx.currentTime;
     this.gVoix.gain.setTargetAtTime(this.volumes.voix, t, 0.05); this.gAmb.gain.setTargetAtTime(this.volumes.amb, t, 0.1); this.gFx.gain.setTargetAtTime(this.volumes.fx, t, 0.05);
-    this.gEcho.gain.setTargetAtTime(n.echo, t, 0.05);
+    this.gEcho.gain.setTargetAtTime(ECHOS[this.echoVoix] ?? 0, t, 0.05);
   }
   choisir(n) { if (NARRATEURS[n]) { this.narrateur = n; this.regler(); } }
+  timbre(echo, ton) { if (echo in ECHOS) this.echoVoix = echo; if (ton in TONS) this.ton = ton; this.regler(); }
+  get allure() { return { ...NARRATEURS[this.narrateur], vitesse: TONS[this.ton] || 1 }; }
+  repertoire() { return NARRATEURS[this.narrateur].piste; }
   get suspendu() { return this.ctx && this.ctx.state === 'suspended'; }
   suspendre() { this.annoncer({ k: 'pause' }); if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); try { speechSynthesis.cancel(); } catch { /* rien */ } }
   async reprendre() { if (!this.ctx) return; try { await this.ctx.resume(); } catch { /* rien */ } this.redireAmbiance(); }
@@ -120,7 +124,7 @@ export class Son {
   }
   async clip(piste, id) {
     let p = piste, c = p && p.clips[id];
-    if (!c && p && suiteDe(id)) { p = await this.piste(p.nom + suiteDe(id)).catch(() => null); c = p && p.clips[id]; }   // contes, fiches, règles, maître du jeu, fêtes : d'autres pistes
+    if (!c && suiteDe(id)) { p = await this.piste((p ? p.nom : this.repertoire()) + suiteDe(id)).catch(() => null); c = p && p.clips[id]; }   // contes, fiches, règles, maître du jeu, fêtes : d'autres pistes
     return c ? this.decoder(p.nom + '/' + id, () => p.data.slice(c[0], c[0] + c[1]), c[2]) : null;
   }
 
@@ -139,8 +143,8 @@ export class Son {
       if (Array.isArray(l)) { let i = Math.floor(Math.random() * l.length); if (l.length > 1 && this.derniere[s] === i) i = (i + 1) % l.length; this.derniere[s] = i; id = `${s}~${i}`; texte = l[i]; }
       return { id, texte, son: () => this.clip(p, id), ref: this.reference(p, id) };
     }
-    if (s.p) return { pause: s.p / 1000 };
-    if (s.fx) return { fx: s.fx };
+    if (s.p) return { pause: s.p / 1000 };   // un bruitage dans la phrase : { fx, t }, « t » est le temps qu'on lui laisse avant la suite
+    if (s.fx) return { fx: s.fx, t: s.t ?? 0.7, gain: s.g ?? 1 };
     if (s.r) return { texte: nomRole(s.r), son: () => this.clip(p, 'r_' + s.r), ref: this.reference(p, 'r_' + s.r) };
     if (s.s !== undefined) return { texte: LIGNES['nuit_' + s.s], son: () => this.clip(p, 'nuit_' + s.s), ref: this.reference(p, 'nuit_' + s.s) };
     if (s.n !== undefined) {
@@ -167,7 +171,7 @@ export class Son {
   // Chez l'hôte, partage = { hote: 1, envoyer }. Chez un joueur, partage = { heure } : ce qu'il faut ajouter à son horloge pour lire celle de l'hôte.
   // Chaque son part avec une petite avance et l'heure exacte où il doit être entendu.
   get hoteDuSon() { return !!(this.partage && this.partage.hote && this.partage.actif()); }
-  annoncer(m) { if (this.hoteDuSon) this.partage.envoyer({ t: 'son', v: this.narrateur, ...m }); }
+  annoncer(m) { if (this.hoteDuSon) this.partage.envoyer({ t: 'son', v: this.narrateur, q: this.ton, e: this.echoVoix, ...m }); }
   // À quel instant du contexte audio lancer un son pour qu'on l'entende à l'heure « ms » de cette horloge ? Le retard du haut-parleur est compté.
   quand(ms) {
     const c = this.ctx; let t = null;
@@ -182,11 +186,11 @@ export class Son {
   }
   // l : [{ c: phrase | n: prénom | f: bruitage, t: secondes après le départ }]. Le départ est donné à l'heure de ce téléphone.
   jouerPlan(l, depart, jeton, texte) {
-    const v = NARRATEURS[this.narrateur], p = this.pistes[v.piste], pn = this.pistes[v.piste + '-noms'];
+    const v = this.allure, p = this.pistes[v.piste], pn = this.pistes[v.piste + '-noms'];
     for (const x of l) {
       const quoi = x.f ? this.fichier(x.f) : x.n ? (pn && pn.clips[x.n] ? this.clipNom(pn, x.n) : Promise.resolve(null)) : this.clip(p, x.c);
-      quoi.catch(() => null).then(d => { if (!d || jeton !== this.jeton || !this.ctx) return; const y = this.poser(d.b, this.quand(depart + x.t * 1000), x.f ? this.gFx : this.entree, x.f ? 1 : v.vitesse); if (y && !x.f) { this.sources.add(y); y.s.onended = () => this.sources.delete(y); } });
-      if (texte && x.texte) setTimeout(() => { if (jeton === this.jeton) texte(x.texte); }, Math.max(0, depart + x.t * 1000 - performance.now()));
+      quoi.catch(() => null).then(d => { if (!d || jeton !== this.jeton || !this.ctx) return; const y = this.poser(d.b, this.quand(depart + x.t * 1000), x.f ? this.gFx : this.entree, x.f ? 1 : v.vitesse, x.g ?? 1); if (y && !x.f) { this.sources.add(y); y.s.onended = () => this.sources.delete(y); } });
+      if (texte && x.texte) setTimeout(() => { if (jeton === this.jeton) texte(x.texte, { nom: !!x.n }); }, Math.max(0, depart + x.t * 1000 - performance.now()));
       if (x.c && this.surClip) setTimeout(() => { if (jeton === this.jeton && this.surClip) this.surClip(x.c); }, Math.max(0, depart + x.t * 1000 - performance.now()));
     }
   }
@@ -194,7 +198,7 @@ export class Son {
     const l = []; let t = 0;
     for (const m of morceaux) {
       if (m.pause) { t += m.pause; continue; }
-      if (m.fx) { const f = await this.tirerEffet(m.fx); if (f) l.push({ f, t }); t += 0.7; continue; }
+      if (m.fx) { const f = await this.tirerEffet(m.fx); if (f) l.push({ f, t, g: m.gain }); t += m.t; continue; }
       l.push({ ...(m.ref.n ? { n: m.ref.n } : { c: m.ref.c }), t, texte: m.texte }); t += m.ref.d / v.vitesse + this.silence(m) / v.vitesse;
     }
     if (jeton !== this.jeton) return false; const depart = performance.now() + AVANCE;
@@ -206,17 +210,25 @@ export class Son {
   silence(m) { return /(\.\.\.|…)$/.test(m.texte) ? 0.34 : /,$/.test(m.texte) ? 0.02 : m.nom ? 0.2 : 0.16; }
   // Chez un joueur : l'hôte annonce un son, on le joue à la même heure que lui.
   recevoirSon(x) {
+    if (x.k === 'dire' || x.k === 'stop') this.jalonner(x);
     if (x.k === 'fx' && this.surEffet && (this.coupe || !this.ctx || this.ctx.state !== 'running')) this.surEffet(x.n, 300);   // sans le son, l'image suit quand même
     if (this.coupe || !this.ctx || this.ctx.state !== 'running' || !this.partage || !this.partage.heure) return; const heure = this.partage.heure(); if (heure === null) return; const depart = x.h - heure;
-    if (NARRATEURS[x.v]) { this.narrateur = x.v; this.regler(); }
+    if (NARRATEURS[x.v]) this.narrateur = x.v; this.timbre(x.e, x.q);   // la même voix que l'hôte, réglée pareil
     if (x.k === 'dire') { const jeton = ++this.jeton; this.couper(); this.parle = true; this.baisse.gain.setTargetAtTime(0.42, this.ctx.currentTime, 0.25); this.jouerPlan(x.l, depart, jeton); setTimeout(() => { if (jeton === this.jeton) { this.parle = false; this.baisse.gain.setTargetAtTime(1, this.ctx.currentTime, 0.6); } }, Math.max(0, depart + x.d * 1000 - performance.now())); }
     else if (x.k === 'stop') { this.jeton++; this.couper(); }
     else if (x.k === 'fx') { if (this.surEffet) this.surEffet(x.n, Math.max(0, depart - performance.now())); this.fichier(x.f).then(d => this.poser(d.b, this.quand(depart), this.gFx, 1, x.g)).catch(() => {}); }
     else if (x.k === 'amb') this.ambiance(x.n, 1.6, { depart, pos: x.p });
     else if (x.k === 'pause') { this.jeton++; this.couper(); this.ambiance(null, 0.4); }
   }
+  // Même muet, ce téléphone sait à quel moment un prénom est dit : l'image tombe avec la voix.
+  jalonner(x) {
+    for (const t of this.jalons || []) clearTimeout(t); this.jalons = []; if (x.k === 'stop') { if (this.surArret) this.surArret(); return; }
+    const h = this.partage && this.partage.heure ? this.partage.heure() : null; if (h === null) return; const d = x.h - h - performance.now();
+    for (const y of x.l) if (y.n) this.jalons.push(setTimeout(() => this.surNom && this.surNom(y.n), Math.max(0, d + y.t * 1000)));
+    this.jalons.push(setTimeout(() => this.surFin && this.surFin(), Math.max(0, d + x.d * 1000)));
+  }
   // Ce qu'il faut à un téléphone qui arrive en cours de route.
-  positionAmbiance() { const b = this.boucle; if (!b || !this.ambNom || !this.ctx || this.ctx.state !== 'running') return null; const h = performance.now() + 300, L = b.fin - b.debut, pos = b.debut + ((((b.pos - b.debut + (this.quand(h) - b.t)) % L) + L) % L); return { t: 'son', v: this.narrateur, k: 'amb', n: this.ambNom, h, p: +pos.toFixed(3) }; }
+  positionAmbiance() { const b = this.boucle; if (!b || !this.ambNom || !this.ctx || this.ctx.state !== 'running') return null; const h = performance.now() + 300, L = b.fin - b.debut, pos = b.debut + ((((b.pos - b.debut + (this.quand(h) - b.t)) % L) + L) % L); return { t: 'son', v: this.narrateur, q: this.ton, e: this.echoVoix, k: 'amb', n: this.ambNom, h, p: +pos.toFixed(3) }; }
   redireAmbiance() { const x = this.positionAmbiance(); if (x) this.annoncer(x); }
 
   // Les pistes dont ces phrases ont besoin sont-elles là ? On attend celles qui manquent, trois secondes au plus.
@@ -229,20 +241,20 @@ export class Son {
   async dire(suite, { noms = [], texte } = {}) {
     const jeton = ++this.jeton; this.couper();
     if (this.hoteDuSon) { await this.prete(suite); if (jeton !== this.jeton) return false; }   // pour parler partout à la fois, il faut connaître la durée de chaque phrase
-    const v = NARRATEURS[this.narrateur], morceaux = suite.map(s => this.resoudre(s, noms)).filter(Boolean);
+    const v = this.allure, morceaux = suite.map(s => this.resoudre(s, noms)).filter(Boolean);
     if (!this.ctx || this.ctx.state === 'closed') {   // aucun son possible : on laisse le temps de lire
-      for (const m of morceaux) { if (m.texte) { if (texte) texte(m.texte); if (m.id && this.surClip) this.surClip(m.id); await dormir(500 + m.texte.length * 45); } else if (m.pause) await dormir(m.pause * 1000); if (jeton !== this.jeton) return false; }
+      for (const m of morceaux) { if (m.texte) { if (texte) texte(m.texte, { nom: !!m.nom }); if (m.id && this.surClip) this.surClip(m.id); await dormir(500 + m.texte.length * 45); } else if (m.pause) await dormir(m.pause * 1000); if (jeton !== this.jeton) return false; }
       return true;
     }
     if (this.hoteDuSon && this.ctx.state === 'running' && morceaux.every(m => m.ref || m.pause || m.fx)) return this.direEnsemble(morceaux, jeton, v, texte);
     const prets = morceaux.map(m => (m.son ? m.son().catch(() => null) : null));
     this.parle = true; this.baisse.gain.setTargetAtTime(0.42, this.ctx.currentTime, 0.25);
     let t = this.ctx.currentTime + 0.06;
-    const lancer = m => { if (texte) texte(m.texte); if (m.id && this.surClip) this.surClip(m.id); }, legende = (m, quand) => { (async () => { if (await this.jusqua(quand, jeton)) lancer(m); })(); };
+    const lancer = m => { if (texte) texte(m.texte, { nom: !!m.nom }); if (m.id && this.surClip) this.surClip(m.id); }, legende = (m, quand) => { (async () => { if (await this.jusqua(quand, jeton)) lancer(m); })(); };
     for (let i = 0; i < morceaux.length; i++) {
       const m = morceaux[i];
       if (m.pause) { t += m.pause; continue; }
-      if (m.fx) { if (!(await this.jusqua(t - 0.05, jeton))) return false; this.effet(m.fx); t = Math.max(t, this.ctx.currentTime) + 0.7; continue; }
+      if (m.fx) { if (!(await this.jusqua(t - 0.05, jeton))) return false; this.effet(m.fx, m.gain); t = Math.max(t, this.ctx.currentTime) + m.t; continue; }
       const d = await prets[i];
       if (jeton !== this.jeton) return false;
       t = Math.max(t, this.ctx.currentTime + 0.02);
@@ -330,7 +342,7 @@ export class Son {
       const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = d.b; s.loop = true; s.loopStart = a.debut; s.loopEnd = a.fin; g.gain.value = 0;
       const L = a.fin - a.debut, h = avec ? avec.depart : performance.now() + AVANCE_FX, n = this.ctx.currentTime + 0.02; let pos = avec ? avec.pos : a.debut + Math.random() * (L - 1), t = this.hoteDuSon || avec ? this.quand(h) : n;
       if (t < n) { pos = a.debut + ((((pos - a.debut + n - t) % L) + L) % L); t = n; }
-      s.connect(g); g.connect(this.gAmb); s.start(t, pos); g.gain.setTargetAtTime(1, t, fondu / 2.5); this.amb = { s, g }; this.boucle = { t, pos, debut: a.debut, fin: a.fin }; if (this.hoteDuSon) this.redireAmbiance();
+      s.connect(g); g.connect(this.gAmb); s.start(t, pos); g.gain.setTargetAtTime(nom === 'village' ? 0.45 : 1, t, fondu / 2.5); this.amb = { s, g }; this.boucle = { t, pos, debut: a.debut, fin: a.fin }; if (this.hoteDuSon) this.redireAmbiance();
     } catch { this.ambNom = null; }
   }
 

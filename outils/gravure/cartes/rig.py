@@ -1,7 +1,7 @@
 # Les fils de la marionnette : pour chaque rôle, où pivotent la tête, les bras et les objets, où sont les yeux et la bouche.
 import json,re,numpy as np,os
 from PIL import Image
-A='/home/claude/hurlelune-v3/'; V=json.load(open(A+'atelier/vivant.json')); S=json.load(open(A+'cartes58/scenes-g.json')); ORDRE=json.load(open(A+'atelier/ordre.json')); IMG=A+'jeu/img/'
+A='/home/claude/hurlelune-v3/'; V=json.load(open(A+'atelier/vivant.json')); S=json.load(open(A+'cartes58/scenes-g.json')); ORDRE=json.load(open(A+'atelier/ordre.json')); IMG=A+'jeu4/img/'
 CADRE=['c-g-cadre',240,340,0,0,0,1,[2,.9,0],0]
 S['loup']=[['c-g-loup0',384,484,0,0,125,1,[0,0,-66],1],['c-g-loup1',350,230,0,96,78,.7,[2,0,0],1],['tete',240,248,0,4,30,.3,[1,0,14],1],['k-village',304,164,0,104,8,.6,[2,.5,0],1],['c-g-loup2',312,132,0,124,-10,.45,[2,1.1,0],0]]
 S['sorciere']=[['c-g-sorciere0',384,484,0,0,118,1,[0,0,-26],1],['c-g-sorciere1',290,390,0,-4,52,.36,[2,.1,0],1],['c-g-sorciere2',110,150,-54,80,24,.7,[2,0,0],1],['c-g-sorciere3',110,150,56,74,14,.7,[2,0,0],1],['c-g-sorciere4',330,110,0,166,12,.5,[2,0,0],1],['c-g-sorciere5',60,150,72,-128,-12,.5,[2,1.57,0],0]]
@@ -10,7 +10,7 @@ V['loup']={'ordre':['d','d','tete','d',0],'tetes':[],'yeux':[],'bouches':[],'bra
 # allures : m marionnette (pose, pause, pose), s houle, c pendule, b petits coups, k maillet, t tremble, v battement d'aile
 R=lambda u,v:('r',u,v)
 G=dict(
- voyante=[(3,-1,-120,150,2.2,'m'),(3,1,120,150,2.2,'m')],chasseur=[(1,0,-62,176,1.2,'m')],aubergiste=[(1,-1,-117,174,2.2,'m'),(1,1,117,174,2.2,'m')],villageois=[(1,0,54,174,1.7,'m')],petite=[(1,-1,-230,20,.5,'m')],
+ medecin=[(1,0,116,214,1.8,'m'),(2,0,-110,206,1.6,'m')],voyante=[(3,-1,-120,150,2.2,'m'),(3,1,120,150,2.2,'m')],chasseur=[(1,0,-62,176,1.2,'m')],aubergiste=[(1,-1,-117,174,2.2,'m'),(1,1,117,174,2.2,'m')],villageois=[(1,0,54,174,1.7,'m')],petite=[(1,-1,-230,20,.5,'m')],
  renard=[(0,0,*R(0,1)[1:],3.4,'s','r'),(2,0,*R(0,0)[1:],2.4,'c','r')],ours=[(1,0,-61,178,1.4,'m')],veilleur=[(2,0,144,64,1.7,'c')],medium=[(1,0,*R(-.6,1)[1:],2.4,'s','r')],confesseur=[(2,0,123,86,1.8,'c')],
  boulanger=[(1,-1,-110,178,1.7,'m',-20),(1,1,110,160,1.5,'m',-20)],protecteur=[(1,0,0,210,.9,'m')],ancien=[(1,0,49,178,1.3,'m')],chaperon=[(2,0,102,162,1.6,'c')],rebouteux=[(1,0,20,210,1,'b'),(2,-1,*R(-.6,-1)[1:],2.2,'c','r'),(2,1,*R(.6,-1)[1:],2.2,'c','r')],
  colosse=[(1,-1,-130,194,1.6,'m',-14),(1,1,134,180,1.7,'b',-14)],barbier=[(2,0,-97,192,1.9,'m')],exorciste=[(1,-1,-89,166,2.4,'b'),(1,1,81,170,1.1,'m')],pyromane=[(2,-1,-79,170,1.7,'m'),(2,1,97,172,1.5,'m')],fossoyeur=[(2,0,*R(0,1)[1:],2.6,'m','r')],
@@ -29,10 +29,10 @@ O=dict(renard=[(0,1.6,90,0)],medium=[(1,2,70,1)],detective=[(1,1.3,46,0)],chienl
 PULSE=dict(voyante=(2,.05),cupidon=(0,.06),traitre=(0,.014),veilleur=(0,.012),pyromane=(0,.014)); LUEUR=dict(veilleur=0,pyromane=0,chaperon=0)
 FEU=dict(veilleur=2,pyromane=2,servante=1,medium=2,louve=1)
 # tête : plan, pivot x, pivot y, zone (2 tout ce qui est au-dessus, 3 un disque, 4 droite, 5 gauche), a, b, largeur
-T=dict(ours=[(0,0,40,2,0,40,26)],renard=[(1,-4,62,2,0,62,24)],bouc=[(0,0,62,2,0,62,24)],chienloup=[(0,0,54,2,0,54,24)],louveteau=[(0,0,40,2,0,40,16)],louve=[(0,58,60,2,0,58,34)],fouine=[(0,0,4,2,0,2,16)],chevalier=[(1,0,54,2,0,54,16)],corbeau=[(0,12,-22,2,0,-24,26)],assassin=[(0,0,66,2,0,64,26)],
+T=dict(medecin=[(0,0,66,2,0,66,26)],ours=[(0,0,40,2,0,40,26)],renard=[(1,-4,62,2,0,62,24)],bouc=[(0,0,62,2,0,62,24)],chienloup=[(0,0,54,2,0,54,24)],louveteau=[(0,0,40,2,0,40,16)],louve=[(0,58,60,2,0,58,34)],fouine=[(0,0,4,2,0,2,16)],chevalier=[(1,0,54,2,0,54,16)],corbeau=[(0,12,-22,2,0,-24,26)],assassin=[(0,0,66,2,0,64,26)],
  soeur=[(0,41,34,2,0,36,14),(1,-41,34,2,0,36,14)],frere=[(1,-64,8,2,0,10,14),(2,62,20,2,0,22,14),(3,-2,56,2,0,56,12)],sonneur=[(0,-10,96,2,0,92,26)],sorciere=[(0,0,44,2,0,46,26)])
 QUEUE=dict(louveteau=[(0,3,66,146,5,'s',108,84,46)],fouine=[(0,-1,-58,140,3,'s',-52)])
-MORT=dict(loup=-44,vorace=-44,enrage=-44,solitaire=-40,devin=-6,sonneur=-46,frere=-16,enfant=-6,ours=0,cupidon=8,colosse=26,voyante=14,marionnettiste=20,chevalier=0,corbeau=10,louve=-8,louveteau=-4,fouine=10,bouc=-18,renard=-26,chienloup=-20)
+MORT=dict(medecin=-14,loup=-44,vorace=-44,enrage=-44,solitaire=-40,devin=-6,sonneur=-46,frere=-16,enfant=-6,ours=0,cupidon=8,colosse=26,voyante=14,marionnettiste=20,chevalier=0,corbeau=10,louve=-8,louveteau=-4,fouine=10,bouc=-18,renard=-26,chienloup=-20)
 ENSEMBLE=dict(soeur=[1],frere=[2,3])   # ceux qui respirent et tombent avec le premier
 SUIT=dict(solitaire=[1,2],devin=[0],enrage=[0])
 EFFACE=dict(confesseur=[1],veilleur=[0],pyromane=[0],chaperon=[0],heritier=[0],mercenaire=[0],innocent=[0],traitre=[0],cupidon=[0],solitaire=[0],flute=[1],detective=[1],medium=[1],comedien=[1],voyante=[2],sonneur=[1],chienloup=[1],barbier=[0],fossoyeur=[0])
@@ -74,12 +74,12 @@ for id in ORDRE:
     if v['paupieres']: d['p']=[[P(q[0]),int(q[1]=='bouche'),*q[2:6],*q[7 if len(q)>7 else 6]] for q in v['paupieres']]
     menton=max([q[2]+q[4] for q in v['tetes'] if q[0]==main] or [40]); d['m']=MORT.get(id,R2(min(6,36-menton)))
     d={k:x for k,x in d.items() if x}; SC[id]=l; VIE[id]=d
-src=open('medaillons.py').read(); M=eval(src[src.index('M=dict(')+2:src.index('\ndef tete3d')]); VIS={}
+src=open('medaillons.py').read(); M=eval(src[src.index('M=dict(')+2:src.index('\nM2=dict')]); VIS={}
 for id in ORDRE:
     if id in M: VIS[id]=list(M[id][:3])
     else: t=V[id]['tetes'][0]; VIS[id]=[R2(t[1]),R2(t[2]-8),R2(t[4]*1.42)]
 LUM=json.load(open(A+'atelier/lumiere.json')) if os.path.exists(A+'atelier/lumiere.json') else {}
 for id in ORDRE: VIS[id].append(LUM.get(id,0))   # rayon de la bougie : chaque fenêtre éclaire pareil le visage de celui qui regarde
 raretes=open(A+'demo/raretes.js').read(); raretes=re.sub(r"^'use strict';\n",'',raretes).replace('const ','export const ')
-js='// Les 58 cartes : leurs plans gravés, leurs encres, et les fils qui les font bouger. Fichier fabriqué par l’atelier de gravure.\n'+raretes+'\nexport const SCENES = '+json.dumps(SC,separators=(',',':'),ensure_ascii=False)+';\nexport const VIE = '+json.dumps(VIE,separators=(',',':'),ensure_ascii=False)+';\nexport const VISAGES = '+json.dumps(VIS,separators=(',',':'))+';\nexport const RANG = '+json.dumps({k:i for i,k in enumerate(ORDRE)},separators=(',',':'))+';\n'
-js=js.replace('.0,',',').replace('.0]',']'); open(A+'jeu/js/cartes.js','w').write(js); print(len(js)//1024,'Ko')
+js='// Les 59 cartes : leurs plans gravés, leurs encres, et les fils qui les font bouger. Fichier fabriqué par l’atelier de gravure.\n'+raretes+'\nexport const SCENES = '+json.dumps(SC,separators=(',',':'),ensure_ascii=False)+';\nexport const VIE = '+json.dumps(VIE,separators=(',',':'),ensure_ascii=False)+';\nexport const VISAGES = '+json.dumps(VIS,separators=(',',':'))+';\nexport const RANG = '+json.dumps({k:i for i,k in enumerate(ORDRE)},separators=(',',':'))+';\n'
+js=js.replace('.0,',',').replace('.0]',']'); open(A+'jeu4/js/cartes.js','w').write(js); print(len(js)//1024,'Ko')

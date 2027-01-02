@@ -6,12 +6,15 @@ import { OPTIONS } from './moteur.js';
 import { CONTES } from './contes.js';
 import { monter, battre, arrivee, fermer, ouvrir, lettres, entendre, prechargerNuit, oublierTitre } from './gravure.js';
 import { carte, lunes, titreCarte, chargerCartes } from './carte.js';
+import { grandsVolets, volets, plonger, arriver } from './ouverture.js';
+import { ombreLune } from './decor.js';
 import { CARTES, RARETES } from './cartes.js';
 import { adresses as imagesDesCartes } from './holo.js';
-import { Son, NARRATEURS, AMBIANCES, FONDS, cleNom } from './son.js';
+import { Son, NARRATEURS, ECHOS, TONS, AMBIANCES, FONDS, cleNom } from './son.js';
 import { Jeu, partieEnCours } from './jeu.js';
 import { cielDeFin, corpsDeFin, garderPartie, heure, lignesDeScores, lignesDesParties, oublierParties, partieGardee } from './fin.js';
-import { BADGES, sceau, meilleurFlair, statistiques } from './badges.js';
+import { BADGES, meilleurFlair, statistiques } from './badges.js';
+import { album, CATEGORIES, COLLECTION, compter, medaille, nomBadge, ranger, total } from './collection.js';
 import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite, demanderPrenoms } from './chacun.js';
 import { habitues, garderHabitues, retenirPrenoms, prets, lireListe } from './prenoms.js';
 import { PEUT_VIBRER, PEUT_NOTIFIER, VIBRATIONS, vibrer, notifsPermises, demanderNotifs, effacerNotifs } from './alertes.js';
@@ -19,13 +22,20 @@ import { NOMS_IA } from './cerveau.js';
 import { DEFIS } from './defis.js';
 import { FETES, feteDuJour, decorer, animer, eteindre, guetterMinuit, avantMinuit } from './fetes.js';
 import { lireCode } from './reseau.js';
+import { demo } from './demo.js';
+import { chasser, tableauDeChasse } from './attente.js';
 import { installee, aProposer, enUnBouton, demanderInstallation, vientDInstaller, suivre, etapes, listeEtapes, retenirSalle, salleRetenue, IOS } from './installer.js';
 import { PEUT_SCANNER, scanner } from './scanner.js';
 import { dessinerQR } from './qr.js';
 import { lire, ecrire, oublier, ADRESSE } from './stockage.js';
-import { $, $$, esc, ic, med, ciel, gel, geler, avis, feuille, fermerFeuille, feuilleOuverte, demander, soigner, typo, papier } from './outils.js';
+import { $, $$, esc, ic, med, ciel, gel, geler, mini, avis, feuille, fermerFeuille, feuilleOuverte, demander, soigner, typo, papier } from './outils.js';
 
-const REGLAGES = { voix: 'conteur', ambiance: 'hasard', rythme: 'normal', volVoix: 1, volAmb: 0.8, sousTitres: true, delai: 20, sonPartout: true, lecteur: 'voix', fantomes: true, vibration: 'forte', notifs: false, theme: 'jeu', calme: false, ...OPTIONS, fete: 'auto' };
+// Ce que raconte le narrateur : du strict minimum à tout, à chaque fois.
+const PAROLES = {
+  directes: ['Direct', 'Le strict minimum, sans aucune explication. Pour une table qui connaît le jeu.'], courtes: ['Normal', 'Il explique chaque chose une fois, pour toujours. Ensuite, il va droit au but.'],
+  conteur: ['Conteur', 'Il soigne l’ambiance à chaque phrase, sans répéter les explications.'], completes: ['Bavard', 'Il dit tout, à chaque partie : l’ambiance et les explications.'],
+};
+const REGLAGES = { voix: 'homme', echo: 'non', ton: 'normal', ambiance: 'hasard', rythme: 'normal', volVoix: 1, volAmb: 0.8, sousTitres: true, delai: 20, sonPartout: true, lecteur: 'voix', fantomes: true, vibration: 'forte', notifs: false, theme: 'jeu', calme: false, musique: true, ...OPTIONS, fete: 'auto' };
 // La page elle-même vient peut-être de la mémoire d'une autre version : on ajoute ce qui lui manque.
 for (const [id, t] of [['lien', 'p'], ['souffleur', 'div'], ['bulle', 'div'], ['couche', 'div']]) if (!$('#' + id)) { const e = document.createElement(t); e.id = id; e.hidden = id === 'souffleur' || id === 'bulle'; document.body.append(e); }
 const vue = $('#vue');
@@ -34,7 +44,7 @@ const MOINS = matchMedia('(prefers-reduced-motion: reduce)');
 // Un réglage gardé par une version plus ancienne peut nommer une voix ou une ambiance qui n'existe plus : on revient alors à celle d'origine.
 function reglagesGardes() {
   const g = lire('reglages', {}), r = { ...REGLAGES }; for (const k of Object.keys(REGLAGES)) if (g && typeof g[k] === typeof REGLAGES[k]) r[k] = g[k];
-  if (!NARRATEURS[r.voix]) r.voix = REGLAGES.voix; if (!AMBIANCES[r.ambiance]) r.ambiance = REGLAGES.ambiance; r.calme = lire('calme', MOINS.matches); return r;   // sans choix de sa part, on suit le réglage du téléphone
+  if (!NARRATEURS[r.voix]) r.voix = REGLAGES.voix; if (!(r.echo in ECHOS)) r.echo = 'non'; if (!(r.ton in TONS)) r.ton = 'normal'; if (!PAROLES[r.consignes]) r.consignes = 'courtes'; if (!AMBIANCES[r.ambiance]) r.ambiance = REGLAGES.ambiance; r.calme = lire('calme', MOINS.matches); return r;   // sans choix de sa part, on suit le réglage du téléphone
 }
 // La V3 suit les retours de la première grande soirée : chaque rôle est appelé, le narrateur va droit au but, le téléphone vibre fort. Une seule fois : ensuite, chacun garde ses choix.
 if (!lire('v3', false)) {
@@ -52,7 +62,7 @@ const app = {
   regler(cle, v) {
     this.reglages[cle] = v; ecrire('reglages', this.reglages);
     if (cle === 'volVoix') this.son.volumes.voix = v; if (cle === 'volAmb') { this.son.volumes.amb = v; this.son.volumes.fx = Math.min(1.2, v * 1.15); }
-    if (cle === 'theme') this.habiller(); if (cle === 'calme') { ecrire('calme', v); document.documentElement.classList.toggle('calme', v); } if (cle === 'fete') { this.decorer(); animer(this.fete(), 5); if (this.salon) this.salon.diffuser(); } if (cle === 'voix') this.son.choisir(v); else this.son.regler();
+    if (cle === 'musique') this.son.ouvrir().then(() => this.musique()); if (cle === 'theme') this.habiller(); if (cle === 'calme') { ecrire('calme', v); document.documentElement.classList.toggle('calme', v); } if (cle === 'fete') { this.decorer(); animer(this.fete(), 5); if (this.salon) this.salon.diffuser(); } if (cle === 'voix') this.son.choisir(v); else if (cle === 'echo' || cle === 'ton') this.son.timbre(this.reglages.echo, this.reglages.ton); else this.son.regler();
   },
   // « Comme le jeu » : menus et nuits sombres, journées claires. La nuit reste toujours noire, pour que personne ne soit éclairé.
   // Les couleurs changent d'un coup : une transition laisserait un instant du texte sombre sur un fond sombre.
@@ -93,14 +103,17 @@ const app = {
   // L'historique du téléphone suit la pile des écrans : revenir à l'accueil ne laisse rien derrière soi.
   empiler(ou) { const n = this.pile.push(ou) - 1; history.pushState({ ou, n }, ''); },
   aller(ou, retour) {
+    const avantOu = this.ou, recule = retour && avantOu && avantOu !== 'accueil' && avantOu !== 'jeu';
     const k = this.pile.lastIndexOf(ou);
     if (!retour && k >= 0 && k < this.pile.length - 1) return history.go(k - this.pile.length + 1);
     if (this.invite && !this.jeu && ou !== 'rejoindre') { this.invite.partir(); this.inviteFini(); }
     if (this.fermerBulle) this.fermerBulle(); this.essai++; this.ou = ou; this.son.taire(); fermerFeuille(true); $('#legende').textContent = '';
     if (!retour) { if (this.pile[this.pile.length - 1] === 'jeu') { this.pile[this.pile.length - 1] = ou; history.replaceState({ ou, n: this.pile.length - 1 }, ''); } else this.empiler(ou); }
     ciel('crepuscule', ou === 'accueil' ? 'accueil' : 'coin'); window.scrollTo(0, 0); this.decorer(); if (ou === 'accueil') setTimeout(() => { if (this.ou === 'accueil') animer(this.fete(), 7, undefined, true); }, 500); else eteindre();
-    this.etatLien(); geler(); vue.oninput = null; document.title = TITRES[ou] ? `${TITRES[ou]} · Hurlelune` : TITRE; VUES[ou](); vue.focus({ preventScroll: true });
+    this.etatLien(); geler(); vue.oninput = null; document.title = TITRES[ou] ? `${TITRES[ou]} · Hurlelune` : TITRE; VUES[ou](); $('#ombre').setAttribute('d', ombreLune(PHASES[ou] ?? 1)); if (ou !== 'accueil') arriver(recule); this.musique(); vue.focus({ preventScroll: true });
   },
+  // La musique des menus : seulement quand personne d'autre n'est relié, et jamais quand l'écran est éteint.
+  musique() { const s = this.son; if (!s.ctx || s.ctx.state !== 'running' || this.ou === 'jeu') return; const oui = this.reglages.musique && !s.coupe && !this.invite && !this.salon && !['rejoindre', 'salon'].includes(this.ou) && !document.hidden; s.ambiance(oui ? 'village' : null, 2.6); },
   entrerEnJeu() { if (this.fermerBulle) this.fermerBulle(); if (this.pile[this.pile.length - 1] !== 'jeu') this.empiler('jeu'); this.ou = 'jeu'; document.title = 'La partie · Hurlelune'; },
   // Les contes que cette table n'a pas encore entendus passent en premier.
   contes() {
@@ -111,6 +124,11 @@ const app = {
   defis() {
     const vus = lire('defis', []), l = Object.keys(DEFIS).sort(() => Math.random() - 0.5).sort((a, b) => vus.indexOf(a) - vus.indexOf(b)), tel = l.filter(k => DEFIS[k].forme === 'tel'), table = l.filter(k => DEFIS[k].forme !== 'tel'), r = [];
     while (tel.length || table.length) r.push((table.length && (!tel.length || Math.random() < 0.45) ? table : tel).shift()); return r;
+  },
+  // La chasse de la salle d'attente, vue par l'hôte. Il peut jouer aussi.
+  chasseBouge() {
+    dispatchEvent(new Event('hurlelune-scores')); const z = $('[data-chasse-hote]', vue), s = this.salon; if (!z || !s) return; const l = s.chasseurs(); z.innerHTML = l.length ? `<div class="encart-chasse"><b>La chasse, en attendant</b>${tableauDeChasse(s.noms, l, s.hote && s.hote.nom)}${s.hote ? '<button class="b s fin" data-chasser>Jouer aussi</button>' : ''}</div>` : ''; soigner(z);
+    const b = $('[data-chasser]', z); if (b) b.onclick = e => { e.stopPropagation(); this.son.ouvrir(); chasser({ son: (n, g) => this.son.effet(n, g, true), fini: r => { const h = s.hote; if (h) { h.chasse = Math.max(h.chasse ?? 0, r); ecrire('chasse', Math.max(lire('chasse', 0), r)); s.diffuser(); } this.chasseBouge(); }, classement: () => tableauDeChasse(s.noms, s.chasseurs(), s.hote && s.hote.nom) }); };
   },
   async demarrer(noms, compo, sur = this.neuve) {
     if (this.salon) {   // la table a pu changer depuis la dernière partie
@@ -204,7 +222,7 @@ const app = {
     if (j) j.quitter(); else { this.invite.partir(); this.inviteFini(); } avis('L’hôte a fermé la partie.', 4000); this.aller('accueil');
   },
 
-  appliquer() { this.son.choisir(this.reglages.voix); this.son.volumes.voix = this.reglages.volVoix; this.son.volumes.amb = this.reglages.volAmb; this.son.volumes.fx = Math.min(1.2, this.reglages.volAmb * 1.15); this.son.regler(); },
+  appliquer() { this.son.choisir(this.reglages.voix); this.son.timbre(this.reglages.echo, this.reglages.ton); this.son.volumes.voix = this.reglages.volVoix; this.son.volumes.amb = this.reglages.volAmb; this.son.volumes.fx = Math.min(1.2, this.reglages.volAmb * 1.15); this.son.regler(); },
   // Un prénom que personne ne porte déjà à table.
   nomIA() { const l = NOMS_IA.filter(n => !this.joueurs.some(j => cleNom(j) === cleNom(n))); return l[Math.floor(Math.random() * l.length)] || `Joueur ${this.joueurs.length + 1}`; },
   // ---------- Scores de la soirée ----------
@@ -220,11 +238,15 @@ const app = {
     return { parties: e.parties, l: this.classement(plus) };
   },
   noterPartie(s, cfg = {}, badges = {}, points = null, moi = null) {
+    if (!Number.isInteger(moi)) moi = -1;   // un seul téléphone pour tous : personne en particulier (null >= 0 est vrai)
     const d = Date.now(), h = lire('palmares', []); h.unshift({ d, g: s.gagnant, n: s.nuits, j: s.joueurs.filter(p => !(cfg.robots || []).includes(p.i)).map(p => ({ n: p.nom, r: p.role, v: s.vainqueurs.includes(p.i) ? 1 : 0, s: p.vivant ? 1 : 0, l: p.loup ? 1 : 0, ...(badges[p.i] ? { b: badges[p.i] } : {}) })) });
-    ecrire('palmares', h.slice(0, 200)); garderPartie(d, s, { robots: cfg.robots || [], points, badges, moi: moi >= 0 ? moi : null });
+    h[0].t = s.joueurs.length; ecrire('palmares', h.slice(0, 200)); garderPartie(d, s, { robots: cfg.robots || [], points, badges, moi: moi >= 0 ? moi : null });
+    const gains = {}; for (const p of s.joueurs) if (!(cfg.robots || []).includes(p.i)) gains[p.i] = ranger(h, p.nom, cleDe, p.i === moi ? { chasse: lire('chasse', 0) } : {});
+    if (moi >= 0) ecrire('moi', s.joueurs[moi].nom); return gains;
   },
 };
 
+const cleDe = n => cleNom(n) || n;
 // Un volet se déroule sous la carte : la Voyante voit-elle ceux qui sont devenus loups ? On le choisit à chaque partie.
 const phraseVolet = enrage => (app.reglages.contamines ? (enrage ? 'En regardant un joueur, elle apprend aussi s’il a été mordu. Plus dur pour les loups.' : 'En regardant le Maudit, elle apprend aussi s’il est devenu loup.') : enrage ? 'Elle ne voit que la carte. Un joueur mordu lui paraît innocent.' : 'Elle ne voit que la carte du Maudit, sans savoir s’il a changé de camp.');
 const voletVoyante = (enrage, neuf) => `<div class="volet${neuf ? ' neuf' : ''}"><div>${choixDe('contamines', 'La Voyante voit-elle les contaminés ?', phraseVolet(enrage), [[false, 'Non'], [true, 'Oui']])}</div></div>`;
@@ -234,10 +256,19 @@ const montrerVolet = () => { const v = $('.volet', vue), b = $('.bas', vue); if 
 const seTrahit = c => (c.voyante ? ['enrage', 'maudit'].filter(r => c[r]) : []);
 // La salle survit à une page rechargée : les téléphones s'y reconnectent tout seuls.
 const salleRecente = ms => { const g = lire('salle', null); return g && g.code && Date.now() - g.date < ms ? g : null; };
-const TITRE = document.title, TITRES = { mode: 'Comment jouer', salon: 'La salle', rejoindre: 'Rejoindre', joueurs: 'La table', cartes: 'Les cartes', veillee: 'La partie', guide: 'Personnages', regles: 'Règles', palmares: 'Palmarès', partie: 'Une partie', badges: 'Les badges', installer: 'L’appli', reglages: 'Réglages', credits: 'Crédits' };
+// La lune du coin se remplit à mesure que la partie se prépare.
+const PHASES = { mode: .3, rejoindre: .3, joueurs: .55, salon: .55, cartes: .8, veillee: 1 };
+const TITRE = document.title, TITRES = { mode: 'Comment jouer', salon: 'La salle', rejoindre: 'Rejoindre', joueurs: 'La table', cartes: 'Les cartes', veillee: 'La partie', guide: 'Les rôles', regles: 'Règles', palmares: 'Palmarès', partie: 'Une partie', badges: 'La collection', installer: 'L’appli', reglages: 'Réglages', credits: 'Crédits' };
 const entete = (t, a = 'retour') => `<header class="entete"><button class="rond" data-a="${a}" aria-label="Retour">${ic('retour')}</button><h1>${t}</h1></header>`;
 // La barre du navigateur prend la couleur du ciel.
 const peindreBarre = () => { const m = $('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--fond').trim(); };
+// Trois façons de jouer. Une formule règle tout d'un coup ; le détail reste derrière un bouton.
+const FORMULES = {
+  rapide: { nom: 'Rapide', duree: 'Débats de 2 minutes', txt: 'On va droit au but.', r: { rythme: 'rapide', debat: 120, delai: 15, temps: 8, indices: 'premier', defis: false, evenements: false, contes: false, parole: 0, egalite: 'aussitot' } },
+  classique: { nom: 'Classique', duree: 'Débats de 3 minutes', txt: 'Un indice, et des mini-jeux le matin.', r: { rythme: 'normal', debat: 180, delai: 20, temps: 10, indices: 'premier', defis: true, evenements: false, contes: false, parole: 0, egalite: 'duel' } },
+  longue: { nom: 'Longue', duree: 'Débats de 5 minutes', txt: 'Un imprévu chaque matin, et le temps de mentir.', r: { rythme: 'normal', debat: 300, delai: 30, temps: 15, indices: 'toujours', defis: true, evenements: true, contes: true, parole: 0, egalite: 'duel' } },
+};
+const formule = () => Object.keys(FORMULES).find(k => Object.entries(FORMULES[k].r).every(([c, v]) => app.reglages[c] === v)) || null;
 const inter = (cle, t, d) => `<div class="reglage"><button class="inter" role="switch" aria-checked="${!!app.reglages[cle]}" data-bascule="${cle}"><div><b>${t}</b><span>${d}</span></div><i></i></button></div>`;
 const choixDe = (cle, t, d, l) => `<div class="reglage" role="radiogroup" aria-label="${t}"><b>${t}</b>${d ? `<span>${d}</span>` : ''}<div class="puces">${l.map(([v, n]) => `<button class="puce" role="radio" aria-checked="${app.reglages[cle] === v}" data-cle="${cle}" data-val='${JSON.stringify(v)}'>${n}</button>`).join('')}</div></div>`;
 // À quoi sert le téléphone de l'hôte pendant la partie.
@@ -257,8 +288,10 @@ const telephone = () => `${choixDe('theme', 'Couleurs', 'La nuit, l’écran res
   ${inter('calme', 'Moins d’animations', MOINS.matches ? 'Ton téléphone demande moins d’animations. Coupe ce réglage pour voir bouger les cartes.' : 'Les cartes, le loup et les titres ne bougent plus.')}
   ${choixDe('vibration', PEUT_VIBRER ? 'Vibration' : 'Signal', PEUT_VIBRER ? 'Quand c’est à toi, la nuit. Touche une force pour l’essayer.' : 'Ce téléphone ne sait pas vibrer depuis une page web. Il fait un cri de chouette.', VIBRATIONS)}
   ${PEUT_NOTIFIER ? `<div class="reglage"><button class="inter" role="switch" aria-checked="${!!(app.reglages.notifs && notifsPermises())}" data-bascule="notifs"><div><b>Notifications</b><span>Ton téléphone te prévient quand c’est à toi, même s’il est verrouillé.</span></div><i></i></button></div>` : '<div class="reglage"><b>Notifications</b><span>Ce navigateur ne les permet pas. Sur iPhone, ajoute d’abord Hurlelune à l’écran d’accueil, puis ouvre le jeu depuis son icône.</span></div>'}`;
-// Une explication n'est donnée qu'une fois, pour toujours. Un bouton les remet toutes à zéro, pour une table de débutants.
-const narrateur = () => `<div class="reglage" role="radiogroup" aria-label="Explications du narrateur"><b>Explications du narrateur</b><span>${app.reglages.consignes === 'completes' ? 'Il redonne toutes les explications, même si vous les connaissez.' : 'Il explique chaque chose une fois, pour toujours. Ensuite, il va droit au but.'}</span><div class="puces">${[['courtes', 'Une seule fois'], ['completes', 'À chaque partie']].map(([v, n]) => `<button class="puce" role="radio" aria-checked="${app.reglages.consignes === v}" data-cle="consignes" data-val='"${v}"'>${n}</button>`).join('')}</div>${app.reglages.consignes === 'completes' ? '' : `<button class="b s fin" data-a="reexpliquer" ${lire('appris', []).length ? '' : 'disabled'}>${lire('appris', []).length ? 'Réécouter les explications' : 'Il expliquera tout à la prochaine partie'}</button>`}</div>`;
+// Sa façon de parler. Une explication n'est donnée qu'une fois, pour toujours, sauf au bavard. Un bouton les remet toutes à zéro, pour une table de débutants.
+const narrateur = () => { const c = app.reglages.consignes, su = lire('appris', []).length; return `${choixDe('consignes', 'Sa façon de parler', PAROLES[c][1], Object.entries(PAROLES).map(([k, x]) => [k, x[0]]))}${su && (c === 'courtes' || c === 'conteur') ? '<button class="b s fin" data-a="reexpliquer">Réécouter les explications</button>' : ''}`; };
+const timbre = () => `${choixDe('echo', 'Écho', '', [['non', 'Sans écho'], ['leger', 'Léger'], ['caverne', 'Caverne']])}
+  ${choixDe('ton', 'Ton', '', [['grave', 'Plus grave'], ['normal', 'Normal'], ['vif', 'Plus vif']])}`;
 const reexpliquer = b => { ecrire('appris', []); b.disabled = true; b.textContent = 'Il expliquera tout à la prochaine partie'; };
 const basculer = b => { app.regler(b.dataset.bascule, !app.reglages[b.dataset.bascule]); b.setAttribute('aria-checked', app.reglages[b.dataset.bascule]); };
 // Certains réglages changent le texte des autres. On garde la page où elle est, et le bouton qu'on vient de toucher.
@@ -269,16 +302,18 @@ const brancherReglages = refaire => {
     if (b && b.dataset.bascule === 'notifs') return app.basculerNotifs(b); if (b) { basculer(b); return b.dataset.bascule === 'capitaine' ? redessiner(x => x.dataset.bascule === 'capitaine') : undefined; }
     if (c) {
       app.regler(c.dataset.cle, JSON.parse(c.dataset.val)); $$('[data-cle]', c.parentNode).forEach(x => x.setAttribute('aria-checked', x === c));
-      if (c.dataset.cle === 'voix') essayerVoix(); if (c.dataset.cle === 'ambiance') essayerAmbiance(); if (c.dataset.cle === 'vibration') { await app.son.ouvrir(); vibrer(app, 'tour'); }
+      if (['voix', 'echo', 'ton', 'consignes'].includes(c.dataset.cle)) essayerVoix(c.dataset.cle); if (c.dataset.cle === 'ambiance') essayerAmbiance(); if (c.dataset.cle === 'vibration') { await app.son.ouvrir(); vibrer(app, 'tour'); }
       if (['nuit', 'temps', 'sorciere', 'eveil', 'indices', 'lecteur', 'consignes', 'egalite'].includes(c.dataset.cle)) redessiner(x => x.dataset.cle === c.dataset.cle && x.dataset.val === c.dataset.val);
       return;
     }
     const a = e.target.closest('[data-a]'); if (a && a.dataset.a === 'reexpliquer') return reexpliquer(a); if (a) refaire(a.dataset.a, a);
   };
 };
-async function essayerVoix() {
-  const v = app.reglages.voix; await app.son.ouvrir(); app.appliquer(); avis(`${NARRATEURS[v].nom} arrive…`, 1500);
-  if (await app.son.charger(v) && app.reglages.voix === v) app.son.dire(['nuit']); else app.son.dire(['nuit']);
+// Chaque réglage de la voix s'écoute aussitôt. La façon de parler change aussi la phrase.
+const EXTRAIT = { directes: 'b_nuit', courtes: 'b_nuit1', conteur: 'nuit', completes: 'nuit1' };
+async function essayerVoix(cle = 'voix') {
+  const v = app.reglages.voix, dit = [cle === 'consignes' ? EXTRAIT[app.reglages.consignes] : 'nuit']; await app.son.ouvrir(); app.appliquer(); if (cle === 'voix') avis('La voix arrive…', 1500);
+  await app.son.charger(v); if (app.reglages.voix === v && !(app.jeu && app.ou === 'jeu')) app.son.dire(dit);
 }
 // Durée de la première nuit, passages compris : autant le savoir avant de choisir.
 function dureeNuit() {
@@ -291,7 +326,7 @@ function dureeNuit() {
 function etiquette(m, oui) {
   const k = nbLoups(m.compo), v = m.compo.villageois || 0, l = ORDRE.filter(r => m.compo[r] && r !== 'villageois').sort((a, b) => !!ROLES[b].loup - !!ROLES[a].loup), dire = (q, t) => (q ? `${q} ${t}${q > 1 && !t.endsWith('s') ? 's' : ''}` : '');
   const lu = `${m.nom}. ${m.txt} ${l.map(r => `${m.compo[r] > 1 ? m.compo[r] + ' ' : ''}${ROLES[r].nom}`).join(', ')}${v ? `, ${dire(v, 'villageois')}` : ''}.`;
-  return `<button class="melange" role="radio" aria-checked="${oui}" data-melange="${m.id}" aria-label="${esc(typo(lu))}"><b>${esc(m.nom)}</b><span>${esc(m.txt)}</span><span class="bande${l.length > 12 ? ' serre' : ''}">${l.map(r => med(r, m.compo[r])).join('')}</span><small>${[dire(k, 'loup'), dire(v, 'villageois')].filter(Boolean).join(', ')}</small></button>`;
+  return `<button class="melange" role="radio" aria-checked="${oui}" data-melange="${m.id}" aria-label="${esc(typo(lu))}"><span class="eventail" style="--n:${Math.min(l.length, 7)}">${l.slice(0, 7).map((r, i) => `<span style="--i:${i}">${mini(r, m.compo[r])}</span>`).join('')}</span><b>${esc(m.nom)}</b><span>${esc(m.txt)}</span>${l.length > 7 ? `<span class="bande">${l.slice(7).map(r => mini(r, m.compo[r])).join('')}</span>` : ''}<small>${[dire(k, 'loup'), dire(v, 'villageois')].filter(Boolean).join(', ')}</small></button>`;
 }
 // Une composition conseillée est équilibrée ; si on la retouche, la jauge part de là.
 function jauge(c, n) {
@@ -299,14 +334,15 @@ function jauge(c, n) {
   const b = equilibre(m ? m.compo : composer(n, st), cap); return brut - (Math.abs(b) > 4 ? b - Math.sign(b) * 4 : 0);
 }
 let finAmbiance;
-async function essayerAmbiance() { await app.son.ouvrir(); app.appliquer(); clearTimeout(finAmbiance); app.son.ambiance(app.reglages.ambiance === 'hasard' ? FONDS[Math.floor(Math.random() * FONDS.length)] : app.reglages.ambiance, 0.6); finAmbiance = setTimeout(() => { if (app.ou !== 'jeu') app.son.ambiance(null); }, 7000); }
+async function essayerAmbiance() { await app.son.ouvrir(); app.appliquer(); clearTimeout(finAmbiance); app.son.ambiance(app.reglages.ambiance === 'hasard' ? FONDS[Math.floor(Math.random() * FONDS.length)] : app.reglages.ambiance, 0.6); finAmbiance = setTimeout(() => { if (app.ou !== 'jeu') { app.son.ambiance(null); app.musique(); } }, 7000); }
 
 // Sur l'accueil, la lune, le loup et le village gardent leurs proportions, et prennent la place qui reste entre le titre et les boutons.
 function placerLune() {
-  const t = $('.accueil > div', vue), b = $('.portes', vue), s = document.body.style; for (const x of ['--d-accueil', '--y-accueil', '--k-accueil']) s.removeProperty(x); if (!t || !b) return;
-  const haut = t.getBoundingClientRect().bottom + window.scrollY + 12, bas = b.getBoundingClientRect().top + window.scrollY, place = bas + 22 - haut, k = Math.max(.24, Math.min(1.12, place / 544));   // 544 : de la cime de la lune au pied des maisons
-  if (place < 130) return s.setProperty('--y-accueil', '-400px');   // très grand texte : les boutons d'abord, et la page défile
+  const t = $('.fronton h1', vue), b = $('.rue', vue), s = document.body.style; for (const x of ['--d-accueil', '--y-accueil', '--k-accueil']) s.removeProperty(x); if (!t || !b) return;
+  const T = t.getBoundingClientRect(), B = b.getBoundingClientRect(), y0 = window.scrollY, haut = T.top + y0 + T.height * .8, bas = B.top + y0 + B.height * .36, place = bas - haut, k = Math.max(.3, Math.min(1.3, place / 544));   // 544 : de la cime de la lune au pied des maisons
+  if (B.top - T.bottom < 40) return s.setProperty('--y-accueil', '-400px');   // très grand texte : les boutons d'abord, et la page défile
   const libre = Math.max(0, place - 544 * k); s.setProperty('--k-accueil', k.toFixed(4)); s.setProperty('--d-accueil', `${(280 * k).toFixed(1)}px`); s.setProperty('--y-accueil', `${(haut + libre + 140 * k).toFixed(1)}px`);
+  s.setProperty('--sous-titre', `${Math.max(0, (T.bottom + y0 + 4 - (haut + libre + 140 * k - 448 * k)) / (896 * k) * 100).toFixed(1)}%`);   // les anneaux de la lune commencent sous le titre
 }
 // On touche le loup : il hurle, et la lune tremble. C'est aussi la façon la plus simple de vérifier le son avant de jouer.
 let hurle = -1e9;
@@ -316,27 +352,47 @@ async function hurler() {
 addEventListener('resize', () => { if (app.ou === 'accueil') placerLune(); });
 // La lune part avec la page : elle ne passe jamais derrière un bouton qu'on fait défiler.
 addEventListener('scroll', () => document.body.style.setProperty('--defile', `${-Math.min(260, Math.max(0, window.scrollY))}px`), { passive: true });
+// Un petit bruit sous le doigt, sur ce téléphone seulement, et jamais pendant une partie.
+const toucher = (nom, v = .7) => { if (app.ou !== 'jeu' && app.son.ctx && !app.son.coupe) app.son.effet(nom, v, true); };
+addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b || app.ou === 'jeu' || b.disabled) return; if (b.matches('.puce, .coche, .inter, .rond, .melange, .essai')) toucher('clic'); else if (b.matches('.b, .formule, .lignes button')) toucher('papier', .8); });
+// « Jouer » : la gueule du loup se referme sur l'écran, et s'ouvre sur la suite.
+// La toute première fois, la démo montre d'abord comment on joue. Un toucher la passe.
+async function gueule() { if (!lire('demoVue', false) && !lire('palmares', []).length) { ecrire('demoVue', true); await demo(app); } geler(); toucher('croc', .9); await fermer(210); app.aller('mode'); ouvrir(); }
+// La table vue d'en haut : une bougie s'allume pour chaque joueur.
+const tableRonde = n => `<div class="ronde${n !== app.nAvant ? ' neuve' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 - (i / Math.max(n, 1)) * Math.PI * 2; return `<span class="bougie${i === n - 1 ? ' derniere' : ''}" style="--f:${i};left:${(50 + 42 * Math.cos(a)).toFixed(1)}%;top:${(50 + 40 * Math.sin(a)).toFixed(1)}%;z-index:${Math.round(50 + 40 * Math.sin(a))}"><u></u></span>`; }).join('')}<p><b>${(app.nAvant = n) || 'Personne'}</b><span>${n ? `joueur${n > 1 ? 's' : ''}` : 'à table'}</span></p></div>`;
+const phase = f => `<svg class="phase" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96"/><path d="${ombreLune(f)}"/></svg>`;
+// Les trois meilleurs, debout sur leur souche.
+const podium = l => { const t = l.filter(x => x.v).slice(0, 3); return t.length < 2 ? '' : `<ol class="podium">${[1, 0, 2].map(i => { const x = t[i]; return x ? `<li class="p${i + 1}"><button data-joueur="${esc(x.n)}"><b>${esc(x.n)}</b><span>${x.v} victoire${x.v > 1 ? 's' : ''}</span><i>${i + 1}</i></button></li>` : ''; }).join('')}</ol>`; };
 const OPTIONS_FETE = [['auto', 'Selon la date'], ['', 'Aucun'], ...Object.entries(FETES).map(([k, f]) => [k, f.nom])];
 const reglageFete = () => choixDe('fete', 'Thème de la soirée', 'Le village se décore. Le narrateur a un conte et un mot pour la fête, et un événement spécial arrive le deuxième jour.', OPTIONS_FETE);
 function choisirFete() { feuille(`<h2>Soirée à thème</h2>${reglageFete()}<button class="b" data-ok>C’est bon</button>`, { fermer: () => { if (app.ou === 'accueil') VUES.accueil(); }, brancher: f => { f.onclick = e => { if (e.target.closest('[data-ok]')) return fermerFeuille(); app.toucherReglage(e); }; } }); }
 const VUES = {
   accueil() {
-    app.son.ambiance(null); app.neuve = false; const p = partieEnCours(), d = app.derniere(), f = app.fete(), quand = f === 'an' ? avantMinuit() : '', tuile = (a, v, t) => `<button class="tuile" data-a="${a}"><img src="img/v-${v}.webp" alt="" width="46" height="46">${t}</button>`;
-    vue.innerHTML = `<div class="accueil"><div><h1>Hurlelune</h1><p class="sous">Le loup-garou raconté à voix haute</p><div class="etiquettes">${f ? `<button class="essai" data-soir>${FETES[f].soir}${quand ? `, ${quand}` : ''}</button>` : ''}<button class="essai s" data-a="installer">${ic(aProposer() ? 'telephone' : 'partager')} ${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div></div>
+    app.neuve = false; clearInterval(app.defileCartes); const p = partieEnCours(), d = app.derniere(), f = app.fete(), quand = f === 'an' ? avantMinuit() : '', vitrine = ORDRE.slice().sort(() => Math.random() - .5);
+    const maison = (i, a, v, t, dedans) => `<button class="maison m-${v}" data-a="${a}" style="--i:${i}"><span class="logis"><span class="baie">${dedans}</span><i class="bg"></i><i class="bd"></i></span><span class="nom-rue">${t}</span></button>`, icone = v => `<img src="img/v-${v}.webp" alt="" width="46" height="46">`;
+    vue.innerHTML = `<div class="accueil"><header class="fronton"><p class="sous">Le loup-garou raconté à voix haute</p><h1>Hurlelune</h1></header>
       <button class="loup" data-loup aria-label="Faire hurler le loup"></button>
-      <nav class="portes" aria-label="Menu">${p ? '<button class="b rouge" data-a="reprise">Reprendre la partie</button>' : ''}
-        <div class="duo">${d ? `<button class="b${p ? ' s' : ' rouge'}" data-a="neuve">Nouvelle partie</button>` : app.salon ? `<button class="b${p ? ' s' : ' rouge'}" data-a="salon">Retourner dans la salle</button>` : '<button class="b rouge jouer" data-a="mode">Jouer</button>'}${app.salon ? (d ? '<button class="b s" data-a="salon">La salle</button>' : '') : '<button class="b s" data-a="rejoindre" aria-label="Rejoindre une partie"><img src="img/v-telephone.webp" alt="" width="38" height="38">Rejoindre</button>'}</div>
-        <div class="tuiles">${tuile('guide', 'cartes', 'Personnages')}${tuile('regles', 'livre', 'Règles')}${tuile('palmares', 'coupe', 'Palmarès')}${tuile('reglages', 'rouage', 'Réglages')}</div></nav></div>`;
-    vue.onclick = e => { if (e.target.closest('[data-soir]')) return choisirFete(); if (e.target.closest('[data-loup]')) return hurler(); const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); if (a.dataset.a === 'rejoindre') app.codeLu = null; if (a.dataset.a === 'reprise') app.reprendrePartie(); else if (a.dataset.a === 'neuve') app.nouvellePartie(); else app.aller(a.dataset.a); }; placerLune(); oublierTitre(); lettres($('h1', vue), { toujours: true, d: 60 }); arrivee();
+      <nav class="portes" aria-label="Menu"><div class="rue">${maison(0, 'guide', 'roles', 'Rôles', `<span data-vitrine>${mini(vitrine[0])}</span>`)}${maison(1, 'regles', 'regles', 'Règles', icone('livre'))}${maison(2, 'palmares', 'palmares', 'Palmarès', icone('coupe'))}${maison(3, 'reglages', 'reglages', 'Réglages', icone('rouage'))}</div>
+        <div class="quai">${p ? '<button class="b rouge large" data-a="reprise">Reprendre la partie</button>' : ''}${d ? `<button class="b${p ? ' s' : ' rouge'}" data-a="neuve">Nouvelle partie</button>` : app.salon ? `<button class="b${p ? ' s' : ' rouge'}" data-a="salon">Retourner dans la salle</button>` : '<button class="b rouge jouer" data-a="mode">Jouer</button>'}${app.salon ? (d ? '<button class="b s" data-a="salon">La salle</button>' : '') : '<button class="b s rejoindre" data-a="rejoindre" aria-label="Rejoindre une partie"><img src="img/v-telephone.webp" alt="" width="34" height="34">Rejoindre</button>'}</div>
+        <div class="pied">${f ? `<button class="essai" data-soir>${FETES[f].soir}${quand ? `, ${quand}` : ''}</button>` : ''}<button class="discret" data-a="installer">${ic(aProposer() ? 'telephone' : 'partager')} ${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div></nav></div>`;
+    vue.onclick = e => {
+      if (e.target.closest('[data-soir]')) return choisirFete(); if (e.target.closest('[data-loup]')) return hurler(); const a = e.target.closest('[data-a]'); if (!a) return; const x = a.dataset.a; app.son.ouvrir();
+      if (x === 'rejoindre') app.codeLu = null; if (x === 'reprise') return app.reprendrePartie(); if (x === 'neuve') return app.nouvellePartie();
+      if (a.classList.contains('maison')) { geler(); toucher('volet'); return plonger(a, () => app.aller(x)); } if (x === 'mode') return gueule(); app.aller(x);
+    };
+    // Dans la fenêtre des rôles, les cartes défilent une à une.
+    let k = 0; app.defileCartes = setInterval(() => { const z = $('[data-vitrine]', vue); if (!z) return clearInterval(app.defileCartes); if (document.hidden || app.reglages.calme) return; k = (k + 1) % vitrine.length; const a = z.lastElementChild; z.insertAdjacentHTML('beforeend', mini(vitrine[k])); setTimeout(() => a.remove(), 420); }, 2600);
+    placerLune(); if (volets.fermes) return; $('.accueil', vue).classList.add('leve'); oublierTitre(); lettres($('h1', vue), { toujours: true, d: 60 }); arrivee();
   },
 
   // ---------- Un téléphone, ou plusieurs ----------
   mode() {
-    vue.innerHTML = `${entete('Comment jouer')}<div class="modes">
-      <button class="mode" data-a="chacun"><img src="img/v-chacun.webp" alt="" width="70" height="70"><b>Chacun son téléphone</b><span>Tu affiches un QR code, les autres le scannent. Chacun voit sa carte, joue et vote sur son écran.</span></button>
-      <button class="mode" data-a="seul"><img src="img/v-seul.webp" alt="" width="70" height="70"><b>Un seul téléphone</b><span>Il reste au centre de la table, ou passe de main en main.</span></button>
-      <button class="mode" data-a="mj"><img src="img/v-oeil.webp" alt="" width="70" height="70"><b>Un maître du jeu</b><span>Une personne ne joue pas. Elle garde le téléphone, voit toutes les cartes et mène la partie.</span></button></div>
-      <button class="b s" data-a="rejoindre"><img src="img/v-telephone.webp" alt="" width="38" height="38">Rejoindre une partie</button>`;
+    const main = ORDRE.filter(r => r !== 'villageois').sort(() => Math.random() - .5).slice(0, 5);
+    vue.innerHTML = `${entete('Comment jouer')}<div class="formules">
+      <button class="formule grande" data-a="chacun"><span class="eventail" style="--n:5">${main.map((r, i) => `<span style="--i:${i}">${mini(r)}</span>`).join('')}</span><b>Chacun son téléphone</b><span>Les autres scannent ton QR code. Chacun voit sa carte, joue et vote sur son écran.</span></button>
+      <button class="formule" data-a="seul"><img src="img/v-seul.webp" alt="" width="104" height="104"><b>Un seul téléphone</b><span>Au centre de la table, ou de main en main.</span></button>
+      <button class="formule" data-a="mj"><img src="img/v-oeil.webp" alt="" width="104" height="104"><b>Un maître du jeu</b><span>Il ne joue pas : il voit toutes les cartes et mène la partie.</span></button></div>
+      <button class="b t" data-a="rejoindre">Rejoindre une partie</button>`;
     vue.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); const x = a.dataset.a; if (x === 'retour') return history.back(); if (x === 'chacun') { app.ouvrirSalon(); return app.aller('salon'); } if (x === 'seul' || x === 'mj') { app.fermerSalon(); app.mj = x === 'mj'; ecrire('mj', app.mj); return app.aller('joueurs'); } app.codeLu = null; app.aller('rejoindre'); };
   },
   // L'hôte affiche le QR code, et voit arriver les joueurs.
@@ -347,7 +403,7 @@ const VUES = {
       <div class="qr">${dessinerQR(s.adresse)}</div><p class="code" aria-label="Code de la partie">${s.code.slice(0, 4)} ${s.code.slice(4)}</p>
       ${premier ? '' : champ}
       <div class="bloc"><h2>Autour de la table</h2><p class="doux">Mets les prénoms dans l’ordre où vous êtes assis : fais-les glisser, ou touche-les.</p><ol class="table" data-liste></ol><button class="b s fin" data-a="ia">${ic('plus')} Ajouter un joueur IA</button><button class="b s fin" data-a="vibrer" hidden>${ic('telephone')} Faire vibrer tous les téléphones</button></div>
-      ${navigator.share || navigator.clipboard ? `<button class="b s fin" data-a="partager">${ic('partager')} Envoyer le lien</button>` : ''}
+      <div data-chasse-hote></div>${navigator.share || navigator.clipboard ? `<button class="b s fin" data-a="partager">${ic('partager')} Envoyer le lien</button>` : ''}
       ${inter('defis', 'Mini-jeux du matin', 'Une roue tire un petit jeu au hasard. Si le village réussit, il gagne un indice. Les loups sabotent en secret.')}
       <div class="reglage" role="radiogroup" aria-label="Ce téléphone"><b>Ce téléphone</b><span>${PLACES[place(s)][1]}</span><div class="puces">${Object.entries(PLACES).map(([k, [n]]) => `<button class="puce" role="radio" aria-checked="${place(s) === k}" data-place="${k}">${n}</button>`).join('')}</div></div>
       ${s.mj ? quiRaconte() : ''}
@@ -372,7 +428,7 @@ const VUES = {
       if (q === 'fermer') { if (s.places.length < 2 || await demander('Fermer la salle ?', 'Les autres téléphones seront renvoyés à l’accueil.', 'Fermer la salle', 'Annuler', true)) { app.fermerSalon(); app.aller('mode'); } return; }
       if (q === 'cartes') { if (h) h.nom = h.nom.trim(); app.joueurs = s.noms; app.accorder(); return app.aller('cartes'); }
     };
-    majSalon();
+    majSalon(); app.chasseBouge();
   },
   // L'appli : l'installer, et la faire passer à quelqu'un.
   installer() {
@@ -385,7 +441,7 @@ const VUES = {
   // Un joueur a scanné le code : il donne son prénom.
   rejoindre() {
     const c = app.codeLu, g = c && ancienInvite(c), r = !c && lire('invite', null), der = r && Date.now() - r.date < 6 * 3600e3 ? r : null;   // parti au menu, il peut revenir sans scanner
-    vue.innerHTML = `${entete('Rejoindre')}${der ? '<button class="b rouge" data-revenir>Retourner dans la dernière salle</button>' : ''}${!c && PEUT_SCANNER ? `<button class="b ${der ? 's' : 'rouge'}" data-scan>${ic('qr')} Scanner le QR code</button><p class="doux">Ou écris le code affiché sous le QR code :</p>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
+    vue.innerHTML = `${entete('Rejoindre')}${der ? '<button class="b rouge" data-revenir>Retourner dans la dernière salle</button>' : ''}${!c && PEUT_SCANNER ? `<button class="scan" data-scan><img src="img/v-telephone.webp" alt="" width="128" height="128"><b>Scanner le QR code</b><span>Il est affiché sur l’autre téléphone.</span></button><p class="doux">Ou écris le code affiché sous le QR code :</p>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
       <input type="text" name="nom" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc((g && g.nom) || lire('monNom', ''))}"><button class="b${!c && PEUT_SCANNER ? ' s' : ''}">Entrer dans la partie</button></form>
       <p data-etat aria-live="polite"></p><div class="noms une" data-absents></div><div class="bloc" data-prets hidden></div><div data-proposer>${proposer()}</div><p class="doux">Garde cette page ouverte pendant toute la partie, et mets tes autres applications en silencieux.</p>`;
     const f = $('form', vue), entrer = nom => { const code = c || lireCode(f.code.value); if (!code) { $('[data-etat]', vue).textContent = 'Ce code n’est pas complet : il a huit lettres et chiffres.'; return; } if (!nom.trim()) return f.nom.focus(); app.codeLu = code; app.son.ouvrir(); if (!PEUT_VIBRER) app.son.preparer(['chouette']); app.entrerSalle(nom.trim()); };
@@ -403,7 +459,8 @@ const VUES = {
   joueurs() {
     const tables = lire('tables', []), n = app.joueurs.length;
     vue.innerHTML = `${entete("La table")}
-      <p>${app.mj ? 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Ne te compte pas : tu es le maître du jeu.' : 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Le narrateur les appellera par leur prénom.'}</p>
+      ${tableRonde(n)}
+      <p>Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche.${app.mj ? ' Ne te compte pas : tu es le maître du jeu.' : ''}</p>
       <form class="ajout"><input type="text" name="nom" placeholder="Prénom" aria-label="Prénom" maxlength="400" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="b">Ajouter</button></form>
       ${puces(prets(app.joueurs), 'Touche-les dans l’ordre où vous êtes assis.', true)}
       ${tables.length ? `<div class="puces defile">${tables.map((t, i) => `<button class="puce" data-table="${i}">${esc(t.nom)}</button>`).join('')}</div>` : ''}
@@ -413,7 +470,7 @@ const VUES = {
       ${n ? inter('defis', 'Mini-jeux du matin', 'Une roue tire un petit jeu au hasard. Si le village réussit, il gagne un indice. Les loups sabotent en secret.') : ''}
       ${n && app.mj ? quiRaconte() : ''}
       ${n ? '' : '<p class="doux">Pas envie d’écrire les prénoms ?</p><button class="b s fin" data-a="anonymes">Créer des joueurs numérotés</button>'}
-      <div class="bas"><p>${n < MIN ? (n ? `Encore ${MIN - n} joueur${MIN - n > 1 ? 's' : ''} au minimum` : `De ${MIN} à ${MAX} joueurs`) : `${n} joueurs`}</p>${n >= MIN ? '<div class="cote"><button class="b t fin" data-a="garder">Enregistrer</button><button class="b t fin" data-a="vider">Vider la table</button></div>' : ''}<button class="b" data-a="cartes" ${n < MIN ? 'disabled' : ''}>Choisir les cartes</button></div>`;
+      <div class="bas">${n && n < MIN ? `<p>Encore ${MIN - n} joueur${MIN - n > 1 ? 's' : ''} au minimum</p>` : ''}${n >= MIN ? '<div class="cote"><button class="b t fin" data-a="garder">Enregistrer</button><button class="b t fin" data-a="vider">Vider la table</button></div>' : ''}<button class="b" data-a="cartes" ${n < MIN ? 'disabled' : ''}>Choisir les cartes</button></div>`;
     const f = $('form', vue);
     f.onsubmit = e => {
       e.preventDefault(); const c = f.nom, l = c.value.split(/[,;\n]+/).map(x => x.trim().slice(0, 18)).filter(Boolean); if (!l.length) return;
@@ -455,13 +512,13 @@ const VUES = {
     const traitres = seTrahit(c), sous = traitres.length ? (c[app.volet] && (app.volet === 'voyante' || traitres.includes(app.volet)) ? app.volet : traitres[0]) : null;   // le volet se déroule sous la carte qu'on vient d'ajouter
     const ligne = id => {
       const r = ROLES[id], q = c[id] || 0;
-      return `<div class="role"><button class="info" data-role="${id}">${med(id)}<span><b>${esc(r.pas ? r.pluriel : r.nom)}</b><span class="c">${esc(r.court)}</span></span></button>${id === 'villageois' ? `<span class="auto">${q}</span>` : r.max > 1 && !r.pas ? `<div class="pas"><button class="rond" data-m="${id}" aria-label="${esc(r.nom)} : un de moins" ${q ? '' : 'disabled'}>${ic('moins')}</button><span>${q}</span><button class="rond" data-p="${id}" aria-label="${esc(r.nom)} : un de plus" ${q >= r.max ? 'disabled' : ''}>${ic('plus')}</button></div>` : `<button class="coche" role="checkbox" aria-checked="${!!q}" aria-label="${esc(r.nom)}" data-c="${id}">${q ? ic('coche') : ic('plus')}</button>`}</div>${id === sous ? voletVoyante(traitres.includes('enrage'), app.voletNeuf) : ''}`;
+      return `<div class="role${q ? ' prise' : ''}"><button class="info" data-role="${id}">${mini(id)}<span><b>${esc(r.pas ? r.pluriel : r.nom)}</b><span class="c">${esc(r.court)}</span></span></button>${id === 'villageois' ? `<span class="auto">${q}</span>` : r.max > 1 && !r.pas ? `<div class="pas"><button class="rond" data-m="${id}" aria-label="${esc(r.nom)} : un de moins" ${q ? '' : 'disabled'}>${ic('moins')}</button><span>${q}</span><button class="rond" data-p="${id}" aria-label="${esc(r.nom)} : un de plus" ${q >= r.max ? 'disabled' : ''}>${ic('plus')}</button></div>` : `<button class="coche" role="checkbox" aria-checked="${!!q}" aria-label="${esc(r.nom)}" data-c="${id}">${q ? ic('coche') : ic('plus')}</button>`}</div>${id === sous ? voletVoyante(traitres.includes('enrage'), app.voletNeuf) : ''}`;
     };
     const groupe = (t, l) => `<div class="famille"><h3>${t}</h3>${l.map(ligne).join('')}</div>`;
     vue.innerHTML = `${entete('Les cartes')}
       <div class="bloc melanges"><h2>Dix mélanges pour ${n} joueurs</h2><div class="defile" role="radiogroup" aria-label="Mélanges tout prêts pour ${n} joueurs">${l.map(m => etiquette(m, m === choisi)).join('')}${Object.keys(STYLES).map(k => `<button class="melange simple" role="radio" aria-checked="${!choisi && app.style === k}" data-style="${k}"><b>${STYLES[k].nom}</b><span>${STYLES[k].detail}</span></button>`).join('')}</div></div>
       <p class="doux compo">${choisi ? `Mélange choisi : ${esc(choisi.nom)}` : app.style === 'perso' || !STYLES[app.style] ? `Ta composition${melange(n, app.melange) ? `, à partir de « ${esc(melange(n, app.melange).nom)} »` : ' personnelle'}` : `${STYLES[app.style].nom} : ${STYLES[app.style].detail.replace(/^./, x => x.toLowerCase()).replace(/\.$/, '')}`}</p>
-      ${choisi ? '' : `<div class="choisies">${ORDRE.filter(r => c[r]).map(r => med(r, c[r])).join('')}</div>`}
+      ${choisi ? '' : `<div class="choisies">${ORDRE.filter(r => c[r]).map(r => mini(r, c[r])).join('')}</div>`}
       <div class="balance" aria-label="Équilibre"><div class="rail"><i style="left:${Math.max(3, Math.min(97, 50 + eq * 2.6))}%"></i></div><div><span>Loups</span><strong>${avisEq}</strong><span>Village</span></div></div>
       ${groupe('La meute', ORDRE.filter(r => ROLES[r].camp === 'loups'))}
       ${Object.entries(FAMILLES).map(([f, t]) => groupe(t, ORDRE.filter(r => ROLES[r].fam === f))).join('')}
@@ -472,6 +529,7 @@ const VUES = {
     const changer = (id, q) => {
       const haut = () => $('.famille', vue).offsetTop, y = window.scrollY - haut(), avant = sous; if (app.style !== 'perso') app.deStyle = app.style; app.style = 'perso'; if (q > 0) app.compo[id] = q; else delete app.compo[id];
       if (id === 'chaperon' && q && !app.compo.chasseur) { app.compo.chasseur = 1; avis('Le Chasseur est ajouté : le Chaperon rouge en a besoin.'); }
+      if (id === 'medecin' && q && !app.compo.enrage && !app.compo.maudit) { app.compo.maudit = 1; avis('Le Maudit est ajouté : sans personne à contaminer, le Médecin n’aurait rien à trouver.', 4200); }
       if (q > 0 && ['voyante', 'enrage', 'maudit'].includes(id)) app.volet = id; app.voletNeuf = !avant || app.volet !== avant; app.completer(); app.garder(); VUES.cartes(); window.scrollTo(0, y + haut());   // ce qui change au-dessus ne fait pas sauter la liste sous le doigt
     };
     vue.onclick = e => {
@@ -494,43 +552,48 @@ const VUES = {
   veillee() {
     if (app.joueurs.length < MIN || !app.compo || verifier(app.compo, app.joueurs.length).length) return app.aller(app.salon ? 'salon' : 'joueurs', true);
     const plusieurs = !!app.salon, mj = plusieurs ? !!app.salon.mj : app.mj, ia = iaIci(), tour = !plusieurs && !mj && (ia || app.reglages.nuit === 'tour'), eveil = app.reglages.eveil;
-    vue.innerHTML = `${entete('La partie')}<div>
-      ${mj ? quiRaconte() : ''}
-      ${mj && app.reglages.lecteur === 'mj' ? '' : Object.keys(NARRATEURS).length > 1 ? choixDe('voix', 'Narrateur', 'Touche un nom pour l’écouter.', Object.entries(NARRATEURS).map(([k, v]) => [k, v.nom])) : ''}
+    const chapitre = (t, x) => `<section class="famille regle-de"><h2>${t}</h2>${x}</section>`;
+    const f = formule(), voix = mj && app.reglages.lecteur === 'mj' || Object.keys(NARRATEURS).length < 2 ? '' : choixDe('voix', 'Le narrateur', 'Touche une voix pour l’écouter.', Object.entries(NARRATEURS).map(([k, v]) => [k, v.nom]));
+    vue.innerHTML = `${entete('La partie')}
+      <div class="trois-formules" role="radiogroup" aria-label="Durée de la partie">${Object.entries(FORMULES).map(([k, x], i) => `<button role="radio" aria-checked="${f === k}" data-a="formule" data-formule="${k}"><i class="fl${i}" aria-hidden="true"></i><span><b>${x.nom}</b><em>${x.duree}</em><small>${x.txt}</small></span></button>`).join('')}</div>${f ? '' : '<p class="doux">Tu as tes propres réglages. Une formule les remplace.</p>'}
+      ${voix}
+      <details class="plus tous" ${app.toutOuvert ? 'open' : ''}><summary>Tous les réglages</summary>
+      ${chapitre('La nuit', `${mj ? quiRaconte() : ''}
       ${plusieurs ? choixDe('eveil', 'Pendant la nuit', eveil === 'appels' ? 'Le narrateur appelle chaque rôle. Ton téléphone vibre, tu ouvres les yeux et tu joues. Ceux qui ont le même rôle se voient et se concertent.' : 'Tous les téléphones vibrent en même temps. Chacun joue sur son écran, puis referme les yeux. C’est le plus rapide.', [['appels', 'Chaque rôle est appelé'], ['ensemble', 'Tous en même temps']]) + choixDe('delai', 'Temps pour choisir', eveil === 'appels' ? 'Pour chaque rôle. Les loups ont au moins 30 secondes pour s’entendre.' : 'La nuit s’arrête plus tôt si tout le monde a fini.', [[10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s'], [45, '45 s']]) : mj ? '' : ia ? '<div class="reglage"><b>Pendant la nuit</b><span>Avec un joueur IA, le téléphone passe de main en main dans le noir. Chacun le garde le même temps.</span></div>' : choixDe('nuit', 'Pendant la nuit', tour ? 'Le téléphone passe de main en main dans le noir. Chacun le garde le même temps : impossible de savoir qui a un pouvoir.' : 'Le téléphone reste au centre. Le narrateur appelle chaque rôle, qui vient le prendre sans bruit.', [['appels', 'Au centre de la table'], ['tour', 'De main en main']])}
-      ${tour ? choixDe('temps', 'Temps par joueur', dureeNuit(), [[8, '8 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]) : ''}
-      ${reglageFete()}
-      ${choixDe('debat', 'Durée du débat', '', [[60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min'], [420, '7 min'], [600, '10 min'], [0, 'Libre']])}
+      ${tour ? choixDe('temps', 'Temps par joueur', dureeNuit(), [[8, '8 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]) : ''}`)}
+      ${chapitre('Le jour', `${choixDe('debat', 'Durée du débat', '', [[60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min'], [420, '7 min'], [600, '10 min'], [0, 'Libre']])}
       ${choixDe('indices', 'Indice du matin', 'Une piste très floue, pour lancer les accusations. Elle ne prouve rien.', [['premier', 'Le premier matin'], ['toujours', 'Chaque matin'], ['jamais', 'Jamais']])}
       ${app.reglages.indices === 'jamais' ? '' : inter('defis', 'Mini-jeux du matin', 'Une roue tire un petit jeu au hasard. Si le village réussit, il gagne un indice. Les loups sabotent en secret.')}
       ${choixDe('revele', 'Quand quelqu’un meurt', '', [['role', 'Montrer sa carte'], ['camp', 'Loup ou pas loup'], ['rien', 'Ne rien dire']])}
-      </div><details class="plus" ${app.plusOuvert ? 'open' : ''}><summary>Plus de réglages</summary>
+      ${choixDe('egalite', 'En cas d’égalité au vote', phraseEgalite(), [['duel', 'Un duel si ça se répète'], ['aussitot', 'Un duel tout de suite'], ['capitaine', app.reglages.capitaine ? 'Le capitaine tranche' : 'Personne ne meurt']])}`)}
+      ${chapitre('Et aussi', `${reglageFete()}
       ${plusieurs ? choixDe('vote', 'Vote', 'Chacun vote sur son téléphone.', [['main', 'On voit qui vote quoi'], ['secret', 'Secret']]) : choixDe('vote', 'Vote', '', [['main', 'À main levée'], ['secret', 'Secret, sur le téléphone']])}
       ${tour && app.compo.sorciere ? choixDe('sorciere', 'La Sorcière', app.reglages.sorciere === 'voit' ? 'Elle joue une fois, au second tour, juste après les loups. Elle sait qui est attaqué.' : 'Elle joue au premier tour, sans savoir qui est attaqué.', [['voit', 'Après les loups'], ['aveugle', 'À l’aveugle']]) : ''}
       ${tour || (plusieurs && eveil !== 'appels') ? inter('rumeur', 'Rumeur du matin', 'Dès la deuxième nuit, chacun note qui il soupçonne. Au réveil, le narrateur annonce le nom le plus cité.') : ''}
       ${inter('capitaine', 'Élire un capitaine', 'Sa voix compte double.')}
-      ${choixDe('egalite', 'En cas d’égalité au vote', phraseEgalite(), [['duel', 'Un duel si ça se répète'], ['aussitot', 'Un duel tout de suite'], ['capitaine', app.reglages.capitaine ? 'Le capitaine tranche' : 'Personne ne meurt']])}
       ${inter('evenements', 'Événements du matin', 'Dès le deuxième jour, un imprévu change les règles de la journée.')}
       ${choixDe('parole', 'Tour de parole', 'Avant le débat, le narrateur donne la parole à chacun.', [[0, 'Non'], [15, '15 s'], [30, '30 s'], [45, '45 s']])}
       ${tour || (plusieurs && eveil !== 'appels') ? inter('contes', 'Contes de la nuit', plusieurs ? 'Pendant que chacun joue, le narrateur raconte une histoire.' : 'Pendant que le téléphone passe, le narrateur raconte une histoire.') : ''}
       ${choixDe('ambiance', 'Ambiance de nuit', plusieurs ? 'Elle couvre aussi le bruit des vibrations.' : 'Elle couvre aussi le bruit des doigts sur l’écran.', Object.entries(AMBIANCES))}
       ${choixDe('rythme', 'Rythme du récit', tour || plusieurs ? '' : 'Et le temps laissé pour reposer le téléphone et fermer les yeux.', [['rapide', 'Rapide'], ['normal', 'Normal'], ['lent', 'Lent']])}
-      ${narrateur()}
       ${plusieurs ? inter('sonPartout', 'Son sur tous les téléphones', 'La voix, la musique et les bruitages jouent partout au même instant. Sinon, seul ce téléphone fait du bruit.') : ''}
       ${plusieurs ? inter('fantomes', 'Écran des morts', 'Un joueur éliminé voit toutes les cartes et tout ce qui se passe, sur son téléphone. À lui de garder le silence.') : ''}
-      ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}
+      ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}`)}
+      ${chapitre('Le narrateur', `${mj && app.reglages.lecteur === 'mj' ? '' : timbre()}
+      ${narrateur()}`)}
       </details><div class="bas"><button class="b" data-a="partir">Distribuer les cartes</button></div>`;
-    $('.plus', vue).ontoggle = e => { app.plusOuvert = e.target.open; };
-    brancherReglages(a => { if (a === 'retour') history.back(); else { app.son.ambiance(null); app.demarrer(app.joueurs, app.compo); } });
+    $('.tous', vue).ontoggle = e => { app.toutOuvert = e.target.open; };
+    brancherReglages((a, b) => { if (a === 'retour') history.back(); else if (a === 'formule') { toucher('papier'); Object.assign(app.reglages, FORMULES[b.dataset.formule].r); app.regler('rythme', app.reglages.rythme); if (app.salon) app.salon.diffuser(); const y = window.scrollY; VUES.veillee(); window.scrollTo(0, y); } else { app.son.ambiance(null); app.demarrer(app.joueurs, app.compo); } });
   },
 
   // ---------- Personnages, règles ----------
   guide() {
-    const groupe = (t, l) => `<div class="famille"><h3>${t}</h3>${l.map(id => `<div class="role"><button class="info" data-role="${id}">${med(id)}<span><b>${esc(ROLES[id].pas ? ROLES[id].pluriel : ROLES[id].nom)}</b><span class="c">${esc(ROLES[id].court)}</span></span></button></div>`).join('')}</div>`;
-    vue.innerHTML = `${entete('Personnages')}<p>${ORDRE.length} personnages, tous débloqués. Touche une carte pour la lire ou l’écouter.</p>
-      ${groupe('La meute', ORDRE.filter(r => ROLES[r].camp === 'loups'))}${Object.entries(FAMILLES).map(([f, t]) => groupe(t, ORDRE.filter(r => ROLES[r].fam === f))).join('')}${groupe('Seuls contre tous', ORDRE.filter(r => ROLES[r].camp === 'solo'))}`;
-    const suite = $$('[data-role]', vue).map(b => b.dataset.role);
-    vue.onclick = e => { const r = e.target.closest('[data-role]'); if (r) return ficheRole(r.dataset.role, suite); if (e.target.closest('[data-a]')) history.back(); };
+    const l = [['La meute', ORDRE.filter(r => ROLES[r].camp === 'loups')], ...Object.entries(FAMILLES).map(([f, t]) => [t, ORDRE.filter(r => ROLES[r].fam === f)]), ['Seuls contre tous', ORDRE.filter(r => ROLES[r].camp === 'solo')]], court = ['Meute', 'Simples', 'Savoir', 'Protection', 'Riposte', 'Vote', 'Changeants', 'Seuls'];
+    vue.innerHTML = `${entete('Les rôles')}<nav class="onglets defile" aria-label="Familles">${l.map(([t], i) => `<button class="puce" data-vers="${i}" aria-label="${t}">${court[i]}</button>`).join('')}</nav>
+      ${l.map(([t, ids], i) => `<section class="famille galerie" data-rang="${i}"><h2>${t}</h2><div>${ids.map((id, k) => `<button class="vignette" data-role="${id}" style="--i:${i ? 0 : k}">${mini(id)}<span>${esc(ROLES[id].pas ? ROLES[id].pluriel : ROLES[id].nom)}</span></button>`).join('')}</div></section>`).join('')}`;
+    const suite = $$('[data-role]', vue).map(b => b.dataset.role), onglets = $$('[data-vers]', vue), marquer = i => onglets.forEach((b, k) => { const oui = k === i; if (oui && b.getAttribute('aria-current') !== 'true') { const z = b.parentNode; z.scrollTo({ left: b.offsetLeft - z.clientWidth / 2 + b.offsetWidth / 2, behavior: app.reglages.calme ? 'auto' : 'smooth' }); } b.setAttribute('aria-current', oui); });
+    marquer(0); const suivi = () => { if (app.ou !== 'guide') return removeEventListener('scroll', suivi); let i = 0; $$('.galerie', vue).forEach((g, k) => { if (g.getBoundingClientRect().top < 190) i = k; }); if (innerHeight + scrollY > document.documentElement.scrollHeight - 30) i = l.length - 1; marquer(i); }; addEventListener('scroll', suivi, { passive: true });
+    vue.onclick = e => { const r = e.target.closest('[data-role]'); if (r) { toucher('papier'); return ficheRole(r.dataset.role, suite); } const v = e.target.closest('[data-vers]'); if (v) { const g = $(`[data-rang="${v.dataset.vers}"]`, vue); return window.scrollTo({ top: g.getBoundingClientRect().top + scrollY - 128, behavior: app.reglages.calme ? 'auto' : 'smooth' }); } if (e.target.closest('[data-a]')) history.back(); };
   },
   regles() {
     const plusieurs = !!app.salon, mj = !plusieurs && app.mj, tour = !plusieurs && !mj && (iaIci() || app.reglages.nuit === 'tour'), appele = plusieurs && app.reglages.eveil === 'appels', L = REGLES[appele ? 'appele' : plusieurs ? 'chacun' : mj ? 'mj' : tour ? 'tour' : 'appels'];
@@ -539,14 +602,14 @@ const VUES = {
       : tour ? ['Si les loups ne sont pas d’accord, ils revotent au second tour, seulement entre les joueurs déjà choisis. S’il y a encore égalité, le dernier loup tranche.', 'La Sorcière joue une seule fois par nuit, après les loups : elle sauve, elle empoisonne, ou elle ne fait rien.', 'Le premier à prendre le téléphone est tiré au hasard chaque nuit, puis on suit la table. L’ordre des prénoms ne dit rien des rôles.', TEMPS]
       : mj ? ['Quand quelqu’un doit apprendre un secret (les amoureux, un héritage, une morsure), le maître du jeu fait le tour de la table et touche son épaule.', 'Quand un rôle n’est plus là, le narrateur l’appelle quand même. Le maître du jeu attend un peu, pour que personne ne devine rien.', 'Le bouton avec l’œil montre toutes les cartes et le récit de la partie. Ne laisse personne regarder ton écran.']
       : ['Avec Cupidon, le Loup enragé, le Maudit, l’Héritier ou le Joueur de flûte, chaque carte porte un nom de nuit. Le narrateur s’en sert pour parler à quelqu’un devant tout le monde, sans dire qui c’est.'])];
-    vue.innerHTML = `${entete('Règles')}<div class="texte-long">${L.map((r, i) => `<p data-i="${i}">${esc(LIGNES[r])}</p>`).join('')}${plus.map(t => `<p>${t}</p>`).join('')}</div><div class="bas"><button class="b" data-a="ecouter">Écouter les règles</button></div>`;
+    vue.innerHTML = `${entete('Règles')}<ol class="recit-lune">${L.map((r, i) => `<li data-i="${i}">${phase(1 - Math.abs(i / (L.length - 1) * 2 - 1))}<p>${esc(LIGNES[r])}</p></li>`).join('')}</ol><div class="famille"><h2>Dans les détails</h2><div class="texte-long">${plus.map(t => `<p>${t}</p>`).join('')}</div></div><div class="bas"><button class="b s fin" data-a="demo">Voir la démo de 30 secondes</button><button class="b" data-a="ecouter">Écouter les règles</button></div>`;
     let lecture = false;
     vue.onclick = async e => {
-      const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return history.back();
-      if (lecture) { lecture = false; app.son.taire(); a.textContent = 'Écouter les règles'; $$('.lu', vue).forEach(x => x.classList.remove('lu')); return; }
+      const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return history.back(); if (a.dataset.a === 'demo') { lecture = false; await demo(app); return app.musique(); }
+      if (lecture) { lecture = false; app.son.taire(); a.textContent = 'Écouter les règles'; $$('.dite', vue).forEach(x => x.classList.remove('dite')); return; }
       lecture = true; a.textContent = 'Arrêter'; await app.son.ouvrir(); app.appliquer(); await app.son.charger(app.reglages.voix);
-      for (let i = 0; i < L.length && lecture && app.ou === 'regles'; i++) { $$('.texte-long p', vue).forEach((p, k) => p.classList.toggle('lu', k === i)); if (!(await app.son.dire([L[i], { p: 350 }]))) break; }
-      lecture = false; if (app.ou === 'regles') { a.textContent = 'Écouter les règles'; $$('.lu', vue).forEach(x => x.classList.remove('lu')); }
+      for (let i = 0; i < L.length && lecture && app.ou === 'regles'; i++) { $$('.recit-lune li', vue).forEach((p, k) => { p.classList.toggle('dite', k === i); if (k === i) p.scrollIntoView({ block: 'center', behavior: app.reglages.calme ? 'auto' : 'smooth' }); }); if (!(await app.son.dire([L[i], { p: 350 }]))) break; }
+      lecture = false; if (app.ou === 'regles') { a.textContent = 'Écouter les règles'; $$('.dite', vue).forEach(x => x.classList.remove('dite')); }
     };
   },
 
@@ -556,9 +619,10 @@ const VUES = {
     for (const p of h) { camps[p.g] = (camps[p.g] || 0) + 1; for (const j of p.j) { const c = cleNom(j.n) || j.n, x = q[c] ||= { n: j.n, p: 0, v: 0, l: 0 }; x.p++; x.v += j.v; x.l += j.l; } }
     const l = Object.values(q).sort((a, b) => b.v - a.v || b.v / b.p - a.v / a.p);
     const soir = app.classement(), parties = app.soiree().parties;
-    vue.innerHTML = `${entete('Palmarès')}${soir.length ? `<div class="famille"><h3>Ce soir</h3><p class="doux">${parties} partie${parties > 1 ? 's' : ''}. Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(soir)}<button class="b s fin" data-a="zero">Remettre les scores à zéro</button></div>` : ''}${h.length ? `<p>${h.length} partie${h.length > 1 ? 's' : ''} jouée${h.length > 1 ? 's' : ''} sur ce téléphone.</p>
-      <div class="famille"><h3>Les parties</h3>${lignesDesParties(app.toutesLesParties ? h : h.slice(0, 5))}${h.length > 5 && !app.toutesLesParties ? `<button class="b s fin" data-a="toutes">Voir les ${h.length} parties</button>` : ''}</div>
-      <div class="famille"><h3>Les joueurs</h3><div class="lignes">${l.slice(0, 40).map(x => `<button data-joueur="${esc(x.n)}"><span><strong>${esc(x.n)}</strong> <span class="doux">${x.p} partie${x.p > 1 ? 's' : ''}${x.l ? `, ${x.l} fois loup` : ''}</span></span><b>${x.v} victoire${x.v > 1 ? 's' : ''}</b>${ic('avant')}</button>`).join('')}</div><button class="b s fin" data-a="badges">Voir tous les badges</button></div>
+    const moiCle = cleDe(lire('moi', '') || lire('monNom', '')), miens = Object.entries(album(moiCle)).filter(([id]) => COLLECTION[id]).sort((x, y) => y[1][1] - x[1][1]);
+    vue.innerHTML = `${entete('Palmarès')}<button class="vers-album" data-a="badges"><span class="rang-sceaux">${(miens.length ? miens.slice(0, 4).map(([id, [n]]) => medaille(id, { n })) : ['solo', 'menteur', 'chef', 'flair'].map(id => medaille(id, { vide: 1 }))).join('')}</span><b>La collection</b><span>${miens.length ? `${miens.length} badges sur ${total}` : `${total} badges à gagner`}</span></button>${soir.length ? `<div class="famille"><h3>Ce soir</h3><p class="doux">${parties} partie${parties > 1 ? 's' : ''}. Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(soir)}<button class="b s fin" data-a="zero">Remettre les scores à zéro</button></div>` : ''}${h.length ? `<p>${h.length} partie${h.length > 1 ? 's' : ''} jouée${h.length > 1 ? 's' : ''} sur ce téléphone.</p>
+      ${podium(l)}<div class="famille"><h3>Les parties</h3>${lignesDesParties(app.toutesLesParties ? h : h.slice(0, 5))}${h.length > 5 && !app.toutesLesParties ? `<button class="b s fin" data-a="toutes">Voir les ${h.length} parties</button>` : ''}</div>
+      <div class="famille"><h3>Tous les joueurs</h3><div class="lignes">${l.slice(0, 40).map(x => `<button data-joueur="${esc(x.n)}"><span><strong>${esc(x.n)}</strong> <span class="doux">${x.p} partie${x.p > 1 ? 's' : ''}${x.l ? `, ${x.l} fois loup` : ''}</span></span><b>${x.v} victoire${x.v > 1 ? 's' : ''}</b>${ic('avant')}</button>`).join('')}</div></div>
       <div class="famille"><h3>Les camps</h3><div class="lignes">${Object.entries(camps).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><span>${C[k]}</span><b>${v}</b></div>`).join('')}</div></div>
       <button class="b t" data-a="effacer">Effacer le palmarès</button>` : '<p>Aucune partie terminée pour l’instant. Les victoires de chacun s’afficheront ici.</p><button class="b" data-a="mode">Lancer une partie</button>'}`;
     vue.onclick = async e => { const q = e.target.closest('[data-partie]'); if (q) { app.partieLue = +q.dataset.partie; return app.aller('partie'); } const j = e.target.closest('[data-joueur]'); if (j) return ficheStats(j.dataset.joueur); const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') { app.toutesLesParties = false; return history.back(); } if (a.dataset.a === 'toutes') { const y = window.scrollY; app.toutesLesParties = true; VUES.palmares(); return window.scrollTo(0, y); } if (a.dataset.a === 'badges') return app.aller('badges'); if (a.dataset.a === 'mode') return app.aller(app.salon ? 'salon' : 'mode'); if (a.dataset.a === 'zero') { if (await demander('Remettre les scores à zéro ?', 'Les points de la soirée seront effacés. Le reste du palmarès est gardé.', 'Effacer les points', 'Annuler', true)) { oublier('soiree'); VUES.palmares(); } return; } if (await demander('Effacer le palmarès ?', 'Toutes les parties enregistrées sur ce téléphone seront perdues.', 'Effacer le palmarès', 'Annuler', true)) { oublierParties(); VUES.palmares(); } };
@@ -569,30 +633,42 @@ const VUES = {
     vue.innerHTML = `${entete(heure(p.d))}<section class="jeu fin relue">${corpsDeFin(p.s, { ...p, relu: true })}</section>`; vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
   },
 
-  // Tous les badges, et qui les a le plus souvent reçus.
+  // La collection : un album par joueur. Sur son propre téléphone, c'est le sien qui s'ouvre.
   badges() {
-    const h = lire('palmares', []), n = {}; for (const p of h) for (const j of p.j) for (const b of j.b || []) { const c = cleNom(j.n) || j.n, x = (n[b] ||= {})[c] ||= { n: j.n, q: 0 }; x.q++; }
-    const chef = id => { const l = Object.values(n[id] || {}).sort((a, b) => b.q - a.q); return l.length ? `${l[0].n}, ${l[0].q} fois` : ''; };
-    vue.innerHTML = `${entete('Les badges')}<p>À la fin d’une partie, chacun peut en recevoir deux.</p><ul class="collection grande">${Object.entries(BADGES).map(([id, b]) => `<li class="${n[id] ? '' : 'vide'}">${sceau(id)}<div><b>${esc(b.nom)}</b><span>${esc(b.txt)}</span>${chef(id) ? `<em>${esc(chef(id))}</em>` : ''}</div></li>`).join('')}</ul>`;
-    vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
+    const h = lire('palmares', []), q = new Map(); for (const p of h) for (const j of p.j) { const c = cleDe(j.n); if (!q.has(c)) q.set(c, j.n); }
+    for (const [c, n] of q) if (!lire('album', {})[c]) ranger(h, n, cleDe);   // des parties d'avant la collection
+    const moi = lire('moi', '') || lire('monNom', ''), cle = app.albumDe && q.has(app.albumDe) ? app.albumDe : q.has(cleDe(moi)) ? cleDe(moi) : q.keys().next().value, a = cle ? album(cle) : {}, n = Object.keys(a).filter(id => COLLECTION[id]).length, cat = app.rayon || 'partie', c = cle ? compter(h, cle, cleDe, cle === cleDe(moi) ? { chasse: lire('chasse', 0) } : {}) : {};
+    const noms = [...q].sort((x, y) => (y[0] === cleDe(moi)) - (x[0] === cleDe(moi))), ids = Object.keys(COLLECTION).filter(id => COLLECTION[id].cat === cat), la = ids.filter(id => a[id]).length, [, titre, mot] = CATEGORIES.find(x => x[0] === cat);
+    vue.innerHTML = `${entete('La collection')}${noms.length > 1 ? `<div class="puces defile" role="radiogroup" aria-label="L’album de">${noms.slice(0, 30).map(([k, x]) => `<button class="puce" role="radio" aria-checked="${k === cle}" data-album="${esc(k)}">${esc(x)}</button>`).join('')}</div>` : ''}
+      <div class="avancee"><b>${n}</b><span>badges sur ${total}</span><i><u style="width:${(n / total * 100).toFixed(1)}%"></u></i></div>
+      <nav class="onglets defile" aria-label="Rayons">${CATEGORIES.map(([k, t]) => `<button class="puce" data-rayon="${k}" aria-current="${k === cat}">${t}</button>`).join('')}</nav>
+      <p class="doux">${mot} ${la} sur ${ids.length}.</p><ul class="album">${ids.sort((x, y) => !!a[y] - !!a[x]).map((id, k) => { const b = COLLECTION[id], eu = a[id], cache = cat === 'secret' && !eu; return `<li><button data-badge="${id}" style="--i:${Math.min(k, 14)}">${medaille(id, { n: eu ? eu[0] : 0, vide: !eu, cache })}<b>${cache ? '???' : nomBadge(id)}</b></button></li>`; }).join('')}</ul>`;
+    vue.onclick = e => {
+      const x = e.target.closest('[data-album]'), r = e.target.closest('[data-rayon]'), b = e.target.closest('[data-badge]');
+      if (x) { app.albumDe = x.dataset.album; return VUES.badges(); } if (r) { toucher('papier'); app.rayon = r.dataset.rayon; return VUES.badges(); } if (b) return ficheBadge(b.dataset.badge, a, c); if (e.target.closest('[data-a]')) { app.albumDe = null; history.back(); }
+    };
+    const z = $('[data-album][aria-checked="true"]', vue); if (z) z.parentNode.scrollLeft = z.offsetLeft - 20;
   },
 
   // ---------- Réglages ----------
   reglages() {
     const r = app.reglages;
-    vue.innerHTML = `${entete('Réglages')}<div>
-      ${telephone()}
-      ${Object.keys(NARRATEURS).length > 1 ? choixDe('voix', 'Narrateur', 'Touche un nom pour l’écouter.', Object.entries(NARRATEURS).map(([k, v]) => [k, v.nom])) : ''}
-      ${reglageFete()}
-      <label class="reglage"><b>Volume de la voix</b><input type="range" min="0" max="1.6" step=".05" value="${r.volVoix}" data-vol="volVoix"></label>
-      <label class="reglage"><b>Volume de l’ambiance</b><input type="range" min="0" max="2" step=".05" value="${r.volAmb}" data-vol="volAmb"></label>
-      ${choixDe('ambiance', 'Ambiance de nuit', '', Object.entries(AMBIANCES))}
+    const partie = (t, x) => `<section class="famille regle-de"><h2>${t}</h2>${x}</section>`;
+    vue.innerHTML = `${entete('Réglages')}
+      ${partie('La voix du narrateur', `${Object.keys(NARRATEURS).length > 1 ? choixDe('voix', 'Narrateur', 'Touche un bouton pour écouter.', Object.entries(NARRATEURS).map(([k, v]) => [k, v.nom])) : ''}
+      ${timbre()}
       ${narrateur()}
-      ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}
-      <div class="reglage" data-sans-reseau ${horsLigne ? '' : 'hidden'}><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix, les ambiances et les cartes.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
-      <div class="reglage"><b>Prénoms prêts</b><span>${habitues().length ? `${habitues().length} prénom${habitues().length > 1 ? 's' : ''} à toucher au lieu de les écrire.` : 'Écris-les une fois : ensuite, il suffit de les toucher.'}</span><button class="b s fin" data-a="prenoms">Modifier la liste</button></div>
-      <div class="reglage"><b>L’appli</b><span>${aProposer() ? 'Mets Hurlelune sur ton écran d’accueil. Le jeu s’ouvre en plein écran.' : 'Fais-la passer à quelqu’un avec un QR code.'}</span><button class="b s fin" data-a="installer">${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div>
-      </div><button class="b t" data-a="credits">Crédits</button>`;
+      <label class="reglage"><b>Volume de la voix</b><input type="range" min="0" max="1.6" step=".05" value="${r.volVoix}" data-vol="volVoix"></label>
+      ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}`)}
+      ${partie('Le son', `<label class="reglage"><b>Volume des bruitages et de la musique</b><input type="range" min="0" max="2" step=".05" value="${r.volAmb}" data-vol="volAmb"></label>
+      ${inter('musique', 'Musique des menus', 'Elle s’arrête dès que la partie commence.')}
+      ${choixDe('ambiance', 'Ambiance de nuit', '', Object.entries(AMBIANCES))}`)}
+      ${partie('Ce téléphone', telephone())}
+      ${partie('La soirée', `${reglageFete()}
+      <div class="reglage"><b>Prénoms prêts</b><span>${habitues().length ? `${habitues().length} prénom${habitues().length > 1 ? 's' : ''} à toucher au lieu de les écrire.` : 'Écris-les une fois : ensuite, il suffit de les toucher.'}</span><button class="b s fin" data-a="prenoms">Modifier la liste</button></div>`)}
+      ${partie('L’appli', `<div class="reglage" data-sans-reseau ${horsLigne ? '' : 'hidden'}><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix, les ambiances et les cartes.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
+      <div class="reglage"><b>${aProposer() ? 'L’installer' : 'La partager'}</b><span>${aProposer() ? 'Mets Hurlelune sur ton écran d’accueil. Le jeu s’ouvre en plein écran.' : 'Fais-la passer à quelqu’un avec un QR code.'}</span><button class="b s fin" data-a="installer">${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div>`)}
+      <button class="b t" data-a="credits">Crédits</button>`;
     vue.oninput = e => { const v = e.target.dataset.vol; if (v) app.regler(v, +e.target.value); };
     brancherReglages(async (a, b) => {
       if (a === 'retour') { vue.oninput = null; return history.back(); }
@@ -603,7 +679,7 @@ const VUES = {
     });
   },
   credits() {
-    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Gravures, personnages et animations : dessinés pour Hurlelune.</p><p>Silhouettes des badges : Lorc, Delapouite et Skoll, de game-icons.net, licence CC BY 3.0, recadrées et recolorées.</p><p>Lecture des QR codes : jsQR de Cosmo Wolfe, licence Apache 2.0.</p><p>Voix : synthèse Supertonic 3 de Supertone (code MIT, modèle OpenRAIL-M).</p><p>Polices : IM Fell Double Pica (Igino Marini) et Vollkorn (Friedrich Althausen), licence OFL, adaptées pour le jeu.</p><p>Bruitages et ambiances : de vrais enregistrements, venus surtout de Freesound. En CC0 : killyourpepe, Anthousai, U.S. Fish &amp; Wildlife Service, jsbarrett, dwareing, icuttv, adneonlux, rayjensen, klangfabrik, bajko, 16FThumaF, JarredGibb, AlaskaRobotics, LampEight, daveincamas, Rob Marion, AntumDeluge, NachtmahrTV, life_interconnected, vibe_crc, justingregoire, felix.blume, maphill, Zepp2010, bananplyte, Department64, aroth4. En CC BY 3.0 : newagesoup, AGFX, soundmary, inchadney, soundbytez, TheSoundcatcher, Jonathan Shaw (InspectorJ), juskiddink, matucha, 3bagbrew, phonoflora, Tomlija, Bosk1. En CC BY 4.0 : Morris Gevirtz.</p><p>Flûte, harpe, psaltérion, gong, grelots, carillon et cliquetis de la roue : Versilian Community Sample Library (CC0).</p><p>QR code : uqr d’Anthony Fu, d’après Project Nayuki (MIT).</p><p>Textes et musique : créés pour Hurlelune.</p></div>`;
+    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Gravures, personnages et animations : dessinés pour Hurlelune.</p><p>Silhouettes des badges, des emblèmes et des pouvoirs : Lorc, Delapouite, Skoll, Caro Asercion et Zajkonur, de game-icons.net, licence CC BY 3.0, regravées pour le jeu.</p><p>Lecture des QR codes : jsQR de Cosmo Wolfe, licence Apache 2.0.</p><p>Voix : deux narrateurs inventés pour le jeu avec VoxCPM2 d’OpenBMB et ZONOS3-Mini de Zyphra (Apache 2.0).</p><p>Polices : IM Fell Double Pica (Igino Marini) et Vollkorn (Friedrich Althausen), licence OFL, adaptées pour le jeu.</p><p>Bruitages et ambiances : de vrais enregistrements, venus surtout de Freesound. En CC0 : killyourpepe, Anthousai, U.S. Fish &amp; Wildlife Service, jsbarrett, dwareing, icuttv, adneonlux, rayjensen, klangfabrik, bajko, 16FThumaF, JarredGibb, AlaskaRobotics, LampEight, daveincamas, Rob Marion, AntumDeluge, NachtmahrTV, life_interconnected, vibe_crc, justingregoire, felix.blume, maphill, Zepp2010, bananplyte, Department64, aroth4. En CC BY 3.0 : newagesoup, AGFX, soundmary, inchadney, soundbytez, TheSoundcatcher, Jonathan Shaw (InspectorJ), juskiddink, matucha, 3bagbrew, phonoflora, Tomlija, Bosk1. En CC BY 4.0 : Morris Gevirtz.</p><p>Flûte, harpe, psaltérion, gong, grelots, carillon et cliquetis de la roue : Versilian Community Sample Library (CC0).</p><p>QR code : uqr d’Anthony Fu, d’après Project Nayuki (MIT).</p><p>Textes et musique : créés pour Hurlelune.</p></div>`;
     vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
   },
 };
@@ -611,6 +687,12 @@ const VUES = {
 // Chaque écran passe par la même relecture typographique.
 for (const k in VUES) { const f = VUES[k]; VUES[k] = function () { f.call(this); soigner(vue); }; }
 
+// Un badge en grand : comment l'avoir, où on en est, et depuis quand.
+function ficheBadge(id, a, c) {
+  const b = COLLECTION[id], eu = a[id], cache = b.cat === 'secret' && !eu, v = c[b.compte] || 0, suite = b.seuils.find(x => x > v), quand = eu ? new Date(eu[1]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const f = feuille(`<div class="grand-badge">${medaille(id, { n: eu ? eu[0] : 0, vide: !eu, cache })}<h2>${cache ? 'Un secret' : nomBadge(id)}</h2><p class="grand">${cache ? 'Il viendra tout seul, au bon moment.' : esc(b.txt)}</p>${eu ? `<p class="doux">Gagné le ${quand}.${b.cat === 'partie' && v ? ` Reçu ${v} fois.` : ''}</p>` : ''}${!cache && suite && b.cat !== 'role' && suite > 1 ? `<div class="avancee petite"><span>${Math.min(v, suite)} sur ${suite}${b.seuils.length > 1 ? ', pour la lune suivante' : ''}</span><i><u style="width:${Math.min(100, v / suite * 100).toFixed(1)}%"></u></i></div>` : ''}</div><button class="b" data-ok>Fermer</button>`);
+  $('[data-ok]', f).onclick = () => fermerFeuille(); if (eu) toucher('reussi', .35);
+}
 // Les statistiques d'un joueur, sur ce téléphone.
 function ficheStats(nom) {
   const s = statistiques(lire('palmares', []), nom, n => cleNom(n) || n), pc = (a, b) => (b ? Math.round((a / b) * 100) : 0), b = Object.keys(BADGES).filter(k => s.badges[k]).sort((x, y) => s.badges[y] - s.badges[x]), C = { village: 'Au village', loups: 'Avec les loups', solo: 'Seul' };
@@ -618,8 +700,8 @@ function ficheStats(nom) {
     <div class="camps">${Object.entries(s.camps).filter(([, x]) => x[1]).map(([k, [v, n]]) => `<div class="${k}"><span>${C[k]}</span><i><u style="width:${pc(v, n)}%"></u></i><b>${v} sur ${n}</b></div>`).join('')}</div>
     ${s.carte ? `<p class="carte-fetiche">${med(s.carte)}<span>Carte la plus reçue<b>${esc(ROLES[s.carte].nom)}, ${s.cartes[s.carte]} fois</b></span></p>` : ''}
     ${s.record > 1 ? `<p>${s.serie > 1 ? `${s.serie} victoires d’affilée en ce moment. ` : ''}Record : ${s.record} victoires d’affilée.</p>` : ''}
-    ${b.length ? `<ul class="collection">${b.map(k => `<li>${sceau(k)}<div><b>${esc(BADGES[k].nom)}</b><span>${s.badges[k]} fois</span></div></li>`).join('')}</ul>` : '<p class="doux">Pas encore de badge.</p>'}<button class="b" data-ok>Fermer</button>`);
-  $('[data-ok]', f).onclick = () => fermerFeuille();
+    ${b.length ? `<ul class="collection">${b.slice(0, 6).map(k => `<li>${medaille(k, { n: 0 })}<div><b>${nomBadge(k)}</b><span>${s.badges[k]} fois</span></div></li>`).join('')}</ul>` : '<p class="doux">Pas encore de badge.</p>'}<button class="b" data-sac>Voir sa collection</button><button class="b s" data-ok>Fermer</button>`);
+  $('[data-ok]', f).onclick = () => fermerFeuille(); $('[data-sac]', f).onclick = () => { fermerFeuille(true); app.albumDe = cleDe(nom); app.aller('badges'); };
 }
 // ---------- Joueurs : prononciation, ordre, tables ----------
 const SOURCE = { narrateur: '', micro: 'enregistré au micro', telephone: 'voix du téléphone' };
@@ -704,7 +786,7 @@ const voitMorsure = () => (app.invite && app.invite.opts ? !!app.invite.opts.con
 const aVoixHaute = () => app.invite && app.invite.opts ? yeuxOuverts(app.invite.opts) : app.salon ? app.reglages.eveil === 'appels' : app.mj || (app.reglages.nuit === 'appels' && !iaIci());   // chaque rôle est appelé à voix haute
 // La fiche d'un rôle : sa carte tourne sous le doigt, et son personnage parle quand on l'écoute. Les flèches passent au suivant.
 function ficheRole(id, liste) {
-  const l = liste || ORDRE, texte = () => { const r = ROLES[id], camp = { village: 'Avec le village', loups: 'Avec les loups', solo: 'Joue pour gagner seul' }[r.camp], n = CARTES[id].encres.length; return `<p class="rare"><span class="lunes">${lunes(id)}</span>Carte ${RARETES[n]}</p><p class="doux">${id === 'chienloup' ? 'Village ou loups, à lui de choisir' : id === 'mercenaire' ? 'Un contrat, puis le village' : camp}</p><p class="grand">${esc(texteDe(id, aVoixHaute() ? 'appels' : 'chacun'))}</p>${['voyante', 'enrage', 'maudit'].includes(id) ? `<p class="doux">${voitMorsure() ? 'Réglage actuel : la Voyante voit les contaminés.' : 'Réglage actuel : la Voyante ne voit pas les contaminés.'}</p>` : ''}`; };
+  const l = liste || ORDRE, texte = () => { const r = ROLES[id], camp = { village: 'Avec le village', loups: 'Avec les loups', solo: 'Joue pour gagner seul' }[r.camp], n = CARTES[id].encres.length; return `<p class="rare"><span class="lunes">${lunes(id)}</span>Carte ${RARETES[n]}</p><p class="doux">${id === 'chienloup' ? 'Village ou loups, à lui de choisir' : id === 'mercenaire' ? 'Un contrat, puis le village' : camp}${r.aussi ? `. Aussi appelé ${r.aussi}` : ''}</p><p class="grand">${esc(texteDe(id, aVoixHaute() ? 'appels' : 'chacun'))}</p>${['voyante', 'enrage', 'maudit'].includes(id) ? `<p class="doux">${voitMorsure() ? 'Réglage actuel : la Voyante voit les contaminés.' : 'Réglage actuel : la Voyante ne voit pas les contaminés.'}</p>` : ''}`; };
   const f = feuille(`<div class="fiche"><h2 class="lu">${esc(titreCarte(id))}</h2><div class="tourne"><button class="rond" data-x="avant" aria-label="Carte précédente">${ic('retour')}</button><div data-place>${carte(id)}</div><button class="rond" data-x="apres" aria-label="Carte suivante">${ic('avant')}</button></div><div class="fiche" data-texte aria-live="polite">${texte()}</div></div><button class="b s" data-x="son">${ic('son')} Écouter</button><button class="b" data-x="ok">Fermer</button>`, { fermer: () => app.son.taire() });
   const montrer = pas => { const n = l.length; id = l[(l.indexOf(id) + pas + n) % n]; app.son.taire(); $('h2', f).textContent = titreCarte(id); $('[data-place]', f).innerHTML = carte(id); const c = $('h-carte', f); c.ry = pas > 0 ? 130 : -130; $('[data-texte]', f).innerHTML = texte(); soigner(f); chargerCartes([l[(l.indexOf(id) + pas + n) % n]]); };
   f.onclick = async e => {
@@ -715,7 +797,7 @@ function ficheRole(id, liste) {
 
 // ---------- Hors ligne et installation ----------
 async function toutTelecharger(avance) {
-  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-bref', n.piste + '-duel', n.piste + '-mj', n.piste + '-badges', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
+  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-bref', n.piste + '-duel', n.piste + '-mj', n.piste + '-badges', n.piste + '-demo', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
   const lots = []; for (const v of voix.filter(v => !v.includes('-'))) { const p = await app.son.prenoms(v + '-noms'); for (const l of Object.keys(p.octets)) lots.push([p, l]); }
   const dessins = imagesDesCartes(), total = sons.length + lots.length + voix.length * 25 + dessins.length * .5; let k = 0;
   for (const v of voix) { await app.son.piste(v, (r, t) => avance((k + (r / t) * 25) / total)); k += 25; avance(k / total); }
@@ -760,7 +842,7 @@ async function lireQR() {
 
 // ---------- Démarrage ----------
 monter();
-app.appliquerSansSon = () => { if (!(app.reglages.voix in NARRATEURS)) app.reglages.voix = 'conteur'; app.son.narrateur = app.reglages.voix; };   // une ancienne voix a pu disparaître
+app.appliquerSansSon = () => { if (!(app.reglages.voix in NARRATEURS)) app.reglages.voix = 'homme'; app.son.narrateur = app.reglages.voix; app.son.timbre(app.reglages.echo, app.reglages.ton); };   // une ancienne voix a pu disparaître
 app.habiller(); app.appliquerSansSon(); app.son.recalage = lire('recalage', 0); app.son.coupe = lire('sonCoupe', false);
 addEventListener('pointerdown', () => { if (app.invite && (!app.son.ctx || app.son.ctx.state !== 'running')) app.son.ouvrir().then(o => { if (o && app.invite) app.invite.dire({ t: 'oreille' }); }); }, { passive: true });   // après un rechargement, le son attend un premier toucher
 app.son.surEffet = entendre;
@@ -788,8 +870,13 @@ function codeScanne() {
 addEventListener('hashchange', () => { if (!codeScanne() && !versAppli()) versPrenoms(); });
 // #appli : le QR code qui sert à installer le jeu, sans partie.
 function versAppli() { if (!/^#appli/.test(location.hash)) return false; history.replaceState(history.state, '', location.pathname + location.search); if (app.ou === 'jeu') return true; app.aller('installer'); return true; }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.pause(true); else app.son.taire(); } else if (effacerNotifs(), relier(), app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.veiller(); });
+document.addEventListener('visibilitychange', () => { if (app.ou !== 'jeu') app.musique(); if (document.hidden) { if (app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.pause(true); else app.son.taire(); } else if (effacerNotifs(), relier(), app.ou === 'jeu' && app.jeu && !app.jeu.fini) app.jeu.veiller(); });
 addEventListener('beforeunload', () => app.son.taire());
+// Les grands volets, au lancement : sauf si on arrive par un QR code, ou si une partie attend ce téléphone.
+if (!/^#(r=|appli|p)/.test(location.hash) && !inviteEnCours() && !salleRecente(600e3) && !(installee() && !partieEnCours() && salleRetenue()) && !sessionStorage.getItem('ouvert') && lire('volets', '') !== new Date().toDateString()) {
+  const sonner = async () => { if (!(await app.son.ouvrir())) return false; app.appliquer(); if (app.son.coupe) return false; return (await app.son.effet('accueil', 1, true)) > 0; };
+  grandsVolets({ sonner, ouverts: () => { try { sessionStorage.setItem('ouvert', '1'); } catch { /* rien */ } ecrire('volets', new Date().toDateString()); if (app.ou === 'accueil') VUES.accueil(); setTimeout(() => app.musique(), 3200); }, pret: () => app.son.catalogue().then(() => fetch(app.son.adresse('fx_accueil.mp3'))).catch(() => {}) });
+}
 app.aller('accueil', true);
 if (!codeScanne() && !versAppli()) { const g = inviteEnCours(); if (g) { app.codeLu = g.code; app.aller('rejoindre'); app.entrerSalle(g.nom, g); } else if (salleRecente(600e3) && !partieEnCours()) { app.ouvrirSalon(); app.aller('salon'); } else if (installee() && !partieEnCours()) { const s = salleRetenue(); if (s) { app.codeLu = s.code; app.aller('rejoindre'); if (s.nom && s.id) app.entrerSalle(s.nom, s); } } }   // page rechargée en pleine partie, ou appli ouverte juste après l'avoir installée
 versPrenoms();

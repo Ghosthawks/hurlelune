@@ -6,7 +6,7 @@ import { CONTES, idConte } from './contes.js';
 
 const L = {
   // Mise en place
-  accueil: "Bienvenue à Hurlelune. Ce soir, des loups se cachent parmi vous. Approchez, baissez la lumière, et laissez-moi vous raconter.",
+  accueil: "Bienvenue au village. Ce soir, des loups se cachent parmi vous. Approchez, baissez la lumière, et laissez-moi vous raconter.",
   essai: "Si tout le monde m'entend bien, la nuit peut commencer.",
   cartes: "Je distribue les cartes. Faites passer le téléphone. Chacun regarde la sienne, en secret.",
   cartes_tour: "Je distribue les cartes. Quand tu entends ton prénom, prends le téléphone, et garde le doigt sur la lune. Chacun a le même temps, pour que personne ne devine rien.",
@@ -19,9 +19,9 @@ const L = {
   rives2: "Tous les autres habitent la rive droite.",
 
   // Tombée de la nuit
-  nuit1: "La première nuit tombe sur Hurlelune. Les volets claquent, les chandelles s'éteignent. Fermez tous les yeux.",
+  nuit1: "La première nuit tombe. Les volets claquent, les chandelles s'éteignent, le village s'endort. Fermez tous les yeux.",
   nuit: [
-    "La nuit revient sur Hurlelune. Que chacun ferme les yeux.",
+    "La nuit revient sur le village. Que chacun ferme les yeux.",
     "Le soleil disparaît derrière la lande. Le village s'endort. Fermez les yeux.",
     "La lune se lève, les portes se verrouillent. Dormez, si vous le pouvez.",
     "Une nouvelle nuit commence. Fermez les yeux, et ne bougez plus.",
@@ -149,6 +149,9 @@ const L = {
   voyante_on1: "La Voyante ouvre les yeux. Prends le téléphone, et touche le joueur dont tu veux découvrir la carte.",
   voyante_on: "La Voyante ouvre les yeux. Quelle carte veux-tu découvrir ?",
   voyante_off: "La Voyante repose le téléphone, et se rendort.",
+  medecin_on1: "Le Médecin ouvre les yeux. Prends le téléphone, et choisis un joueur à ausculter. Tu sauras si les loups l'ont contaminé.",
+  medecin_on: "Le Médecin ouvre les yeux. Qui veux-tu ausculter cette nuit ?",
+  medecin_off: "Le Médecin repose le téléphone, et se rendort.",
   renard_on1: "Le Renard ouvre les yeux. Prends le téléphone, et choisis un joueur. Tu flaireras aussi ses deux voisins.",
   renard_on: "Le Renard ouvre les yeux. Qui veux-tu flairer cette nuit ?",
   renard_off: "Le Renard repose le téléphone, et se rendort.",
@@ -189,7 +192,7 @@ const L = {
 
   // Le matin
   aube: [
-    "Le coq chante, le jour se lève sur Hurlelune. Ouvrez les yeux.",
+    "Le coq chante, le jour se lève sur le village. Ouvrez les yeux.",
     "La brume se dissipe. Le village se réveille. Ouvrez les yeux.",
     "La nuit s'achève enfin. Ouvrez tous les yeux.",
   ],
@@ -300,7 +303,7 @@ const L = {
   ev_piece: "Le destin s'en mêle. Aujourd'hui, le condamné jouera sa vie à pile ou face.",
   ev_somnambule: "La Voyante parle en dormant. Demain, tout le village saura quelle carte elle a vue.",
   // Soirées à thème : l'ouverture, la première nuit, le premier matin, la fin, et les événements.
-  an_ouvre: "Bienvenue à Hurlelune, pour la dernière nuit de l'année. On a pendu des lampions aux fenêtres, et sorti les beaux verres. Mais quelqu'un, parmi vous, n'est pas venu pour trinquer.",
+  an_ouvre: "Bienvenue au village, pour la dernière nuit de l'année. On a pendu des lampions aux fenêtres, et sorti les beaux verres. Mais quelqu'un, parmi vous, n'est pas venu pour trinquer.",
   an_nuit: "Au loin, les premiers pétards éclatent. Cette nuit, personne n'entendra rien.",
   an_aube: "Le jour se lève sur les confettis et les verres vides. La fête a laissé des traces.",
   an_fin: "Et maintenant, rangez les crocs, et levez vos verres. Bonne année à tous !",
@@ -308,7 +311,7 @@ const L = {
   an_ev_voeux: "C'est l'heure des vœux. Avant de voter, que chacun souhaite la bonne année à celui qu'il soupçonne le plus.",
   an_ev_artifice: "Ce soir, le ciel sera tout illuminé, et les loups n'oseront pas sortir. La nuit prochaine, ils ne dévoreront personne.",
   an_ev_resolution: "Voici la bonne résolution du jour. Plus personne n'a le droit de dire le mot loup. Celui qui l'oublie aura un gage.",
-  hw_ouvre: "Bienvenue à Hurlelune, pour la nuit des morts. On a posé des lanternes aux fenêtres, et des bonbons près des portes. Mais ce soir, certains masques ne s'enlèvent pas.",
+  hw_ouvre: "Bienvenue au village, pour la nuit des morts. On a posé des lanternes aux fenêtres, et des bonbons près des portes. Mais ce soir, certains masques ne s'enlèvent pas.",
   hw_nuit: "Dehors, quelque chose gratte à la porte. Surtout, n'ouvrez pas.",
   hw_aube: "Les lanternes fument encore. Les masques sont tombés par terre, et l'un d'eux a de vraies dents.",
   hw_fin: "Soufflez les lanternes, et partagez les bonbons. Les morts aussi ont droit à leur part.",
@@ -316,7 +319,7 @@ const L = {
   hw_ev_masques: "C'est le bal des masques. Aujourd'hui, chacun votera en secret.",
   hw_ev_monstres: "La nuit prochaine sera celle des monstres. La meute dévorera deux proies.",
   hw_ev_peur: "Même pas peur ? Pendant tout le débat, celui qui rit a perdu, et il aura un gage.",
-  nl_ouvre: "Bienvenue à Hurlelune, sous la neige. Le sapin est dressé sur la place, et la soupe est chaude. Il y a une assiette de trop, et personne ne sait qui l'a mise.",
+  nl_ouvre: "Bienvenue au village, sous la neige. Le sapin est dressé sur la place, et la soupe est chaude. Il y a une assiette de trop, et personne ne sait qui l'a mise.",
   nl_nuit: "La neige étouffe les pas. Tous les pas.",
   nl_aube: "Il a neigé toute la nuit. Dans la neige fraîche, on lit tout ce qui s'est passé.",
   nl_fin: "Remettez une bûche, et serrez-vous un peu. Ce soir, il y a de la place pour tout le monde. Joyeux Noël !",
@@ -324,7 +327,7 @@ const L = {
   nl_ev_cadeau: "Il y a un paquet sous le sapin, avec le nom du village dessus. Dedans, il y a un indice.",
   nl_ev_douce: "Quelqu'un dort encore, au coin du feu. Aujourd'hui, on débat en chuchotant.",
   nl_ev_pardon: "C'est le jour du pardon. Personne ne sera condamné aujourd'hui.",
-  am_ouvre: "Bienvenue à Hurlelune, pour la fête des amoureux. On a mis des fleurs sur les tables, et des mots doux sous les portes. Méfiez-vous, certains cœurs ont des griffes.",
+  am_ouvre: "Bienvenue au village, pour la fête des amoureux. On a mis des fleurs sur les tables, et des mots doux sous les portes. Méfiez-vous, certains cœurs ont des griffes.",
   am_nuit: "Quelque part, quelqu'un joue un air de violon. Quelqu'un d'autre sourit dans le noir.",
   am_aube: "Des pétales partout, et une porte restée ouverte. L'amour fait faire des bêtises.",
   am_fin: "Et maintenant, dites un mot gentil à ceux que vous avez accusés. C'est la moindre des choses.",
@@ -410,15 +413,15 @@ const L = {
   tocsin2: "Le tocsin sonne encore. Il faut voter une seconde fois.",
 
   // Fins de partie
-  fin_village: "Le dernier ennemi est tombé. Hurlelune peut dormir en paix. Victoire du village !",
-  fin_loups: "Plus personne ne peut arrêter les loups. Hurlelune leur appartient. Victoire des loups-garous !",
+  fin_village: "Le dernier ennemi est tombé. Le village peut dormir en paix. Victoire du village !",
+  fin_loups: "Plus personne ne peut arrêter les loups. Le village leur appartient. Victoire des loups-garous !",
   fin_amoureux: "Le village entier a disparu, mais deux cœurs battent encore. Victoire des amoureux !",
   fin_solitaire: "Il ne reste qu'une ombre sur la lande. Victoire du Loup solitaire !",
   fin_flute: "La mélodie a conquis tout le village. Victoire du Joueur de flûte !",
   fin_assassin: "Tout le monde est mort, sauf un. Victoire de l'Assassin !",
   fin_sectaire: "Une seule rive est encore debout. Victoire du Sectaire !",
   fin_ange: "Il voulait quitter ce monde, et vous l'avez exaucé. Victoire de l'Ange !",
-  fin_aucun: "Le silence est total. Plus personne ne respire à Hurlelune.",
+  fin_aucun: "Le silence est total. Plus personne ne respire au village.",
   les_loups: "Les loups étaient...",
   le_loup: "Le loup était...",
   merci: "Merci d'avoir joué. On recommence ?",
@@ -445,8 +448,16 @@ const L = {
 
   et: "et",
 
+  // La démo de trente secondes, pour ceux qui n'ont jamais joué
+  demo1: "Au village, quelques habitants sont des loups-garous. Personne ne sait qui.",
+  demo2: "La nuit, tout le monde ferme les yeux. Les loups se réveillent, et choisissent une victime.",
+  demo3: "D'autres ont un pouvoir. La Voyante, par exemple, regarde une carte en secret.",
+  demo4: "Au matin, quelqu'un manque à l'appel.",
+  demo5: "Alors on débat, on accuse, on ment. Puis le village vote, et condamne un joueur.",
+  demo6: "Trouvez tous les loups, avant qu'ils ne vous dévorent.",
+
   // Règles racontées
-  regles1: "Hurlelune est un village où des loups-garous se cachent parmi les habitants. Chaque joueur reçoit une carte secrète. Il est villageois, ou il est loup.",
+  regles1: "Dans ce village, des loups-garous se cachent parmi les habitants. Chaque joueur reçoit une carte secrète. Il est villageois, ou il est loup.",
   regles2: "La nuit, tout le monde ferme les yeux. J'appelle les rôles un par un. Quand j'appelle le tien, ouvre les yeux, prends le téléphone, fais ton choix sans un bruit, puis repose-le et referme les yeux.",
   regles2t: "La nuit, tout le monde ferme les yeux, et le téléphone passe de main en main. Quand j'appelle ton prénom, tends la main, ouvre les yeux, et fais ton choix sans un bruit.",
   regles2e: "Chacun garde le téléphone exactement le même temps, même les simples villageois. Ainsi, personne ne peut deviner qui a un pouvoir.",
@@ -500,7 +511,7 @@ Object.assign(L, {
   appele1: "Gardez votre téléphone en main. J'appelle les rôles, l'un après l'autre. Quand j'appelle le vôtre, votre téléphone vibre deux fois. Ouvrez les yeux, jouez sur votre écran, puis rendormez-vous.",
   b_cartes: "Je distribue les cartes.",
   b_centre: "Posez le téléphone au centre de la table.",
-  b_nuit1: "La nuit tombe sur Hurlelune. Fermez tous les yeux.",
+  b_nuit1: "La nuit tombe, le village s'endort. Fermez tous les yeux.",
   b_nuit: ["La nuit tombe. Fermez les yeux.", "Le village s'endort. Fermez les yeux.", "La lune se lève. Fermez les yeux."],
   b_tour2: "Encore un tour, plus court.",
   b_tour_fin: "Reposez le téléphone, et fermez les yeux.",
@@ -565,6 +576,10 @@ bref(['defi', 'defi_encore'], null, 'defi'); for (const k of Object.keys(DEFIS))
 bref(['capitaine_vote', 'capitaine_vote_c'], 'b_capitaine', 'capitaine'); bref('capitaine_est', 'b_capitaine_est'); bref(['capitaine_mort', 'capitaine_cede'], 'b_capitaine_suite', 'succession');
 bref('debat', 'b_debat'); bref(['vous_avez', 't60x1', 't60x2', 't60x3', 't60x5', 't60x7', 't60x10', 'debat_libre', 'moitie', 'r60', 'r10'], null, 'debat'); bref('vote', 'b_vote'); bref(['scrutin', 'scrutin_secret'], 'b_scrutin', 'scrutin'); bref('vote_res', null); bref('secret_fin', 'b_verdict'); bref('condamne', 'b_condamne'); bref(['du_prevenir', 'du_amour'], null); bref('tir_c', 'b_tir');
 for (const k of ['village', 'loups', 'amoureux', 'solitaire', 'flute', 'assassin', 'sectaire', 'ange']) bref('fin_' + k, 'b_fin_' + k); bref('merci', null);
+// Le conteur garde ses belles phrases. Une fois le sujet expliqué, il ne laisse tomber que les consignes.
+const CONSIGNES = new Set(['cartes_fin_c', 'noms_de_nuit', 'tour1', 'chacun1', 'chacun_tour1', 'appele1', 'ia_debut', 'vote_res', 'defi', 'du_prevenir', 'du_amour']);
+export const conter = k => (CONSIGNES.has(k) ? { tour1: 'tour', chacun1: 'chacun', chacun_tour1: 'chacun_tour', defi: 'defi_encore' }[k] || null : /_on1$/.test(k) ? (L[k.slice(0, -1)] ? k.slice(0, -1) : ABREGE[k].court) : /^defi_/.test(k) && k !== 'defi_encore' ? ABREGE[k].court : k);
+export const SUPERFLU = new Set(['accueil', 'essai', 'parole_intro']);   // ce que le narrateur direct ne dit jamais
 
 // Noms des rôles, annoncés quand une carte est retournée, et textes du guide.
 for (const id of ORDRE) {

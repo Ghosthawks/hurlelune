@@ -30,8 +30,11 @@ export function med(id, q, mort) {
   return `<span class="med ${c}${mort ? ' mort' : ''}" aria-hidden="true"><i style="--c:${(k ?? 0) % 8};--r:${(k ?? 0) >> 3}"></i>${q > 1 ? `<em>${q}</em>` : ''}</span>`;
 }
 
+// La carte entière d'un rôle, en couleurs et en petit : pour la galerie, les mélanges et les éventails.
+export function mini(id, q) { const k = RANG[id] ?? 0; return `<span class="mini" aria-hidden="true"><i style="--c:${k % 8};--r:${k >> 3}"></i>${q > 1 ? `<em>${q}</em>` : ''}</span>`; }
+
 // Le papier du moment : noir le soir, crème le jour, rouge quand quelqu'un meurt. Le réglage « Couleurs » en décide aussi.
-const PAPIERS = { jeu: { crepuscule: 'noir', aube: 'creme', jour: 'creme', sang: 'rouge' }, clair: { crepuscule: 'creme', aube: 'creme', jour: 'creme', sang: 'rouge' }, nuit: { crepuscule: 'noir', aube: 'noir', jour: 'noir', sang: 'sang' } };
+const PAPIERS = { jeu: { crepuscule: 'noir', aube: 'creme', jour: 'creme', sang: 'rouge', deuil: 'sang' }, clair: { crepuscule: 'creme', aube: 'creme', jour: 'creme', sang: 'rouge', deuil: 'sang' }, nuit: { crepuscule: 'noir', aube: 'noir', jour: 'noir', sang: 'sang', deuil: 'sang' } };
 export function papier() { const c = corps.dataset.ciel; corps.dataset.papier = c === 'nuit' ? 'nuit' : (PAPIERS[corps.dataset.theme] || PAPIERS.jeu)[c] || 'noir'; }
 
 // Quand le ciel change, l'écran réapparaît en douceur : jamais un texte sombre sur un fond qui n'a pas fini de s'éclaircir.
