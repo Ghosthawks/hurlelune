@@ -15,7 +15,7 @@ export function memoire(jeu, i) {
   if (f.amour !== null && f.amour !== undefined) sur.set(f.amour, false);
   const lire = s => {
     if (s.k !== 'info') return; const l = s.liste || [], j = chez(s.titre);
-    if (s.voit && j >= 0) { sur.set(j, !!ROLES[s.voit].loup); if (ROLES[s.voit].loup) preuve = j; }
+    if (s.voit && j >= 0) { const loup = !!ROLES[s.voit].loup || !!s.mordu; sur.set(j, loup); if (loup) preuve = j; }
     else if (s.role === 'confesseur' && j >= 0) { const loup = /loups/.test(s.txt); sur.set(j, loup); if (loup) preuve = j; }
     else if (s.role === 'soeur' || s.role === 'frere') l.forEach(x => sur.set(x, false));
     else if (s.role === 'renard') l.forEach(x => (/Aucun/.test(s.titre) ? sur.set(x, false) : douter(x, 1.4)));

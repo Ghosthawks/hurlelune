@@ -1,6 +1,6 @@
 // Fait marcher Hurlelune sans internet. L'application se met à jour dès que le réseau répond,
 // les pistes audio sont gardées une fois pour toutes.
-const SOCLE = 'hurlelune-socle-30', AUDIO = 'hurlelune-audio', GRAVURES = 'hurlelune-gravures-1';   // on change le numéro des gravures quand un dessin change
+const SOCLE = 'hurlelune-socle-31', AUDIO = 'hurlelune-audio', GRAVURES = 'hurlelune-gravures-1';   // on change le numéro des gravures quand un dessin change
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/alertes.js', 'js/app.js', 'js/badges.js', 'js/carte.js', 'js/cartes.js', 'js/cerveau.js', 'js/chacun.js', 'js/contes.js',
   'js/decor.js', 'js/defis.js', 'js/epitaphes.js', 'js/fetes.js', 'js/gravure.js', 'js/holo.js', 'js/icones.js', 'js/installer.js', 'js/jeu.js', 'js/lignes.js', 'js/moteur.js',
   'js/outils.js', 'js/prenoms.js', 'js/qr.js', 'js/reseau.js', 'js/roue.js', 'js/roles.js', 'js/scanner.js', 'js/son.js', 'js/stockage.js', 'polices/hurlefell-italique.woff2',

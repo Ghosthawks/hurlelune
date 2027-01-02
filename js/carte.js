@@ -67,8 +67,8 @@ class Carte extends HTMLElement {
 }
 
 if (!customElements.get('h-carte')) customElements.define('h-carte', Carte);
-// o : { nom, dos, mort, mortelle, fige, inerte, epitaphe }
-export const carte = (id, o = {}) => `<h-carte data-carte="${id}"${o.nom !== undefined ? ` data-nom="${String(o.nom).replace(/"/g, '&quot;')}"` : ''}${o.epitaphe !== undefined ? ` data-epitaphe="${String(o.epitaphe).replace(/"/g, '&quot;')}"` : ''}${['dos', 'mort', 'mortelle', 'fige', 'inerte'].filter(k => o[k]).map(k => ' ' + k).join('')}></h-carte>`;
+// o : { nom, dos, mort, mortelle, fige, inerte, mordue, epitaphe }
+export const carte = (id, o = {}) => `<h-carte data-carte="${id}"${o.nom !== undefined ? ` data-nom="${String(o.nom).replace(/"/g, '&quot;')}"` : ''}${o.epitaphe !== undefined ? ` data-epitaphe="${String(o.epitaphe).replace(/"/g, '&quot;')}"` : ''}${['dos', 'mort', 'mortelle', 'fige', 'inerte', 'mordue'].filter(k => o[k]).map(k => ' ' + k).join('')}></h-carte>`;
 export { charger as chargerCartes };
 // Dans la salle d'attente, le téléphone prend toutes les gravures d'avance, sans se presser : aucune carte ne se fera attendre.
 let pris = false;

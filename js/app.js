@@ -120,7 +120,7 @@ const app = {
     if (essai !== this.essai) return;   // on a changé d'avis pendant le chargement
     fermerFeuille(true);
     if (!ok) avis('Voix du narrateur indisponible : le téléphone lira les textes.', 4500);
-    const opts = {}; for (const k of Object.keys(OPTIONS)) opts[k] = this.reglages[k]; if (this.salon) Object.assign(opts, { nuit: 'chacun', temps: this.reglages.delai, sorciere: 'voit', assis: !!this.salon.range, mj }); else Object.assign(opts, mj ? { nuit: 'appels', mj } : { mj }); opts.fete = this.fete() || '';
+    const opts = {}; for (const k of Object.keys(OPTIONS)) opts[k] = this.reglages[k]; if (this.salon) Object.assign(opts, { nuit: 'chacun', temps: this.reglages.delai, sorciere: 'voit', assis: !!this.salon.range, mj }); else Object.assign(opts, mj ? { nuit: 'appels', mj } : { mj }); opts.fete = this.fete() || ''; opts.contamines = this.reglages.contamines && seTrahit(compo).length > 0;
     retenirPrenoms(noms.filter((n, i) => !(this.salon ? this.salon.places[i].robot : this.ia.includes(n))));   // la prochaine fois, il suffira de les toucher
     const robots = noms.map((n, i) => i).filter(i => (this.salon ? this.salon.places[i].robot : this.ia.includes(noms[i]))); if (robots.length && opts.nuit === 'appels' && !mj) opts.nuit = 'tour';
     const cfg = { noms: noms.slice(), compo: { ...compo }, opts, graine: crypto.getRandomValues(new Uint32Array(1))[0], contes: this.contes(), defis: this.defis(), robots };
@@ -214,6 +214,13 @@ const app = {
   },
 };
 
+// Un volet se déroule sous la carte : la Voyante voit-elle ceux qui sont devenus loups ? On le choisit à chaque partie.
+const phraseVolet = enrage => (app.reglages.contamines ? (enrage ? 'En regardant un joueur, elle apprend aussi s’il a été mordu. Plus dur pour les loups.' : 'En regardant le Maudit, elle apprend aussi s’il est devenu loup.') : enrage ? 'Elle ne voit que la carte. Un joueur mordu lui paraît innocent.' : 'Elle ne voit que la carte du Maudit, sans savoir s’il a changé de camp.');
+const voletVoyante = (enrage, neuf) => `<div class="volet${neuf ? ' neuf' : ''}"><div>${choixDe('contamines', 'La Voyante voit-elle les contaminés ?', phraseVolet(enrage), [[false, 'Non'], [true, 'Oui']])}</div></div>`;
+// Il s'est peut-être déroulé derrière les boutons du bas : la page remonte juste ce qu'il faut.
+const montrerVolet = () => { const v = $('.volet', vue), b = $('.bas', vue); if (!v || !b) return; const d = v.getBoundingClientRect().top + $('.reglage', v).offsetHeight + 24 - b.getBoundingClientRect().top; if (d > 0) window.scrollBy({ top: d, behavior: app.reglages.calme ? 'auto' : 'smooth' }); };
+// Ceux qui peuvent devenir loups en gardant leur carte, quand une Voyante est là pour les regarder.
+const seTrahit = c => (c.voyante ? ['enrage', 'maudit'].filter(r => c[r]) : []);
 // La salle survit à une page rechargée : les téléphones s'y reconnectent tout seuls.
 const salleRecente = ms => { const g = lire('salle', null); return g && g.code && Date.now() - g.date < ms ? g : null; };
 const TITRE = document.title, TITRES = { mode: 'Comment jouer', salon: 'La salle', rejoindre: 'Rejoindre', joueurs: 'La table', cartes: 'Les cartes', veillee: 'La partie', guide: 'Personnages', regles: 'Règles', palmares: 'Palmarès', badges: 'Les badges', installer: 'L’appli', reglages: 'Réglages', credits: 'Crédits' };
@@ -422,9 +429,10 @@ const VUES = {
     const defile = $('.defile', vue)?.scrollLeft || 0;
     const c = app.compo, pb = verifier(c, n), eq = jauge(c, n), total = totalCartes(c), besoin = cartesNecessaires(c, n);
     const avisEq = Math.abs(eq) <= 4 ? 'Partie équilibrée' : eq > 0 ? (eq > 9 ? 'Village très favorisé' : 'Village un peu favorisé') : (eq < -9 ? 'Loups très favorisés' : 'Loups un peu favorisés');
+    const traitres = seTrahit(c), sous = traitres.length ? (c[app.volet] && (app.volet === 'voyante' || traitres.includes(app.volet)) ? app.volet : traitres[0]) : null;   // le volet se déroule sous la carte qu'on vient d'ajouter
     const ligne = id => {
       const r = ROLES[id], q = c[id] || 0;
-      return `<div class="role"><button class="info" data-role="${id}">${med(id)}<span><b>${esc(r.pas ? r.pluriel : r.nom)}</b><span class="c">${esc(r.court)}</span></span></button>${id === 'villageois' ? `<span class="auto">${q}</span>` : r.max > 1 && !r.pas ? `<div class="pas"><button class="rond" data-m="${id}" aria-label="${esc(r.nom)} : un de moins" ${q ? '' : 'disabled'}>${ic('moins')}</button><span>${q}</span><button class="rond" data-p="${id}" aria-label="${esc(r.nom)} : un de plus" ${q >= r.max ? 'disabled' : ''}>${ic('plus')}</button></div>` : `<button class="coche" role="checkbox" aria-checked="${!!q}" aria-label="${esc(r.nom)}" data-c="${id}">${q ? ic('coche') : ic('plus')}</button>`}</div>`;
+      return `<div class="role"><button class="info" data-role="${id}">${med(id)}<span><b>${esc(r.pas ? r.pluriel : r.nom)}</b><span class="c">${esc(r.court)}</span></span></button>${id === 'villageois' ? `<span class="auto">${q}</span>` : r.max > 1 && !r.pas ? `<div class="pas"><button class="rond" data-m="${id}" aria-label="${esc(r.nom)} : un de moins" ${q ? '' : 'disabled'}>${ic('moins')}</button><span>${q}</span><button class="rond" data-p="${id}" aria-label="${esc(r.nom)} : un de plus" ${q >= r.max ? 'disabled' : ''}>${ic('plus')}</button></div>` : `<button class="coche" role="checkbox" aria-checked="${!!q}" aria-label="${esc(r.nom)}" data-c="${id}">${q ? ic('coche') : ic('plus')}</button>`}</div>${id === sous ? voletVoyante(traitres.includes('enrage'), app.voletNeuf) : ''}`;
     };
     const groupe = (t, l) => `<div class="famille"><h3>${t}</h3>${l.map(ligne).join('')}</div>`;
     vue.innerHTML = `${entete('Les cartes')}
@@ -435,14 +443,15 @@ const VUES = {
       ${Object.entries(FAMILLES).map(([f, t]) => groupe(t, ORDRE.filter(r => ROLES[r].fam === f))).join('')}
       ${groupe('Seuls contre tous', ORDRE.filter(r => ROLES[r].camp === 'solo'))}
       <div class="bas"><p class="${pb.length ? 'alerte' : ''}">${pb.length ? esc(pb[0]) : `${total} cartes pour ${n} joueurs${besoin > n ? ', dont 2 au milieu pour le Voleur' : ''}`}</p><button class="b t fin" data-a="veillee" ${pb.length ? 'disabled' : ''}>Régler la partie</button><button class="b" data-a="partir" ${pb.length ? 'disabled' : ''}>Distribuer les cartes</button></div>`;
-    const d = $('.defile', vue); d.scrollLeft = defile;
+    const d = $('.defile', vue); d.scrollLeft = defile; if (app.voletNeuf) setTimeout(montrerVolet, 60); app.voletNeuf = false;
     const changer = (id, q) => {
-      const y = window.scrollY; if (app.style !== 'perso') app.deStyle = app.style; app.style = 'perso'; if (q > 0) app.compo[id] = q; else delete app.compo[id];
+      const y = window.scrollY, avant = sous; if (app.style !== 'perso') app.deStyle = app.style; app.style = 'perso'; if (q > 0) app.compo[id] = q; else delete app.compo[id];
       if (id === 'chaperon' && q && !app.compo.chasseur) { app.compo.chasseur = 1; avis('Le Chasseur est ajouté : le Chaperon rouge en a besoin.'); }
-      app.completer(); app.garder(); VUES.cartes(); window.scrollTo(0, y);
+      if (q > 0 && ['voyante', 'enrage', 'maudit'].includes(id)) app.volet = id; app.voletNeuf = !avant || app.volet !== avant; app.completer(); app.garder(); VUES.cartes(); window.scrollTo(0, y);
     };
     vue.onclick = e => {
-      const s = e.target.closest('[data-style]'); if (s) { app.style = s.dataset.style; app.accorder(true); return VUES.cartes(); }
+      const s = e.target.closest('[data-style]'); if (s) { app.style = s.dataset.style; app.volet = null; app.voletNeuf = !sous; app.accorder(true); return VUES.cartes(); }
+      if (e.target.closest('.volet')) { if (app.toucherReglage(e)) $('.volet span', vue).textContent = typo(phraseVolet(traitres.includes('enrage'))); return; }
       const m = e.target.closest('[data-m]'); if (m) return changer(m.dataset.m, (c[m.dataset.m] || 0) - 1);
       const p = e.target.closest('[data-p]'); if (p) return changer(p.dataset.p, (c[p.dataset.p] || 0) + 1);
       const k = e.target.closest('[data-c]'); if (k) return changer(k.dataset.c, c[k.dataset.c] ? 0 : ROLES[k.dataset.c].pas || 1);
@@ -655,10 +664,11 @@ function glisser(liste, deplacer) {
     p.onpointerup = fin; p.onpointercancel = fin;
   };
 }
+const voitMorsure = () => (app.invite && app.invite.opts ? !!app.invite.opts.contamines : app.reglages.contamines);
 const aVoixHaute = () => app.invite && app.invite.opts ? yeuxOuverts(app.invite.opts) : app.salon ? app.reglages.eveil === 'appels' : app.mj || (app.reglages.nuit === 'appels' && !iaIci());   // chaque rôle est appelé à voix haute
 // La fiche d'un rôle : sa carte tourne sous le doigt, et son personnage parle quand on l'écoute. Les flèches passent au suivant.
 function ficheRole(id, liste) {
-  const l = liste || ORDRE, texte = () => { const r = ROLES[id], camp = { village: 'Avec le village', loups: 'Avec les loups', solo: 'Joue pour gagner seul' }[r.camp], n = CARTES[id].encres.length; return `<p class="rare"><span class="lunes">${lunes(id)}</span>Carte ${RARETES[n]}</p><p class="doux">${id === 'chienloup' ? 'Village ou loups, à lui de choisir' : id === 'mercenaire' ? 'Un contrat, puis le village' : camp}</p><p class="grand">${esc(texteDe(id, aVoixHaute() ? 'appels' : 'chacun'))}</p>`; };
+  const l = liste || ORDRE, texte = () => { const r = ROLES[id], camp = { village: 'Avec le village', loups: 'Avec les loups', solo: 'Joue pour gagner seul' }[r.camp], n = CARTES[id].encres.length; return `<p class="rare"><span class="lunes">${lunes(id)}</span>Carte ${RARETES[n]}</p><p class="doux">${id === 'chienloup' ? 'Village ou loups, à lui de choisir' : id === 'mercenaire' ? 'Un contrat, puis le village' : camp}</p><p class="grand">${esc(texteDe(id, aVoixHaute() ? 'appels' : 'chacun'))}</p>${['voyante', 'enrage', 'maudit'].includes(id) ? `<p class="doux">${voitMorsure() ? 'Réglage actuel : la Voyante voit les contaminés.' : 'Réglage actuel : la Voyante ne voit pas les contaminés.'}</p>` : ''}`; };
   const f = feuille(`<div class="fiche"><h2 class="lu">${esc(titreCarte(id))}</h2><div class="tourne"><button class="rond" data-x="avant" aria-label="Carte précédente">${ic('retour')}</button><div data-place>${carte(id)}</div><button class="rond" data-x="apres" aria-label="Carte suivante">${ic('avant')}</button></div><div class="fiche" data-texte aria-live="polite">${texte()}</div></div><button class="b s" data-x="son">${ic('son')} Écouter</button><button class="b" data-x="ok">Fermer</button>`, { fermer: () => app.son.taire() });
   const montrer = pas => { const n = l.length; id = l[(l.indexOf(id) + pas + n) % n]; app.son.taire(); $('h2', f).textContent = titreCarte(id); $('[data-place]', f).innerHTML = carte(id); const c = $('h-carte', f); c.ry = pas > 0 ? 130 : -130; $('[data-texte]', f).innerHTML = texte(); soigner(f); chargerCartes([l[(l.indexOf(id) + pas + n) % n]]); };
   f.onclick = async e => {

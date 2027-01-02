@@ -15,6 +15,7 @@ export const ROLES = {
     nom: 'Voyante', art: 'la', camp: 'village', pv: 1, poids: 7, max: 1, fam: 'savoir',
     court: 'Voit une carte chaque nuit.',
     texte: "Chaque nuit, tu regardes en secret la carte d'un joueur. Guide le village sans te faire repérer.",
+    contamines: "Chaque nuit, tu regardes en secret la carte d'un joueur, et tu vois s'il a été contaminé. Guide le village sans te faire repérer.",
   },
   sorciere: {
     nom: 'Sorcière', art: 'la', camp: 'village', pv: 1, poids: 4, max: 1, fam: 'protection',
@@ -244,6 +245,7 @@ export const ROLES = {
     nom: 'Loup enragé', art: 'le', camp: 'loups', loup: 1, poids: -8, max: 1,
     court: 'Sa morsure peut contaminer.',
     texte: "Tu chasses avec la meute. Une seule fois, ta morsure peut contaminer la victime : elle survit, et devient loup.",
+    contamines: "Tu chasses avec la meute. Une seule fois, ta morsure peut contaminer la victime : elle survit, et devient loup. Attention, la Voyante peut le voir.",
   },
   chienloup: {
     nom: 'Chien-loup', art: 'le', camp: 'loups', poids: -3, max: 1,
@@ -325,7 +327,7 @@ export const nomRole = (id, maj = true) => {
 
 // Deux rôles se jouent autrement quand le narrateur appelle les rôles un par un.
 export const yeuxOuverts = o => o.nuit === 'appels' || (o.nuit === 'chacun' && o.eveil === 'appels');   // le narrateur appelle chaque rôle à voix haute
-export const texteDe = (id, o) => (yeuxOuverts(typeof o === 'string' ? { nuit: o } : o || {}) && ROLES[id].appels) || ROLES[id].texte;
+export const texteDe = (id, o) => { const x = typeof o === 'string' ? { nuit: o } : o || {}; return (x.contamines && ROLES[id].contamines) || (yeuxOuverts(x) && ROLES[id].appels) || ROLES[id].texte; };
 
 export const totalCartes = compo => Object.values(compo).reduce((a, b) => a + b, 0);
 export const cartesNecessaires = (compo, n) => n + (compo.voleur ? 2 : 0);

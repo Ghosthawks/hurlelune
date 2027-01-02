@@ -1,7 +1,7 @@
 // Scénarios écrits à la main pour le tour dans le noir : on impose les cartes et les réponses, on vérifie la règle.
 // Usage : node outils/scenarios.mjs
 import { partie, distribuer } from '../js/moteur.js';
-import { ROLES } from '../js/roles.js';
+import { ROLES, texteDe } from '../js/roles.js';
 
 const V = 'villageois', L = 'loup';
 function graine(compo, n, main, centre) {
@@ -88,6 +88,19 @@ test('Chien-loup : choisit pendant la distribution, et le Traître le voit dès 
 test('Loup enragé : la proie finale est contaminée, prévenue la nuit même, et rejoint la meute', () => {
   const t = jouer(['enrage', V, V, 'sorciere', V, V, V, V], { 'N1 0 loup': [2], 'N1 0 enrage': 'oui' }); egal(t.morts('J1'), []); vrai(t.chez('N1', 2, { titre: 'Tu as été mordu' }).length === 1, 'prévenu'); egal(t.chez('N2', 2, { role: 'loup' })[0].meute, [0, 2]);
   vrai(/Personne n’est à sauver/.test(t.chez('N1', 3, { titre: 'La Sorcière' })[0].txt), 'la Sorcière ne voit pas de victime'); vrai(/déjà utilisé/.test(t.chez('N2', 0, { role: 'enrage' })[0].txt), 'une seule morsure');
+});
+test('Voyante et Loup enragé : sans le réglage, un joueur contaminé lui paraît innocent', () => {
+  const t = jouer(['enrage', 'voyante', V, V, V, V, V], { 'N1 0 loup': [2], 'N1 0 enrage': 'oui', 'N2 1 voyante': [2] }), x = t.chez('N2', 1, { k: 'info', role: 'voyante' })[0]; egal(t.lien.fiche(2).loup, true); egal([x.voit, x.txt, x.mordu], [V, 'Le Villageois', undefined]);
+});
+test('Voyante et Loup enragé : avec le réglage, elle voit qui est contaminé et qui ne l’est pas', () => {
+  const o = { opts: { contamines: true } }, rep = { 'N1 0 loup': [2], 'N1 0 enrage': 'oui', 'N1 1 voyante': [2] }, vu = (t, m) => { const x = t.chez(m, 1, { k: 'info', role: 'voyante' })[0]; return [x.titre, x.voit, x.mordu]; };
+  const t = jouer(['enrage', 'voyante', V, V, V, V, V], { ...rep, 'N2 1 voyante': [2] }, o); egal(vu(t, 'N1'), ['J2', V, 0], 'avant la morsure'); egal(vu(t, 'N2'), ['J2', V, 1], 'après la morsure'); vrai(/Contaminé/.test(t.chez('N2', 1, { k: 'info', role: 'voyante' })[0].txt), 'le texte le dit aussi'); vrai(t.lien.journal().some(e => /contaminé/.test(e.x)), 'le récit le garde');
+  egal(vu(jouer(['enrage', 'voyante', V, V, V, V, V], { ...rep, 'N2 1 voyante': [3] }, o), 'N2'), ['J3', V, 0], 'un autre joueur'); egal(vu(jouer(['enrage', 'voyante', V, V, V, V, V], { ...rep, 'N2 1 voyante': [0] }, o), 'N2'), ['J0', 'enrage', undefined], 'un vrai loup : sa carte suffit');
+  vrai(/contaminé/.test(texteDe('voyante', o.opts)) && /Voyante/.test(texteDe('enrage', o.opts)) && !/contaminé/.test(texteDe('voyante', {})), 'les cartes disent la règle');
+});
+test('Voyante et Maudit : le même réglage, et rien s’il n’y a ni Maudit ni Loup enragé', () => {
+  const o = { opts: { contamines: true } }, t = jouer([L, 'voyante', 'maudit', V, V, V, V], { 'N1 0 loup': [2], 'N2 1 voyante': [2] }, o), x = t.chez('N2', 1, { k: 'info', role: 'voyante' })[0]; egal([x.voit, x.mordu], ['maudit', 1]);
+  egal(jouer([L, 'voyante', V, V, V, V, V], { 'N1 1 voyante': [2] }, o).chez('N1', 1, { k: 'info', role: 'voyante' })[0].mordu, undefined);
 });
 test('Loup enragé : proie protégée, pas de contamination ni de message', () => { const t = jouer(['enrage', V, V, 'protecteur', V, V, V], { 'N1 0 loup': [2], 'N1 0 enrage': 'oui', 'N1 3 protecteur': [2] }); egal(t.morts('J1'), []); egal(t.lien.fiche(2).loup, false); egal(t.chez('N2', 2, { titre: 'Tu as été mordu' }).length, 0); });
 test('Maudit attaqué : devient loup, et l’apprend à son prochain passage', () => { const t = jouer([L, 'maudit', V, V, V, V, V], { 'N1 0 loup': [1] }); egal(t.morts('J1'), []); egal(t.chez('N2', 1, { titre: 'Tu as été mordu' }).length, 1); });

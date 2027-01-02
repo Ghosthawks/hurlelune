@@ -176,7 +176,7 @@ export class JeuHote extends JeuPartage {
   compteurs() { if (this.salon.canal) this.salon.canal.envoyer({ t: 'nb', id: this.idScene, votes: this.etape.value.k === 'scrutin' ? this.votesAttendus().length : 0, prets: this.prets.size }); }
   vueDe(i, p) {
     const s = this.etape.value, t = this.lien.table().map(({ fin, ...x }) => x), pub = extraire(s, ['nuit', 'moment']);
-    const v = { moi: i, noms: this.cfg.noms, opts: { nuit: 'chacun', eveil: this.cfg.opts.eveil }, table: t, fiche: this.reponses.length ? this.lien.fiche(i) : null, partie: this.cfg.graine, fete: this.cfg.opts.fete || '' };
+    const v = { moi: i, noms: this.cfg.noms, opts: { nuit: 'chacun', eveil: this.cfg.opts.eveil, ...(this.cfg.opts.contamines ? { contamines: true } : {}) }, table: t, fiche: this.reponses.length ? this.lien.fiche(i) : null, partie: this.cfg.graine, fete: this.cfg.opts.fete || '' };
     if (this.lecture) v.lu = 1; if (this.mortVoitTout(i)) v.tout = this.toutPour();
     const chrono = () => (this.compte ? { total: this.compte.total, reste: Math.max(0, this.compte.reste) } : null), attente = (titre, txt) => ({ ...pub, k: 'attente', id: this.idScene, titre, txt });
     if (s.k === 'vague') {

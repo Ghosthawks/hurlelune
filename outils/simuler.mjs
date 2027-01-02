@@ -28,7 +28,7 @@ for (let g = 0; g < N; g++) {
   const n = 4 + Math.floor(rnd() * 22), styles = Object.keys(STYLES);
   const compo = rnd() < .5 ? composer(n, au(styles)) : compoLibre(n);
   ok(!verifier(compo, n).length, 'composition invalide ' + verifier(compo, n), compo);
-  const opts = { revele: au(['role', 'camp', 'rien']), capitaine: rnd() < .6, vote: au(['main', 'secret']), debat: au([0, 60, 120, 180, 300, 420, 600]), parole: au([0, 0, 30]), consignes: au(['courtes', 'completes']), evenements: rnd() < .4, nuit: au(MODES), fete: au(['', '', 'an', 'halloween', 'noel', 'amour']), eveil: au(['appels', 'appels', 'ensemble', 'tour']), indices: au(['premier', 'toujours', 'jamais']), rumeur: rnd() < .8, temps: au([8, 10, 15, 20, 30]), sorciere: au(['voit', 'aveugle']), contes: rnd() < .8 }; if (opts.nuit === 'mj') Object.assign(opts, { nuit: 'appels', mj: true });
+  const opts = { revele: au(['role', 'camp', 'rien']), capitaine: rnd() < .6, vote: au(['main', 'secret']), debat: au([0, 60, 120, 180, 300, 420, 600]), parole: au([0, 0, 30]), consignes: au(['courtes', 'completes']), evenements: rnd() < .4, contamines: rnd() < .5, nuit: au(MODES), fete: au(['', '', 'an', 'halloween', 'noel', 'amour']), eveil: au(['appels', 'appels', 'ensemble', 'tour']), indices: au(['premier', 'toujours', 'jamais']), rumeur: rnd() < .8, temps: au([8, 10, 15, 20, 30]), sorciere: au(['voit', 'aveugle']), contes: rnd() < .8 }; if (opts.nuit === 'mj') Object.assign(opts, { nuit: 'appels', mj: true });
   const lien = {}, cfg = { noms: Array.from({ length: n }, (_, i) => 'J' + i), compo, opts, graine: Math.floor(rnd() * 2 ** 32), lien };
   const reps = [], it = partie(cfg); let s = it.next(), k = 0; const morts = new Set(); let tenu = null, lap = null, vague = null;
   try {

@@ -26,6 +26,7 @@ Le loup-garou raconté à voix haute, par un narrateur 100 % audio. Un seul tél
 - **Une grande roue gravée** pour tirer les mini-jeux : treize vignettes, une griffe qui plie sur chaque cheville, un mouvement fluide et un petit bruit de bois sur un seul téléphone.
 - **Sa carte en entier** : on garde le doigt sur l'anneau, les volets s'ouvrent, et la carte avance au-dessus du doigt. On lâche, elle disparaît.
 - **Une nouvelle partie à tout moment**, depuis la pause ou l'accueil : avec les mêmes joueurs, ou en changeant la table.
+- **La Voyante voit-elle les contaminés ?** Quand le Loup enragé (ou le Maudit) joue avec la Voyante, un volet se déroule dans l'écran des cartes. « Non » : elle ne voit que la carte, et un joueur mordu lui paraît innocent. « Oui » : des traces de griffes barrent sa carte.
 - **La même lumière pour tous** : chaque carte éclaire pareil le visage de celui qui la regarde, pour ne trahir personne.
 - **Moins d'animations**, dans les réglages, pour ceux qui préfèrent ou pour un téléphone fatigué.
 

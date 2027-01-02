@@ -479,7 +479,7 @@ export class Jeu {
   }
   s_info(s, jeton) {
     ciel({ nuit: 'nuit', soir: 'crepuscule' }[s.moment] || 'jour', 'cachee');
-    const p = this.page(`${this.iaReveillee(s) ? '' : this.pourMJ(s)}<div class="voit">${s.voit || s.role ? carte(s.voit || s.role, { inerte: 1 }) : ''}<h2>${esc(s.titre)}</h2>${s.liste ? `<ul>${s.liste.map(i => `<li>${esc(this.nom(i))}</li>`).join('')}</ul>` : ''}<p>${esc(s.txt)}</p></div><div class="bas"><button class="b" data-ok>${this.mjSeul ? 'C’est vu' : 'C’est compris'}</button></div>`, '', s);
+    const p = this.page(`${this.iaReveillee(s) ? '' : this.pourMJ(s)}<div class="voit">${s.voit || s.role ? carte(s.voit || s.role, { inerte: 1, mordue: s.mordu }) : ''}<h2>${esc(s.titre)}</h2>${s.liste ? `<ul>${s.liste.map(i => `<li>${esc(this.nom(i))}</li>`).join('')}</ul>` : ''}${s.mordu === undefined ? `<p>${esc(s.txt)}</p>` : `<p>${esc(nomRole(s.voit))}</p><p class="${s.mordu ? 'mordu' : 'doux'}">${s.mordu ? 'Contaminé : ce joueur est devenu loup.' : 'Pas contaminé.'}</p>`}</div><div class="bas"><button class="b" data-ok>${this.mjSeul ? 'C’est vu' : 'C’est compris'}</button></div>`, '', s);
     $('[data-ok]', p).onclick = () => this.repondre(1, jeton);
     this.appeler(s, jeton);
   }

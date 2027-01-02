@@ -37,6 +37,7 @@ export const OPTIONS = {
   indices: 'premier',    // 'premier' : un indice flou au premier matin ; 'toujours' : chaque matin ; 'jamais'
   defis: true,           // un mini-jeu, tout le village ensemble, pour mériter l'indice
   rumeur: true,          // au matin, le narrateur annonce le nom le plus soupçonné pendant la nuit
+  contamines: false,     // la Voyante voit aussi si un joueur a été contaminé (par le Loup enragé, ou parce que c'était le Maudit)
   consignes: 'courtes',  // 'courtes' : le narrateur explique chaque chose une seule fois, pour toujours ; 'completes' : à chaque fois
 };
 
@@ -450,10 +451,10 @@ export function* partie(cfg) {
     },
     * voyante(p, dit) {
       const r = yield cible('voyante', dit, { txt: 'Quelle carte veux-tu voir ?', de: ids(autres(p)), ok: 'Voir sa carte' });
-      const q = J[r[0]];
+      const q = J[r[0]], sent = opts.contamines && (compo.enrage || compo.maudit) && !ROLES[q.role].loup;   // un choix fait avant la partie : sent-elle la morsure ?
       if (p.role === 'voyante') G.vision = q.role; if (q.loup) p.st.vu++;
-      note(`${p.nom} découvre la carte de ${q.nom} : ${ROLES[q.role].nom}.`, p.i);
-      yield S('info', { role: 'voyante', titre: q.nom, voit: q.role, txt: nomRole(q.role) });
+      note(`${p.nom} découvre la carte de ${q.nom} : ${ROLES[q.role].nom}${sent && q.infecte ? ', contaminé' : ''}.`, p.i);
+      yield S('info', { role: 'voyante', titre: q.nom, voit: q.role, txt: sent ? `${nomRole(q.role)}. ${q.infecte ? 'Contaminé : ce joueur est devenu loup.' : 'Pas contaminé.'}` : nomRole(q.role), ...(sent ? { mordu: q.infecte ? 1 : 0 } : {}) });
     },
     * renard(p, dit, e) {
       if (!e.flair) { yield rien('renard', dit, 'Tu as perdu ton flair.'); return; }
