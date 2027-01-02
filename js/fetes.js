@@ -7,13 +7,14 @@ export const FETES = {
 };
 // « Selon la date » : le village se décore tout seul, le bon soir.
 export function feteDuJour(d = new Date()) {
-  const j = (d.getMonth() + 1) * 100 + d.getDate();
-  return j >= 1230 || j <= 102 ? 'an' : j >= 1201 ? 'noel' : j >= 1020 && j <= 1102 ? 'halloween' : j >= 210 && j <= 216 ? 'amour' : null;
+  const j = (d.getMonth() + 1) * 100 + d.getDate();   // « la dernière nuit de l'année » : le 31 décembre, et jusqu'au matin du 1er janvier
+  return j === 1231 || (j === 101 && d.getHours() < 12) ? 'an' : j >= 1201 && j <= 1230 ? 'noel' : j >= 1020 && j <= 1102 ? 'halloween' : j >= 210 && j <= 216 ? 'amour' : null;
 }
 
 // ---------- Le décor ----------
-const TOITS = [[-6, 268], [45, 271], [97, 287], [139, 222], [177, 275], [242, 265], [291, 293], [343, 271], [406, 262]];   // les faîtes des maisons, de gauche à droite
-const CAPUCHONS = [[15, 75, 45, 304, 272], [75, 119, 97, 312, 288], [148, 210, 177, 301, 276], [213, 271, 242, 304, 266], [271, 311, 291, 314, 294], [311, 375, 343, 306, 272]];
+// Les mesures sont celles de la gravure du village : on accroche tout aux faîtes des toits.
+const TOITS = [[-54, 664], [-14, 692], [56, 670], [137, 698], [193, 650], [257, 690], [339, 672], [414, 692], [444, 664]];
+const PENTES = [[24, 713, 56, 670, 88, 713], [112, 731, 137, 698, 162, 731], [172, 708, 193, 650, 214, 708], [228, 727, 257, 690, 286, 727], [306, 715, 339, 672, 372, 715], [-40, 727, -14, 692, 12, 727], [386, 727, 414, 692, 442, 727]];
 const suspendre = (creux, pas, dessin) => {   // un fil d'un toit à l'autre, et ce qu'on y accroche
   let fil = `M${TOITS[0].join(' ')}`, l = '', k = 0;
   for (let i = 1; i < TOITS.length; i++) {
@@ -23,23 +24,23 @@ const suspendre = (creux, pas, dessin) => {   // un fil d'un toit à l'autre, et
   return `<path class="fil-fete" d="${fil}"/>${l}`;
 };
 const coeur = (x, y, e, c = 'f1', o = 1) => `<path class="${c}" opacity="${o}" transform="translate(${x} ${y}) scale(${e})" d="M0 5C-6 0-5-6 0-3C5-6 6 0 0 5Z"/>`;
-const citrouille = (x, y, e) => `<g transform="translate(${x} ${y}) scale(${e})"><path class="f2" d="M-3-15q-1-6 3-9l3 2q-3 2-2 7z"/><path class="f1" d="M0-16C9-19 18-14 18-3S9 13 0 11C-9 13-18 8-18-3S-9-19 0-16Z"/><path class="feu" d="M-11-5l5-6 3 6zM11-5l-5-6-3 6zM-11 1q11 4 22 0q-3 8-7 6l-2-3-2 4-3-1-2-3-2 2q-3-1-4-5z"/></g>`;
-const chauveSouris = (x, y, e, r) => `<path class="f3" transform="translate(${x} ${y}) rotate(${r}) scale(${e})" d="M0 4C-3 1-6 1-9 4C-9-1-14-5-22-5C-17-9-8-9-4-5L-3-9L0-6L3-9L4-5C8-9 17-9 22-5C14-5 9-1 9 4C6 1 3 1 0 4Z"/>`;
+const citrouille = (x, y, e) => `<g transform="translate(${x} ${y}) scale(${e})"><path class="f0" d="M-3-15q-1-6 3-9l3 2q-3 2-2 7z"/><path class="f1" d="M0-16C9-19 18-14 18-3S9 13 0 11C-9 13-18 8-18-3S-9-19 0-16Z"/><path d="M-9-16q-6 12 0 27M9-16q6 12 0 27M0-16v27" fill="none" stroke="#0d0d0f" stroke-width="1.1"/><path fill="#0d0d0f" d="M-11-5l5-6 3 6zM11-5l-5-6-3 6zM-11 1q11 4 22 0q-3 8-7 6l-2-3-2 4-3-1-2-3-2 2q-3-1-4-5z"/></g>`;
+const chauveSouris = (x, y, e, r) => `<path class="f0" transform="translate(${x} ${y}) rotate(${r}) scale(${e})" d="M0 4C-3 1-6 1-9 4C-9-1-14-5-22-5C-17-9-8-9-4-5L-3-9L0-6L3-9L4-5C8-9 17-9 22-5C14-5 9-1 9 4C6 1 3 1 0 4Z"/>`;
 const DECORS = {
-  an: () => suspendre(13, 13, (x, y, k) => `<circle class="f${(k % 3) + 1}" cx="${x}" cy="${+y + 3}" r="2.7"/>`) + '<g transform="translate(268 219) rotate(-14)"><path class="f1" d="M-6 0L0-15L6 0Z"/><path class="f3" d="M-4.200-4.500L4.200-4.500L3-7.500L-3-7.500Z"/><circle class="f2" cy="-15.500" r="2.600"/></g>',
-  halloween: () => `${citrouille(66, 361, 1.05)}${citrouille(214, 359, 0.8)}${citrouille(330, 362, 1.2)}${citrouille(356, 366, 0.66)}${chauveSouris(92, 168, 0.95, -10)}${chauveSouris(318, 142, 0.7, 12)}${chauveSouris(206, 186, 0.5, 4)}<g transform="translate(267 220) rotate(-10)"><path class="f3" d="M-13 1Q0-4 13 1Q0 5-13 1ZM-6-1L2-19L6-1Z"/><path class="f1" d="M-5.400-3L5.600-3L5.100-6L-4.300-6Z"/></g>`,
-  noel: () => CAPUCHONS.map(([a, b, m, bas, haut]) => `<path class="neige" d="M${a} ${bas + 1}L${m} ${haut}L${b} ${bas + 1}"/>`).join('') + '<path class="neige" d="M126 262L139 208L152 262" stroke-width="3"/>' + suspendre(15, 15, (x, y, k) => `<circle class="f${(k % 3) + 1}" cx="${x}" cy="${+y + 3}" r="2.400"/>`)
-    + '<g transform="translate(212 356)"><path class="sapin" d="M0-74L13-50H7L19-30H11L24-6H4V2H-4V-6H-24L-11-30H-19L-7-50H-13Z"/><path class="f1" d="M0-84L2.600-77.500L9.500-77L4.200-72.600L6-66L0-69.700L-6-66L-4.200-72.600L-9.500-77L-2.600-77.500Z"/><circle class="f2" cx="-6" cy="-40" r="2.600"/><circle class="f1" cx="6" cy="-46" r="2.200"/><circle class="f1" cx="-10" cy="-18" r="2.600"/><circle class="f2" cx="9" cy="-22" r="2.600"/><circle class="f3" cx="0" cy="-30" r="2.400"/><circle class="f3" cx="14" cy="-11" r="2.300"/></g><g transform="translate(267 220) rotate(-12)"><path class="f2" d="M-6 0Q-3-14 8-10Q3-8 5 0Z"/><rect class="blanc" x="-7.500" y="-1.500" width="14" height="3.600" rx="1.800"/><circle class="blanc" cx="8.500" cy="-9.500" r="2.500"/></g>',
-  amour: () => suspendre(13, 17, (x, y, k) => coeur(x, +y + 4, 0.85, `f${(k % 2) + 1}`)) + [[61, 262], [229, 256], [357, 268]].map(([x, y]) => coeur(x + 2, y - 8, 0.9, 'f1', 0.95) + coeur(x + 9, y - 26, 1.4, 'f1', 0.8) + coeur(x + 2, y - 50, 2, 'f1', 0.55)).join(''),
+  an: () => suspendre(13, 13, (x, y, k) => `<circle class="f${[1, 3, 2][k % 3]}" cx="${x}" cy="${+y + 3.4}" r="3.1"/>`),
+  halloween: () => `${citrouille(20, 768, 1.05)}${citrouille(214, 769, 0.8)}${citrouille(300, 768, 1.15)}${citrouille(328, 772, 0.66)}${chauveSouris(92, 652, 0.95, -10)}${chauveSouris(300, 640, 0.7, 12)}${chauveSouris(160, 634, 0.5, 4)}`,
+  noel: () => PENTES.map(([a, b, c, d, e, f]) => `<path class="neige" d="M${a} ${b}L${c} ${d + 2}L${e} ${f}"/>`).join('') + suspendre(15, 15, (x, y, k) => `<circle class="f${(k % 3) + 1}" cx="${x}" cy="${+y + 3.2}" r="2.8"/>`)
+    + '<g transform="translate(174 766)"><path fill="#0d0d0f" stroke="#e8e2d2" stroke-width="1.2" d="M0-62L12-42H7L18-25H10L23-4H4V3H-4V-4H-23L-10-25H-18L-7-42H-12Z"/><path d="M-6-44h12M-10-36h18M-8-27h16M-13-18h26M-16-10h31" stroke="#e8e2d2" stroke-width="1" fill="none"/><path class="f1" d="M0-73L2.600-66.500L9.500-66L4.200-61.600L6-55L0-58.700L-6-55L-4.200-61.600L-9.500-66L-2.600-66.500Z"/><circle class="f2" cx="-5" cy="-34" r="2.600"/><circle class="f1" cx="6" cy="-39" r="2.200"/><circle class="f1" cx="-10" cy="-14" r="2.600"/><circle class="f2" cx="9" cy="-18" r="2.600"/><circle class="f3" cx="0" cy="-25" r="2.400"/><circle class="f3" cx="13" cy="-8" r="2.300"/></g>',
+  amour: () => suspendre(13, 17, (x, y, k) => coeur(x, +y + 4, 1, `f${(k % 2) + 1}`)) + [[70, 664], [268, 684], [414, 690]].map(([x, y]) => coeur(x + 2, y - 10, 1, 'f1', 0.95) + coeur(x + 9, y - 28, 1.5, 'f1', 0.85) + coeur(x + 2, y - 52, 2.1, 'f1', 0.7)).join(''),
 };
 export function decorer(f) {
-  document.body.dataset.fete = f || ''; const l = document.querySelector('.lande'); if (!l) return; let g = l.querySelector('.fete'); if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'fete'); l.append(g); }
+  document.body.dataset.fete = f || ''; const g = document.querySelector('.bourg .fete'); if (!g) return;
   if (g.dataset.f !== (f || '')) { g.dataset.f = f || ''; g.innerHTML = f && DECORS[f] ? DECORS[f]() : ''; }
 }
 
 // ---------- Le ciel s'anime quelques secondes, puis se repose ----------
-const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches, TAU = Math.PI * 2, au = (a, b) => a + Math.random() * (b - a);
-const COULEURS = ['#ffd76a', '#ff9c86', '#cdbbff', '#93d6ff', '#fff3d6'];
+const calme = () => document.documentElement.classList.contains('calme'), TAU = Math.PI * 2, au = (a, b) => a + Math.random() * (b - a);
+const COULEURS = ['#e5b64a', '#e5b64a', '#d63426', '#e8e2d2'];
 let enCours = 0;
 export function eteindre() { enCours++; const c = document.querySelector('#ciel-fete'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); }
 // bas : sur l'accueil, le ciel du haut porte du texte ; les fusées éclatent plus bas, autour de la lune.
@@ -54,10 +55,10 @@ export function animer(f, secondes = 7, c = document.querySelector('#ciel-fete')
     if (f === 'an') {
       if (prochain <= 0 && reste > 0.6) { tirer(); if (Math.random() < 0.35) tirer(); prochain = au(0.35, 0.85); } x.lineWidth = 2.6; x.lineCap = 'round';
       for (const p of l) { p.t += dt; const fr = Math.exp(-1.9 * dt); p.vx *= fr; p.vy = p.vy * fr + 46 * dt; p.x += p.vx * dt; p.y += p.vy * dt; x.globalAlpha = Math.max(0, 1 - p.t / p.vie); x.strokeStyle = p.k; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * 0.075, p.y - p.vy * 0.075); x.stroke(); } l = l.filter(p => p.t < p.vie);
-    } else if (f === 'noel') { x.fillStyle = '#fff'; for (const p of l) { p.y += p.v * dt; p.b += dt; if (p.y > H + 6 && reste > 2) { p.y = -8; p.x = au(0, L); } x.globalAlpha = 0.85 * fondu; x.beginPath(); x.arc(p.x + Math.sin(p.b) * 12, p.y, p.r, 0, TAU); x.fill(); }
-    } else if (f === 'halloween') { x.fillStyle = '#0d0507'; for (const p of l) { p.x += p.v * dt; p.b += dt * 13; const h = Math.sin(p.b) * 7, y = p.y + Math.sin(p.b / 7) * 26, s = p.r; x.globalAlpha = fondu; x.save(); x.translate(p.x, y); x.scale(s, s); x.beginPath(); x.moveTo(0, 5); x.quadraticCurveTo(-7, 0, -11, 4); x.quadraticCurveTo(-13, -2 - h, -25, -4 - h); x.quadraticCurveTo(-12, -11 - h * 0.6, -4, -5); x.lineTo(-3, -9); x.lineTo(0, -6); x.lineTo(3, -9); x.lineTo(4, -5); x.quadraticCurveTo(12, -11 - h * 0.6, 25, -4 - h); x.quadraticCurveTo(13, -2 - h, 11, 4); x.quadraticCurveTo(7, 0, 0, 5); x.fill(); x.restore(); }
+    } else if (f === 'noel') { x.fillStyle = document.body.dataset.papier === 'creme' ? '#55504a' : '#f6f2e8'; for (const p of l) { p.y += p.v * dt; p.b += dt; if (p.y > H + 6 && reste > 2) { p.y = -8; p.x = au(0, L); } x.globalAlpha = 0.85 * fondu; x.beginPath(); x.arc(p.x + Math.sin(p.b) * 12, p.y, p.r, 0, TAU); x.fill(); }
+    } else if (f === 'halloween') { x.fillStyle = document.body.dataset.papier === 'noir' ? '#e8e2d2' : '#0d0d0f'; for (const p of l) { p.x += p.v * dt; p.b += dt * 13; const h = Math.sin(p.b) * 7, y = p.y + Math.sin(p.b / 7) * 26, s = p.r; x.globalAlpha = fondu; x.save(); x.translate(p.x, y); x.scale(s, s); x.beginPath(); x.moveTo(0, 5); x.quadraticCurveTo(-7, 0, -11, 4); x.quadraticCurveTo(-13, -2 - h, -25, -4 - h); x.quadraticCurveTo(-12, -11 - h * 0.6, -4, -5); x.lineTo(-3, -9); x.lineTo(0, -6); x.lineTo(3, -9); x.lineTo(4, -5); x.quadraticCurveTo(12, -11 - h * 0.6, 25, -4 - h); x.quadraticCurveTo(13, -2 - h, 11, 4); x.quadraticCurveTo(7, 0, 0, 5); x.fill(); x.restore(); }
     } else if (f === 'amour') {
-      if (prochain <= 0 && reste > 1) { l.push({ x: au(L * 0.08, L * 0.92), y: H * 0.78, v: au(48, 92), r: au(0.8, 2.1), b: au(0, TAU), t: 0, k: ['#ff9fb0', '#ffd0d6', '#ff7f97'][Math.floor(Math.random() * 3)] }); prochain = 0.22; }
+      if (prochain <= 0 && reste > 1) { l.push({ x: au(L * 0.08, L * 0.92), y: H * 0.78, v: au(48, 92), r: au(0.8, 2.1), b: au(0, TAU), t: 0, k: ['#f07f95', '#d63426', '#f07f95'][Math.floor(Math.random() * 3)] }); prochain = 0.22; }
       for (const p of l) { p.t += dt; p.y -= p.v * dt; p.b += dt * 1.6; x.globalAlpha = Math.max(0, Math.min(1, p.t * 2) * (1 - p.t / 4.5)) * fondu; x.fillStyle = p.k; x.save(); x.translate(p.x + Math.sin(p.b) * 14, p.y); x.scale(p.r * 1.6, p.r * 1.6); x.beginPath(); x.moveTo(0, 5); x.bezierCurveTo(-6, 0, -5, -6, 0, -3); x.bezierCurveTo(5, -6, 6, 0, 0, 5); x.fill(); x.restore(); } l = l.filter(p => p.t < 4.5);
     }
     x.globalAlpha = 1; if (reste > -1.4) requestAnimationFrame(image); else x.clearRect(0, 0, L, H);

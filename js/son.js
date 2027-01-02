@@ -14,14 +14,14 @@ export const AMBIANCES = { hasard: 'Surprise', foret: 'Forêt', feu: 'Feu de cam
 export const FONDS = Object.keys(AMBIANCES).filter(k => !['hasard', 'aucune'].includes(k));   // « Surprise » en change chaque nuit
 
 // Chaque soirée à thème a sa propre piste : ses phrases (an_…) et son conte. Les badges aussi (bd_…).
-const PISTE_DE_FETE = { bd: 'badges', an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
+const PISTE_DE_FETE = { bd: 'badges', an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { if (id.startsWith('b_') || id === 'appele1') return '-bref'; const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
 const AVANCE = 480, AVANCE_FX = 360;   // le temps que le message arrive partout avant l'heure dite (ms)
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 export class Son {
   constructor() {
     this.ctx = null; this.pistes = {}; this.enCours = {}; this.tampons = new Map(); this.sources = new Set(); this.jeton = 0;
-    this.volumes = { voix: 1, amb: 0.8, fx: 0.9 }; this.narrateur = 'conteur'; this.ambNom = null; this.amb = null; this.derniere = {};
+    this.volumes = { voix: 1, amb: 0.8, fx: 0.9 }; this.narrateur = 'conteur'; this.ambNom = null; this.amb = null; this.derniere = {}; this.vibre = 0;
     this.parle = false; this.niveauLisse = 0; this.perso = new Map(); this.liste = null; this.sourdine = false; this.partage = null; this.recalage = 0; this.boucle = null; this.coupe = false; this.surClip = null;   // surClip : prévient l'écran quand une phrase commence
     lireNoms().then(m => { this.perso = m; });
   }
@@ -105,7 +105,7 @@ export class Son {
       const l = [...new Set(noms.map(cleNom).filter(c => p.clips[c]).map(c => c[0]))]; let k = 0;
       await Promise.allSettled(l.map(x => this.lot(p, x).then(() => { lots = ++k / l.length; maj(); }))); lots = 1; maj();
     });
-    const r = await Promise.allSettled([lire, appeler, mj ? this.piste(n + '-mj') : null, fete ? this.piste(n + '-' + fete) : null]);
+    const r = await Promise.allSettled([lire, appeler, this.piste(n + '-bref'), mj ? this.piste(n + '-mj') : null, fete ? this.piste(n + '-' + fete) : null]);
     if (r[0].status === 'fulfilled') this.piste(n + '-plus').catch(() => {}).then(() => this.piste(n + '-badges')).catch(() => {});   // le reste arrive pendant la partie
     return r[0].status === 'fulfilled';
   }
@@ -206,11 +206,12 @@ export class Son {
   silence(m) { return /(\.\.\.|…)$/.test(m.texte) ? 0.34 : /,$/.test(m.texte) ? 0.02 : m.nom ? 0.2 : 0.16; }
   // Chez un joueur : l'hôte annonce un son, on le joue à la même heure que lui.
   recevoirSon(x) {
+    if (x.k === 'fx' && this.surEffet && (this.coupe || !this.ctx || this.ctx.state !== 'running')) this.surEffet(x.n, 300);   // sans le son, l'image suit quand même
     if (this.coupe || !this.ctx || this.ctx.state !== 'running' || !this.partage || !this.partage.heure) return; const heure = this.partage.heure(); if (heure === null) return; const depart = x.h - heure;
     if (NARRATEURS[x.v]) { this.narrateur = x.v; this.regler(); }
     if (x.k === 'dire') { const jeton = ++this.jeton; this.couper(); this.parle = true; this.baisse.gain.setTargetAtTime(0.42, this.ctx.currentTime, 0.25); this.jouerPlan(x.l, depart, jeton); setTimeout(() => { if (jeton === this.jeton) { this.parle = false; this.baisse.gain.setTargetAtTime(1, this.ctx.currentTime, 0.6); } }, Math.max(0, depart + x.d * 1000 - performance.now())); }
     else if (x.k === 'stop') { this.jeton++; this.couper(); }
-    else if (x.k === 'fx') this.fichier(x.f).then(d => this.poser(d.b, this.quand(depart), this.gFx, 1, x.g)).catch(() => {});
+    else if (x.k === 'fx') { if (this.surEffet) this.surEffet(x.n, Math.max(0, depart - performance.now())); this.fichier(x.f).then(d => this.poser(d.b, this.quand(depart), this.gFx, 1, x.g)).catch(() => {}); }
     else if (x.k === 'amb') this.ambiance(x.n, 1.6, { depart, pos: x.p });
     else if (x.k === 'pause') { this.jeton++; this.couper(); this.ambiance(null, 0.4); }
   }
@@ -285,7 +286,7 @@ export class Son {
   taire() { this.jeton++; this.couper(); this.annoncer({ k: 'stop' }); }
   niveau() {
     let cible = 0;
-    if (this.parle && this.analyse) { this.analyse.getByteTimeDomainData(this.echantillon); let e = 0; for (const x of this.echantillon) { const y = (x - 128) / 128; e += y * y; } cible = Math.min(1, Math.sqrt(e / this.echantillon.length) * 5.5); }
+    if ((this.parle || performance.now() < this.vibre) && this.analyse) { this.analyse.getByteTimeDomainData(this.echantillon); let e = 0; for (const x of this.echantillon) { const y = (x - 128) / 128; e += y * y; } cible = Math.min(1, Math.sqrt(e / this.echantillon.length) * 5.5); }
     this.niveauLisse += (cible - this.niveauLisse) * (cible > this.niveauLisse ? 0.45 : 0.12);
     return this.niveauLisse;
   }
@@ -297,12 +298,26 @@ export class Son {
   async tirerEffet(nom) { try { const e = (await this.catalogue()).effets[nom]; if (!e) return null; const l = [].concat(e.f); return l[Math.floor(Math.random() * l.length)]; } catch { return null; } }
   // ici : seulement sur ce téléphone (tic-tac, petits bruits d'un mini-jeu).
   async effet(nom, gain = 1, ici = nom === 'tic') {
+    if (this.surEffet) this.surEffet(nom, this.hoteDuSon && !ici ? AVANCE_FX : 0);   // l'image suit le son
     if (!this.ctx || this.ctx.state !== 'running' || (this.coupe && nom !== 'chouette')) return 0;
     try {
-      const f = await this.tirerEffet(nom); if (!f) return 0; const ensemble = this.hoteDuSon && !ici, h = performance.now() + AVANCE_FX; if (ensemble) this.annoncer({ k: 'fx', f, g: gain, h });
+      const f = await this.tirerEffet(nom); if (!f) return 0; const ensemble = this.hoteDuSon && !ici, h = performance.now() + AVANCE_FX; if (ensemble) this.annoncer({ k: 'fx', f, g: gain, h, n: nom });
       const d = await this.fichier(f); if (ensemble) this.poser(d.b, this.quand(h), this.gFx, 1, gain); else this.jouer(d.b, 0, this.gFx, 1, gain); return d.b.duration;
     } catch { return 0; }
   }
+  // La roue : un petit coup de bois à chaque cheville, fabriqué ici, sur ce téléphone seulement. Quand elle file, il se fait discret ; quand elle ralentit, on l'entend mieux.
+  tocs(coups) {
+    if (!this.ctx || this.ctx.state !== 'running' || this.coupe) return () => {}; const c = this.ctx, z = c.createGain(), t0 = c.currentTime + 0.03; z.connect(this.gFx);
+    if (!this.copeau) { const b = this.copeau = c.createBuffer(1, Math.round(c.sampleRate * 0.03), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp((-i / d.length) * 7); }
+    for (const { t, v } of coups) {
+      const q = t0 + t, fort = 0.05 + 0.2 * (1 - Math.min(1, v * 1.25)) ** 1.5, ton = 1 + (Math.random() - 0.5) * 0.14, o = c.createOscillator(), g = c.createGain(), n = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createGain();
+      o.frequency.setValueAtTime(330 * ton, q); o.frequency.exponentialRampToValueAtTime(170 * ton, q + 0.05); g.gain.setValueAtTime(0.0001, q); g.gain.exponentialRampToValueAtTime(fort, q + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, q + 0.085); o.connect(g).connect(z); o.start(q); o.stop(q + 0.1);
+      n.buffer = this.copeau; f.type = 'bandpass'; f.frequency.value = 1350 * ton; f.Q.value = 1.6; h.gain.value = fort * 0.55; n.connect(f).connect(h).connect(z); n.start(q);
+    }
+    return () => { try { z.gain.setTargetAtTime(0, c.currentTime, 0.02); setTimeout(() => z.disconnect(), 200); } catch { /* déjà arrêté */ } };
+  }
+  // Le loup de l'accueil : il hurle sur ce téléphone seulement, et la lune tremble comme sous la voix du narrateur.
+  async hurler() { try { const f = await this.tirerEffet('hurlement'); if (!f) return; const { b } = await this.fichier(f); this.jouer(b, 0, this.entree, 1, 0.9); this.vibre = performance.now() + b.duration * 1000; } catch { /* hors ligne, sans les voix */ } }
   async ambiance(nom, fondu = 1.6, avec = null) {
     if (!this.ctx || (this.ambNom === nom && !avec)) return;
     this.ambNom = nom; this.boucle = null; if (!nom || nom === 'aucune') this.annoncer({ k: 'amb', n: null, h: performance.now() });

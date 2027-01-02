@@ -1,14 +1,15 @@
 // Petits outils d'affichage partagés.
 import { ROLES } from './roles.js';
-import { ICONES } from './icones.js';
+import { RANG } from './cartes.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const dormir = ms => new Promise(r => setTimeout(r, ms));
 export const corps = document.body;
-// Une typographie soignée : apostrophes courbes, et une espace insécable pour qu'un « ? » ne se retrouve jamais seul à la ligne.
-export const typo = t => t.replace(/'/g, '’').replace(/« /g, '«\u00a0').replace(/ (?=[?!:;»])/g, '\u00a0').replace(/(\d) (?=(?:s|min)\b)/g, '$1\u00a0');
+// Une typographie soignée : apostrophes courbes, une espace insécable pour qu'un « ? » ne se retrouve jamais seul à la ligne, et « fais-toi » jamais coupé en deux.
+const LIES = /-(?=(?:toi|moi|le|la|les|lui|leur|nous|vous|tu|il|elle|ils|elles|on|je|ce|ci|là|y|en|t)(?![\p{L}]))/gu;
+export const typo = t => t.replace(/'/g, '’').replace(/« /g, '«\u00a0').replace(/ (?=[?!:;»])/g, '\u00a0').replace(/(\d) (?=(?:s|min)\b)/g, '$1\u00a0').replace(LIES, '-\u2060');
 export function soigner(racine) { const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = typo(n.data); if (t !== n.data) n.data = t; } return racine; }
 
 const T = {
@@ -23,16 +24,21 @@ const T = {
 };
 export const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${T[n]}</svg>`;
 
-export function med(id, q) {
-  const r = ROLES[id], c = r ? r.camp : 'village', i = r ? r.icone : id;
-  return `<span class="med ${c}" aria-hidden="true"><svg viewBox="-90 -90 692 692"><circle cx="256" cy="256" r="340"/><g>${ICONES[i] || ''}</g></svg>${q > 1 ? `<em>${q}</em>` : ''}</span>`;
+// Le petit portrait rond d'un rôle. « mort » : les yeux en croix.
+export function med(id, q, mort) {
+  const r = ROLES[id], c = r ? r.camp : 'village', k = RANG[id];
+  return `<span class="med ${c}${mort ? ' mort' : ''}" aria-hidden="true"><i style="--c:${(k ?? 0) % 8};--r:${(k ?? 0) >> 3}"></i>${q > 1 ? `<em>${q}</em>` : ''}</span>`;
 }
+
+// Le papier du moment : noir le soir, crème le jour, rouge quand quelqu'un meurt. Le réglage « Couleurs » en décide aussi.
+const PAPIERS = { jeu: { crepuscule: 'noir', aube: 'creme', jour: 'creme', sang: 'rouge' }, clair: { crepuscule: 'creme', aube: 'creme', jour: 'creme', sang: 'rouge' }, nuit: { crepuscule: 'noir', aube: 'noir', jour: 'noir', sang: 'sang' } };
+export function papier() { const c = corps.dataset.ciel; corps.dataset.papier = c === 'nuit' ? 'nuit' : (PAPIERS[corps.dataset.theme] || PAPIERS.jeu)[c] || 'noir'; }
 
 // Quand le ciel change, l'écran réapparaît en douceur : jamais un texte sombre sur un fond qui n'a pas fini de s'éclaircir.
 let virage;
 export function ciel(nom, lune) {
   if (nom && corps.dataset.ciel !== nom) {
-    corps.dataset.ciel = nom; corps.classList.remove('vire'); void corps.offsetWidth; corps.classList.add('vire'); clearTimeout(virage); virage = setTimeout(() => corps.classList.remove('vire'), 600);
+    corps.dataset.ciel = nom; papier(); corps.classList.remove('vire'); void corps.offsetWidth; corps.classList.add('vire'); clearTimeout(virage); virage = setTimeout(() => corps.classList.remove('vire'), 600);
     const m = $('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(corps).getPropertyValue('--fond').trim();
   }
   if (lune) corps.dataset.lune = lune;

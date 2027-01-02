@@ -117,7 +117,7 @@ test('le premier à prendre le téléphone change d’une nuit à l’autre', ()
 // prive(s, i, m) : réponse du joueur i à sa scène ; 'temps' = il ne répond pas. Les joueurs répondent dans l'ordre donné par « ordre ».
 function jouerC(main, prive = () => {}, { opts = {}, centre, max = 2, public: pub = () => {}, ordre = v => Object.keys(v.scenes).map(Number) } = {}) {
   const compo = {}; for (const r of [...main, ...(centre || [])]) compo[r] = (compo[r] || 0) + 1;
-  const n = main.length, lien = {}, it = partie({ noms: main.map((_, i) => 'J' + i), compo, graine: graine(compo, n, main, centre), lien, opts: { nuit: 'chacun', capitaine: false, contes: false, rumeur: false, indices: 'jamais', ...opts } });
+  const n = main.length, lien = {}, it = partie({ noms: main.map((_, i) => 'J' + i), compo, graine: graine(compo, n, main, centre), lien, opts: { nuit: 'chacun', eveil: 'ensemble', capitaine: false, contes: false, rumeur: false, indices: 'jamais', ...opts } });
   const t = { s: [], p: [], lien, fin: null }; let e = it.next(), k = 0; const muets = new Set();
   while (!e.done && k++ < 5000) {
     const s = e.value, m = (s.moment === 'nuit' ? 'N' : s.moment === 'jour' ? 'J' : 'S') + (s.moment === 'soir' ? '' : s.nuit); if (s.nuit > max) break;
@@ -167,6 +167,24 @@ test('téléphones, l’un après l’autre : une personne à la fois, sauf la m
   const t = jouerC([L, 'voyante', V, L, V, V, V, V], vise({ 0: [5], 3: [5] }), { opts: { eveil: 'tour' }, max: 1 }), v = Object.values(t.p.filter(x => x.m === 'N1').reduce((a, x) => { (a[x.vague] ||= new Set()).add(x.i); return a; }, {})).map(x => [...x].sort());
   egal(v.length, 7); egal(v.filter(x => x.length > 1), [[0, 3]]); egal(t.morts('J1'), ['5:loups']);
 });
+// ---------- Chaque rôle est appelé à voix haute, téléphone en main ----------
+const A = { opts: { eveil: 'appels' } }, appels = (t, m) => t.s.filter(s => s.m === m && s.k === 'voix' && s.dort).map(s => s.dit[0].replace(/^b_|_off$/g, ''));
+test('appels : les rôles sont appelés l’un après l’autre, et la meute ouvre les yeux ensemble', () => {
+  const t = jouerC([L, 'voyante', V, L, 'sorciere', V, V, V], vise({ 0: [5], 3: [5] }), { ...A, max: 1 }); egal(appels(t, 'N1'), ['voyante', 'loup', 'sorciere']); egal(t.morts('J1'), ['5:loups']);
+  const q = {}; for (const x of t.p.filter(x => x.m === 'N1')) (q[x.vague] ||= new Set()).add(x.i); egal(Object.values(q).map(x => [...x].sort()), [[1], [0, 3], [4]]); egal(t.chez('N1', 2).length + t.chez('N1', 5).length, 0, 'un villageois dort');
+});
+test('appels : la Sorcière voit la victime, et la sauve', () => { let vu; const t = jouerC([L, 'sorciere', V, V, V, V], (s, i) => (s.role === 'sorciere' && s.k === 'choix' ? (vu = s.txt, 'vie4') : vise({ 0: [4] })(s, i)), { ...A, max: 1 }); vrai(/J4/.test(vu), vu); egal(t.morts('J1'), []); });
+test('appels : une carte morte en secret est appelée quand même, dans le vide', () => {
+  const t = jouerC([L, 'voyante', V, V, V, V, V], vise({ 0: [1] }), { opts: { eveil: 'appels', revele: 'rien' }, max: 2 }); egal(t.morts('J1'), ['1:loups']); egal(appels(t, 'N2'), ['voyante', 'loup']); egal(t.chez('N2', 1).length, 0);
+  const u = jouerC([L, 'voyante', V, V, V, V, V], vise({ 0: [1] }), { ...A, max: 2 }); egal(appels(u, 'N2'), ['loup'], 'sa carte a été montrée : on ne l’appelle plus');
+});
+test('appels : Cupidon choisit, puis les amoureux se reconnaissent', () => {
+  const t = jouerC([L, 'cupidon', V, V, V, V, V], (s, i) => (s.role === 'cupidon' && s.k === 'cible' ? [2, 3] : vise({ 0: [4] })(s, i)), { ...A, max: 1 }), a = t.p.filter(x => x.m === 'N1' && x.k === 'info'); egal(a.map(x => x.i).sort(), [2, 3]); egal(a[0].vague, a[1].vague, 'ensemble');
+});
+test('appels : une morsure se lit quand tout le monde regarde son écran', () => {
+  const t = jouerC(['enrage', L, V, V, V, V, V, V, V], (s, i) => (s.role === 'enrage' && s.k === 'choix' ? '4' : vise({ 0: [4], 1: [4] })(s, i)), { ...A, max: 1 }), c = t.p.filter(x => x.m === 'N1'), v = c[c.length - 1].vague; egal(c.filter(x => x.vague === v).map(x => x.i).sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8]); egal(t.morts('J1'), []); vrai(t.lien.fiche(4).loup, 'mordu');
+});
+test('appels : une partie commencée avant la mise à jour garde sa nuit', () => { const t = jouerC([L, 'voyante', V, V, V, V], vise({ 0: [4] }), { max: 1 }); egal(appels(t, 'N1'), []); });
 test('indices du premier matin : très flous, jamais une preuve', () => {
   const vus = {}, dedans = {}, P = ['Manon', 'Lucas', 'Chloé', 'Mathis', 'Inès', 'Hugo', 'Zoé', 'Karim', 'Léa', 'Tom'];
   for (let g = 1; g < 900; g++) {

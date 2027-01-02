@@ -1,14 +1,17 @@
 // Menus, préparation de la partie, réglages et palmarès.
-import { ROLES, ORDRE, FAMILLES, STYLES, composer, verifier, equilibre, cartesNecessaires, totalCartes, texteDe, nomRole, MIN, MAX } from './roles.js';
-import { LIGNES, REGLES } from './lignes.js';
+import { ROLES, ORDRE, FAMILLES, STYLES, composer, verifier, equilibre, cartesNecessaires, totalCartes, texteDe, yeuxOuverts, nomRole, MIN, MAX } from './roles.js';
+import { LIGNES, REGLES, ABREGE } from './lignes.js';
 import { OPTIONS } from './moteur.js';
 import { CONTES } from './contes.js';
-import { DECOR, LUNE } from './decor.js';
+import { monter, battre, arrivee, fermer, ouvrir, lettres, entendre, prechargerNuit, oublierTitre } from './gravure.js';
+import { carte, lunes, titreCarte, chargerCartes } from './carte.js';
+import { CARTES, RARETES } from './cartes.js';
+import { adresses as imagesDesCartes } from './holo.js';
 import { Son, NARRATEURS, AMBIANCES, FONDS, cleNom } from './son.js';
 import { Jeu, partieEnCours, lignesDeScores } from './jeu.js';
 import { BADGES, sceau, meilleurFlair, statistiques } from './badges.js';
 import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite, demanderPrenoms } from './chacun.js';
-import { habitues, garderHabitues, retenirPrenoms, prets, lireListe, duSoir, absentsDuSoir } from './prenoms.js';
+import { habitues, garderHabitues, retenirPrenoms, prets, lireListe } from './prenoms.js';
 import { PEUT_VIBRER, PEUT_NOTIFIER, VIBRATIONS, vibrer, notifsPermises, demanderNotifs, effacerNotifs } from './alertes.js';
 import { NOMS_IA } from './cerveau.js';
 import { DEFIS } from './defis.js';
@@ -18,17 +21,24 @@ import { installee, aProposer, enUnBouton, demanderInstallation, vientDInstaller
 import { PEUT_SCANNER, scanner } from './scanner.js';
 import { dessinerQR } from './qr.js';
 import { lire, ecrire, oublier, ADRESSE } from './stockage.js';
-import { $, $$, esc, ic, med, ciel, gel, geler, avis, feuille, fermerFeuille, feuilleOuverte, demander, soigner, typo } from './outils.js';
+import { $, $$, esc, ic, med, ciel, gel, geler, avis, feuille, fermerFeuille, feuilleOuverte, demander, soigner, typo, papier } from './outils.js';
 
-const REGLAGES = { voix: 'conteur', ambiance: 'hasard', rythme: 'normal', volVoix: 1, volAmb: 0.8, sousTitres: true, delai: 20, sonPartout: true, lecteur: 'voix', fantomes: true, vibration: 'douce', notifs: false, theme: 'jeu', ...OPTIONS, fete: 'auto' };
+const REGLAGES = { voix: 'conteur', ambiance: 'hasard', rythme: 'normal', volVoix: 1, volAmb: 0.8, sousTitres: true, delai: 20, sonPartout: true, lecteur: 'voix', fantomes: true, vibration: 'forte', notifs: false, theme: 'jeu', calme: false, ...OPTIONS, fete: 'auto' };
 // La page elle-même vient peut-être de la mémoire d'une autre version : on ajoute ce qui lui manque.
 for (const [id, t] of [['lien', 'p'], ['souffleur', 'div'], ['bulle', 'div'], ['couche', 'div']]) if (!$('#' + id)) { const e = document.createElement(t); e.id = id; e.hidden = id === 'souffleur' || id === 'bulle'; document.body.append(e); }
 const vue = $('#vue');
 
+const MOINS = matchMedia('(prefers-reduced-motion: reduce)');
 // Un réglage gardé par une version plus ancienne peut nommer une voix ou une ambiance qui n'existe plus : on revient alors à celle d'origine.
 function reglagesGardes() {
   const g = lire('reglages', {}), r = { ...REGLAGES }; for (const k of Object.keys(REGLAGES)) if (g && typeof g[k] === typeof REGLAGES[k]) r[k] = g[k];
-  if (!NARRATEURS[r.voix]) r.voix = REGLAGES.voix; if (!AMBIANCES[r.ambiance]) r.ambiance = REGLAGES.ambiance; return r;
+  if (!NARRATEURS[r.voix]) r.voix = REGLAGES.voix; if (!AMBIANCES[r.ambiance]) r.ambiance = REGLAGES.ambiance; r.calme = lire('calme', MOINS.matches); return r;   // sans choix de sa part, on suit le réglage du téléphone
+}
+// La V3 suit les retours de la première grande soirée : chaque rôle est appelé, le narrateur va droit au but, le téléphone vibre fort. Une seule fois : ensuite, chacun garde ses choix.
+if (!lire('v3', false)) {
+  const g = lire('reglages', null); if (g) ecrire('reglages', { ...g, nuit: 'appels', eveil: 'appels', contes: false, consignes: 'courtes', ...(g.vibration === 'aucune' ? {} : { vibration: 'forte' }) });
+  if (lire('palmares', []).length) ecrire('appris', [...new Set(Object.values(ABREGE).map(a => a.sujet))].filter(s => s !== 'appele1' && !/_on1$|^defi_/.test(s)));   // cette table a déjà entendu le tuto : il ne reste que les nouveautés
+  ecrire('v3', true);
 }
 const app = {
   son: new Son(), jeu: null, ou: null, gel, pile: ['accueil'], essai: 0, salon: null, invite: null, codeLu: null, dessinerQR, nomRole,
@@ -39,11 +49,11 @@ const app = {
   regler(cle, v) {
     this.reglages[cle] = v; ecrire('reglages', this.reglages);
     if (cle === 'volVoix') this.son.volumes.voix = v; if (cle === 'volAmb') { this.son.volumes.amb = v; this.son.volumes.fx = Math.min(1.2, v * 1.15); }
-    if (cle === 'theme') this.habiller(); if (cle === 'fete') { this.decorer(); animer(this.fete(), 5); if (this.salon) this.salon.diffuser(); } if (cle === 'voix') this.son.choisir(v); else this.son.regler();
+    if (cle === 'theme') this.habiller(); if (cle === 'calme') { ecrire('calme', v); document.documentElement.classList.toggle('calme', v); } if (cle === 'fete') { this.decorer(); animer(this.fete(), 5); if (this.salon) this.salon.diffuser(); } if (cle === 'voix') this.son.choisir(v); else this.son.regler();
   },
   // « Comme le jeu » : menus et nuits sombres, journées claires. La nuit reste toujours noire, pour que personne ne soit éclairé.
   // Les couleurs changent d'un coup : une transition laisserait un instant du texte sombre sur un fond sombre.
-  habiller() { const h = document.documentElement; h.classList.add('sans-transition'); document.body.dataset.theme = this.reglages.theme; void document.body.offsetHeight; requestAnimationFrame(() => requestAnimationFrame(() => h.classList.remove('sans-transition'))); peindreBarre(); },
+  habiller() { const h = document.documentElement; h.classList.add('sans-transition'); document.body.dataset.theme = this.reglages.theme; h.classList.toggle('calme', this.reglages.calme); papier(); void document.body.offsetHeight; requestAnimationFrame(() => requestAnimationFrame(() => h.classList.remove('sans-transition'))); peindreBarre(); },
   // La fête du soir. Chez un joueur invité, c'est l'hôte qui choisit.
   fete() { const f = this.invite && this.feteHote !== undefined ? this.feteHote : this.reglages.fete; return f === 'auto' ? feteDuJour() : FETES[f] ? f : null; },
   decorer() { decorer(this.fete()); peindreBarre(); },
@@ -97,12 +107,12 @@ const app = {
     const vus = lire('defis', []), l = Object.keys(DEFIS).sort(() => Math.random() - 0.5).sort((a, b) => vus.indexOf(a) - vus.indexOf(b)), tel = l.filter(k => DEFIS[k].forme === 'tel'), table = l.filter(k => DEFIS[k].forme !== 'tel'), r = [];
     while (tel.length || table.length) r.push((table.length && (!tel.length || Math.random() < 0.45) ? table : tel).shift()); return r;
   },
-  async demarrer(noms, compo) {
+  async demarrer(noms, compo, sur = this.neuve) {
     if (this.salon) {   // la table a pu changer depuis la dernière partie
       noms = this.salon.noms; this.joueurs = noms.slice(); if (!noms.every(Boolean)) { avis('Écris ton prénom avant de commencer.'); return this.aller('salon'); }
       if (noms.length < MIN) { avis(`Il faut au moins ${MIN} joueurs.`); return this.aller('salon'); } if (verifier(compo, noms.length).length) { this.accorder(); avis('Le nombre de joueurs a changé : vérifie les cartes.'); return this.aller('cartes'); }
     }
-    if (partieEnCours() && !(await demander('Commencer une nouvelle partie ?', 'La partie en cours n’est pas finie. Elle sera perdue.', 'Nouvelle partie', 'Annuler', true))) return;
+    if (partieEnCours() && !sur && !(await demander('Commencer une nouvelle partie ?', 'La partie en cours n’est pas finie. Elle sera perdue.', 'Nouvelle partie', 'Annuler', true))) return;
     const mj = this.salon ? !!this.salon.mj : this.mj, lu = mj && this.reglages.lecteur === 'mj';   // s'il raconte lui-même, pas de voix à charger
     const essai = ++this.essai, p = feuille('<h2>Le narrateur s’installe</h2><p class="grand">La première fois, le téléphone garde sa voix en mémoire. Ensuite, le jeu marche sans internet.</p><div class="charge"><i></i></div>', { verrou: true });
     await this.son.ouvrir(); this.appliquer();
@@ -114,21 +124,47 @@ const app = {
     retenirPrenoms(noms.filter((n, i) => !(this.salon ? this.salon.places[i].robot : this.ia.includes(n))));   // la prochaine fois, il suffira de les toucher
     const robots = noms.map((n, i) => i).filter(i => (this.salon ? this.salon.places[i].robot : this.ia.includes(noms[i]))); if (robots.length && opts.nuit === 'appels' && !mj) opts.nuit = 'tour';
     const cfg = { noms: noms.slice(), compo: { ...compo }, opts, graine: crypto.getRandomValues(new Uint32Array(1))[0], contes: this.contes(), defis: this.defis(), robots };
+    chargerCartes(Object.keys(compo).filter(k => compo[k]), true); prechargerNuit();   // les cartes de la partie, prêtes avant qu'on les retourne
+    await fermer(); if (essai !== this.essai) return ouvrir(true);
     this.jeu = this.salon ? new JeuHote(this, cfg, [], this.salon) : new Jeu(this, cfg);
-    this.entrerEnJeu(); this.jeu.lancer();
+    this.neuve = false; this.entrerEnJeu(); this.jeu.lancer(); ouvrir();
+  },
+  // Une autre partie, même si la précédente n'est pas finie. d : celle qu'on quitte. quitter : elle est encore à l'écran. annuler : on y retourne.
+  nouvellePartie(d = this.derniere(), { quitter, annuler } = {}) {
+    if (!d) return this.aller(this.salon ? 'salon' : 'mode'); const noms = d.salon && this.salon && this.salon.code === d.salon.code ? this.salon.noms : d.cfg.noms, n = noms.length, suite = async f => { fermerFeuille(true); if (quitter) await quitter(); f(); };
+    feuille(`<h2>Nouvelle partie</h2><p class="grand">${esc(n > 4 ? `Avec ${noms.slice(0, 3).join(', ')} et ${n - 3} autres ?` : `Avec ${noms.slice(0, -1).join(', ')} et ${noms[n - 1]} ?`)}${quitter || partieEnCours() ? ' La partie en cours sera perdue.' : ''}</p><button class="b" data-n="memes">Rejouer avec les mêmes</button><button class="b s" data-n="table">Changer les joueurs ou les cartes</button>${quitter ? '' : '<button class="b s" data-n="mode">Changer de façon de jouer</button>'}<button class="b t" data-n="non">${quitter ? 'Continuer à jouer' : 'Annuler'}</button>`, {
+      fermer: annuler, brancher: f => { f.onclick = e => {
+        const b = e.target.closest('[data-n]'); if (!b) return; const x = b.dataset.n; if (x === 'non') return fermerFeuille();
+        suite(() => { if (x !== 'mode') this.remettreLaTable(d); if (x === 'memes') return this.demarrer(d.cfg.noms, this.compo, true); this.neuve = true; this.aller(x === 'mode' ? 'mode' : d.salon ? 'salon' : 'joueurs'); });
+      }; },
+    });
+  },
+  // La dernière partie : celle qui est enregistrée, ou celle qui vient de finir. Si une salle est ouverte, seules ses parties comptent.
+  derniere() { const p = partieEnCours(), s = this.salon; return !s || (p && p.salon && p.salon.code === s.code) ? p : s.finie ? { cfg: s.finie, salon: { code: s.code, places: s.places } } : null; },
+  // Les mêmes joueurs et les mêmes cartes qu'à cette partie, prêts à rejouer.
+  remettreLaTable({ cfg, salon }) {
+    const mj = !!cfg.opts.mj; if (salon) { if (!this.salon || this.salon.code !== salon.code) this.retrouverSalle(salon, cfg.opts); this.joueurs = this.salon.noms; }
+    else { this.fermerSalon(); this.mj = mj; ecrire('mj', mj); this.joueurs = cfg.noms.slice(); this.ia = (cfg.robots || []).map(i => cfg.noms[i]); }
+    this.compo = { ...cfg.compo }; this.accorder();
   },
   async reprendrePartie() {
     const p = partieEnCours(); if (!p) return this.aller('accueil');
     const essai = ++this.essai, f = feuille('<h2>Le narrateur revient</h2><div class="charge"><i></i></div>', { verrou: true });
     const mj = !!p.cfg.opts.mj, lu = mj && this.reglages.lecteur === 'mj'; if (!p.salon) { this.mj = mj; ecrire('mj', mj); }
     await this.son.ouvrir(); this.appliquer(); if (!lu) await this.son.charger(this.reglages.voix, x => { const b = $('.charge i', f); if (b) b.style.width = `${Math.round(x * 100)}%`; }, p.cfg.noms, mj && !p.salon, p.cfg.opts.fete); if (essai !== this.essai) return; fermerFeuille(true);
-    if (p.salon) { this.fermerSalon(); this.salon = new Salon(this, { code: p.salon.code, places: p.salon.places, mj }); this.salon.ouvrir(); } else this.fermerSalon();
+    this.neuve = false; if (p.salon) this.retrouverSalle(p.salon, p.cfg.opts); else this.fermerSalon();
     try { this.jeu = p.salon ? new JeuHote(this, p.cfg, p.reponses, this.salon) : new Jeu(this, p.cfg, p.reponses); this.entrerEnJeu(); await this.jeu.lancer(); } catch (e) { console.error(e); oublier('partie'); avis('Cette partie ne peut plus être reprise. Lances-en une nouvelle.'); this.aller('accueil'); }
   },
   // ---------- Chacun son téléphone : côté hôte ----------
   ouvrirSalon() {
     if (this.salon) return this.salon; this.tableAvant = this.joueurs.slice(); const g = salleRecente(3600e3), s = this.salon = new Salon(this, g || { places: [{ id: 'hote', nom: lire('monNom', ''), hote: 1 }] }); if (g) s.range = g.range; this.joueurs = s.noms;
     s.ouvrir().catch(e => { console.error(e); avis('Ce navigateur ne sait pas relier les téléphones. Ouvre Hurlelune dans Chrome ou Safari.', 6000); }); return s;
+  },
+  // La salle d'une partie enregistrée. Si elle est restée ouverte, les téléphones y sont encore : on les garde. Sinon on la rouvre avec le même code, et ils s'y reconnectent tout seuls.
+  retrouverSalle({ code, places }, { mj, assis }) {
+    const s = this.salon; if (!s || s.code !== code) { this.fermerSalon(); this.salon = new Salon(this, { code, places, mj: !!mj }); this.salon.range = !!assis; this.salon.ouvrir(); return; }
+    const avant = s.places; s.mj = !!mj; s.places = places.map(q => { const x = avant.find(y => y.id === q.id) || avant.find(y => cleNom(y.nom) === cleNom(q.nom)); return x ? Object.assign(x, { nom: q.nom }) : { ...q }; });
+    for (const x of avant) if (!s.places.includes(x) && s.canal) s.canal.envoyer({ t: 'fermee' }, { a: x.id });   // arrivé entre-temps : il n'est pas dans cette partie
   },
   fermerSalon() { if (!this.salon) return; this.salon.fermer(); this.salon = null; oublier('salle'); this.joueurs = this.tableAvant || lire('joueurs', []); },
   salonBouge(p) {
@@ -143,14 +179,18 @@ const app = {
   },
   // Mauvais prénom touché : on rend la place et on recommence.
   changerPrenom() { const j = this.jeu, code = this.invite && this.invite.code; if (j) j.quitter(); if (this.invite) this.invite.partir(); this.inviteFini(); oublier('invite'); oublier('monNom'); this.codeLu = code; this.aller('rejoindre'); },
-  vueRecue(vue) { if (vue.fete !== undefined && vue.fete !== this.feteHote) { this.feteHote = vue.fete; this.decorer(); } if (!(this.jeu instanceof JeuInvite)) { this.jeu = new JeuInvite(this, this.invite); fermerFeuille(true); this.entrerEnJeu(); } this.jeu.recevoir(vue); this.inviteBouge(); },
+  vueRecue(vue) {
+    if (vue.fete !== undefined && vue.fete !== this.feteHote) { this.feteHote = vue.fete; this.decorer(); }
+    if (this.jeu instanceof JeuInvite && this.jeu.autrePartie(vue)) { this.jeu.ranger(); this.jeu = null; }   // une nouvelle partie commence : rien ne reste de la précédente
+    if (!(this.jeu instanceof JeuInvite)) { this.jeu = new JeuInvite(this, this.invite); fermerFeuille(true); this.entrerEnJeu(); } this.jeu.recevoir(vue); this.inviteBouge();
+  },
   inviteBouge() { this.etatLien(); if (this.ou === 'rejoindre') majRejoindre(); },
   inviteFini() { this.invite = null; this.jeu = null; this.feteHote = undefined; this.decorer(); this.etatLien(); },
   etatLien() {
     const i = this.invite, s = this.salon, enJeu = this.ou === 'jeu' && this.jeu && !this.jeu.fini, t = !enJeu ? '' : i ? (i.perdue || !i.liee ? 'Connexion perdue. On réessaie…' : i.pause ? 'La partie est en pause.' : '') : s && !s.liee ? 'Connexion perdue. On réessaie…' : '';
     const l = $('#lien'); if (l.textContent !== t) l.textContent = t;
   },
-  placePrise() { const j = this.jeu; this.invite = null; if (j) { this.jeu = null; j.jeton++; j.fini = true; j.arreterCompte(); clearInterval(j.horloge); } this.inviteFini(); this.aller('accueil'); avis('Ta partie continue dans l’autre fenêtre de Hurlelune.', 6000); },
+  placePrise() { const j = this.jeu; this.invite = null; if (j) { this.jeu = null; j.ranger(); } this.inviteFini(); this.aller('accueil'); avis('Ta partie continue dans l’autre fenêtre de Hurlelune.', 6000); },
   salleFermee() { if (!this.invite) return; const j = this.jeu; if (j) j.quitter(); else { this.invite.partir(); this.inviteFini(); } avis('L’hôte a fermé la partie.', 4000); this.aller('accueil'); },
 
   appliquer() { this.son.choisir(this.reglages.voix); this.son.volumes.voix = this.reglages.volVoix; this.son.volumes.amb = this.reglages.volAmb; this.son.volumes.fx = Math.min(1.2, this.reglages.volAmb * 1.15); this.son.regler(); },
@@ -187,10 +227,16 @@ const PLACES = { joue: ['Je joue', 'Tu reçois une carte, comme les autres.'], m
 const place = s => (s.mj ? 'mj' : s.hote ? 'joue' : 'pose');
 const quiRaconte = () => choixDe('lecteur', 'Qui raconte ?', app.reglages.lecteur === 'mj' ? 'Le texte s’affiche sur ton écran, et c’est toi qui le lis. La partie avance quand tu touches « C’est dit ».' : 'Le narrateur parle, toi tu mènes la partie.', [['voix', 'Le narrateur'], ['mj', 'Moi, à voix haute']]);
 // Un réglage touché ailleurs que dans la page des réglages : on redessine l'écran sans bouger.
+// Un joueur IA ne peut pas ouvrir les yeux ni prendre le téléphone : avec lui, un téléphone seul passe toujours de main en main.
+const iaIci = () => !app.salon && !app.mj && app.joueurs.some(n => app.ia.includes(n));
 const choisirCle = e => { const c = e.target.closest('[data-cle]'); if (!c) return false; app.regler(c.dataset.cle, JSON.parse(c.dataset.val)); if (app.salon) app.salon.diffuser(); const y = window.scrollY; VUES[app.ou](); window.scrollTo(0, y); return true; };
 const telephone = () => `${choixDe('theme', 'Couleurs', 'La nuit, l’écran reste toujours noir.', [['jeu', 'Comme le jeu'], ['clair', 'Mode clair'], ['nuit', 'Mode nuit']])}
+  ${inter('calme', 'Moins d’animations', MOINS.matches ? 'Ton téléphone demande moins d’animations. Coupe ce réglage pour voir bouger les cartes.' : 'Les cartes, le loup et les titres ne bougent plus.')}
   ${choixDe('vibration', PEUT_VIBRER ? 'Vibration' : 'Signal', PEUT_VIBRER ? 'Quand c’est à toi, la nuit. Touche une force pour l’essayer.' : 'Ce téléphone ne sait pas vibrer depuis une page web. Il fait un cri de chouette.', VIBRATIONS)}
   ${PEUT_NOTIFIER ? `<div class="reglage"><button class="inter" role="switch" aria-checked="${!!(app.reglages.notifs && notifsPermises())}" data-bascule="notifs"><div><b>Notifications</b><span>Ton téléphone te prévient quand c’est à toi, même s’il est verrouillé.</span></div><i></i></button></div>` : '<div class="reglage"><b>Notifications</b><span>Ce navigateur ne les permet pas. Sur iPhone, ajoute d’abord Hurlelune à l’écran d’accueil, puis ouvre le jeu depuis son icône.</span></div>'}`;
+// Une explication n'est donnée qu'une fois, pour toujours. Un bouton les remet toutes à zéro, pour une table de débutants.
+const narrateur = () => `<div class="reglage" role="radiogroup" aria-label="Explications du narrateur"><b>Explications du narrateur</b><span>${app.reglages.consignes === 'completes' ? 'Il redonne toutes les explications, même si vous les connaissez.' : 'Il explique chaque chose une fois, pour toujours. Ensuite, il va droit au but.'}</span><div class="puces">${[['courtes', 'Une seule fois'], ['completes', 'À chaque partie']].map(([v, n]) => `<button class="puce" role="radio" aria-checked="${app.reglages.consignes === v}" data-cle="consignes" data-val='"${v}"'>${n}</button>`).join('')}</div>${app.reglages.consignes === 'completes' ? '' : `<button class="b s fin" data-a="reexpliquer" ${lire('appris', []).length ? '' : 'disabled'}>${lire('appris', []).length ? 'Réécouter les explications' : 'Il expliquera tout à la prochaine partie'}</button>`}</div>`;
+const reexpliquer = b => { ecrire('appris', []); b.disabled = true; b.textContent = 'Il expliquera tout à la prochaine partie'; };
 const basculer = b => { app.regler(b.dataset.bascule, !app.reglages[b.dataset.bascule]); b.setAttribute('aria-checked', app.reglages[b.dataset.bascule]); };
 const brancherReglages = refaire => {
   vue.onclick = async e => {
@@ -199,10 +245,10 @@ const brancherReglages = refaire => {
     if (c) {
       app.regler(c.dataset.cle, JSON.parse(c.dataset.val)); $$('[data-cle]', c.parentNode).forEach(x => x.setAttribute('aria-checked', x === c));
       if (c.dataset.cle === 'voix') essayerVoix(); if (c.dataset.cle === 'ambiance') essayerAmbiance(); if (c.dataset.cle === 'vibration') { await app.son.ouvrir(); vibrer(app, 'tour'); }
-      if (['nuit', 'temps', 'sorciere', 'eveil', 'indices', 'lecteur'].includes(c.dataset.cle)) { const y = window.scrollY, x = JSON.stringify([c.dataset.cle, c.dataset.val]); VUES[app.ou](); window.scrollTo(0, y); const b = $$('[data-cle]', vue).find(b => JSON.stringify([b.dataset.cle, b.dataset.val]) === x); if (b) b.focus({ preventScroll: true }); }
+      if (['nuit', 'temps', 'sorciere', 'eveil', 'indices', 'lecteur', 'consignes'].includes(c.dataset.cle)) { const y = window.scrollY, x = JSON.stringify([c.dataset.cle, c.dataset.val]); VUES[app.ou](); window.scrollTo(0, y); const b = $$('[data-cle]', vue).find(b => JSON.stringify([b.dataset.cle, b.dataset.val]) === x); if (b) b.focus({ preventScroll: true }); }
       return;
     }
-    const a = e.target.closest('[data-a]'); if (a) refaire(a.dataset.a, a);
+    const a = e.target.closest('[data-a]'); if (a && a.dataset.a === 'reexpliquer') return reexpliquer(a); if (a) refaire(a.dataset.a, a);
   };
 };
 async function essayerVoix() {
@@ -224,12 +270,17 @@ function jauge(c, n) {
 let finAmbiance;
 async function essayerAmbiance() { await app.son.ouvrir(); app.appliquer(); clearTimeout(finAmbiance); app.son.ambiance(app.reglages.ambiance === 'hasard' ? FONDS[Math.floor(Math.random() * FONDS.length)] : app.reglages.ambiance, 0.6); finAmbiance = setTimeout(() => { if (app.ou !== 'jeu') app.son.ambiance(null); }, 7000); }
 
-// Texte agrandi, petit écran : sur l'accueil, la lune se glisse dans la place qui reste au lieu de passer sous le titre, et « Jouer » reste au-dessus de la colline.
+// Sur l'accueil, la lune, le loup et le village gardent leurs proportions, et prennent la place qui reste entre le titre et les boutons.
 function placerLune() {
-  const j = $('.jouer', vue), s = document.body.style; for (const x of ['--d-accueil', '--y-accueil']) s.removeProperty(x); if (!j) return; j.classList.remove('pleine', 'posee');
-  const haut = $('.accueil > div', vue).getBoundingClientRect().bottom + 12, bas = $('.portes', vue).getBoundingClientRect().top - 12, r = j.getBoundingClientRect(), m = $('.lande').getScreenCTM(), crete = m ? m.d * 186 + m.f : bas; if (r.top >= haut && r.bottom <= bas && r.top + r.height * 0.66 <= crete) return;
-  if (bas - haut < 100) return j.classList.add('posee');   // très grand texte : « Jouer » devient un bouton comme les autres, et la page défile
-  const d = Math.max(110, Math.min(r.height, bas - haut, (crete - haut) / 0.66)), y = Math.min((haut + bas) / 2, Math.max(haut + d / 2, crete - d * 0.16)); s.setProperty('--d-accueil', `${d}px`); s.setProperty('--y-accueil', `${y}px`); j.classList.toggle('pleine', y + d * 0.16 > crete + 1);   // plus de place dans le ciel : le bouton passe devant la colline
+  const t = $('.accueil > div', vue), b = $('.portes', vue), s = document.body.style; for (const x of ['--d-accueil', '--y-accueil', '--k-accueil']) s.removeProperty(x); if (!t || !b) return;
+  const haut = t.getBoundingClientRect().bottom + window.scrollY + 12, bas = b.getBoundingClientRect().top + window.scrollY, place = bas + 22 - haut, k = Math.max(.24, Math.min(1.12, place / 544));   // 544 : de la cime de la lune au pied des maisons
+  if (place < 130) return s.setProperty('--y-accueil', '-400px');   // très grand texte : les boutons d'abord, et la page défile
+  const libre = Math.max(0, place - 544 * k); s.setProperty('--k-accueil', k.toFixed(4)); s.setProperty('--d-accueil', `${(280 * k).toFixed(1)}px`); s.setProperty('--y-accueil', `${(haut + libre + 140 * k).toFixed(1)}px`);
+}
+// On touche le loup : il hurle, et la lune tremble. C'est aussi la façon la plus simple de vérifier le son avant de jouer.
+let hurle = -1e9;
+async function hurler() {
+  if (performance.now() - hurle < 2500 || !(await app.son.ouvrir())) return; hurle = performance.now(); app.appliquer(); app.son.hurler();
 }
 addEventListener('resize', () => { if (app.ou === 'accueil') placerLune(); });
 // La lune part avec la page : elle ne passe jamais derrière un bouton qu'on fait défiler.
@@ -239,20 +290,22 @@ const reglageFete = () => choixDe('fete', 'Thème de la soirée', 'Le village se
 function choisirFete() { feuille(`<h2>Soirée à thème</h2>${reglageFete()}<button class="b" data-ok>C’est bon</button>`, { fermer: () => { if (app.ou === 'accueil') VUES.accueil(); }, brancher: f => { f.onclick = e => { if (e.target.closest('[data-ok]')) return fermerFeuille(); app.toucherReglage(e); }; } }); }
 const VUES = {
   accueil() {
-    app.son.ambiance(null); const p = partieEnCours(), f = app.fete(), quand = f === 'an' ? avantMinuit() : '';
-    vue.innerHTML = `<div class="accueil"><div><h1>Hurlelune</h1><p class="sous">Le loup-garou raconté à voix haute. Un seul téléphone pour tous, ou chacun le sien.</p><div class="etiquettes">${f ? `<button class="essai" data-soir>${FETES[f].soir}${quand ? `, ${quand}` : ''}</button>` : ''}<button class="essai s" data-a="installer">${ic(aProposer() ? 'telephone' : 'partager')} ${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div></div>
-      <button class="jouer" data-a="${app.salon ? 'salon' : 'mode'}">Jouer</button>
-      <nav class="portes">${p ? '<button class="b" data-a="reprise">Reprendre la partie</button>' : ''}<div class="rang"><button data-a="guide">Personnages</button><button data-a="regles">Règles</button><button data-a="palmares">Palmarès</button><button data-a="reglages">Réglages</button></div></nav></div>`;
-    vue.onclick = e => { if (e.target.closest('[data-soir]')) return choisirFete(); const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); if (a.dataset.a === 'reprise') app.reprendrePartie(); else app.aller(a.dataset.a); }; placerLune(); setTimeout(() => { if (app.ou === 'accueil') placerLune(); }, 1100);   // une seconde fois, quand la colline a fini de monter
+    app.son.ambiance(null); app.neuve = false; const p = partieEnCours(), d = app.derniere(), f = app.fete(), quand = f === 'an' ? avantMinuit() : '', tuile = (a, v, t) => `<button class="tuile" data-a="${a}"><img src="img/v-${v}.webp" alt="" width="46" height="46">${t}</button>`;
+    vue.innerHTML = `<div class="accueil"><div><h1>Hurlelune</h1><p class="sous">Le loup-garou raconté à voix haute</p><div class="etiquettes">${f ? `<button class="essai" data-soir>${FETES[f].soir}${quand ? `, ${quand}` : ''}</button>` : ''}<button class="essai s" data-a="installer">${ic(aProposer() ? 'telephone' : 'partager')} ${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div></div>
+      <button class="loup" data-loup aria-label="Faire hurler le loup"></button>
+      <nav class="portes" aria-label="Menu">${p ? '<button class="b rouge" data-a="reprise">Reprendre la partie</button>' : ''}
+        <div class="duo">${d ? `<button class="b${p ? ' s' : ' rouge'}" data-a="neuve">Nouvelle partie</button>` : app.salon ? `<button class="b${p ? ' s' : ' rouge'}" data-a="salon">Retourner dans la salle</button>` : '<button class="b rouge jouer" data-a="mode">Jouer</button>'}${app.salon ? (d ? '<button class="b s" data-a="salon">La salle</button>' : '') : '<button class="b s" data-a="rejoindre" aria-label="Rejoindre une partie"><img src="img/v-telephone.webp" alt="" width="38" height="38">Rejoindre</button>'}</div>
+        <div class="tuiles">${tuile('guide', 'cartes', 'Personnages')}${tuile('regles', 'livre', 'Règles')}${tuile('palmares', 'coupe', 'Palmarès')}${tuile('reglages', 'rouage', 'Réglages')}</div></nav></div>`;
+    vue.onclick = e => { if (e.target.closest('[data-soir]')) return choisirFete(); if (e.target.closest('[data-loup]')) return hurler(); const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); if (a.dataset.a === 'rejoindre') app.codeLu = null; if (a.dataset.a === 'reprise') app.reprendrePartie(); else if (a.dataset.a === 'neuve') app.nouvellePartie(); else app.aller(a.dataset.a); }; placerLune(); oublierTitre(); lettres($('h1', vue), { toujours: true, d: 60 }); arrivee();
   },
 
   // ---------- Un téléphone, ou plusieurs ----------
   mode() {
     vue.innerHTML = `${entete('Comment jouer')}<div class="modes">
-      <button class="mode" data-a="chacun"><span class="tels">${'<i></i>'.repeat(4)}</span><b>Chacun son téléphone</b><span>Tu affiches un QR code, les autres le scannent. Chacun voit sa carte, joue et vote sur son écran.</span></button>
-      <button class="mode" data-a="seul"><span class="tels"><i></i></span><b>Un seul téléphone</b><span>Il passe de main en main, ou reste au centre de la table.</span></button>
-      <button class="mode" data-a="mj"><span class="tels">${ic('oeil')}</span><b>Un maître du jeu</b><span>Une personne ne joue pas. Elle garde le téléphone, voit toutes les cartes et mène la partie.</span></button></div>
-      <button class="b t" data-a="rejoindre">Rejoindre une partie</button>`;
+      <button class="mode" data-a="chacun"><img src="img/v-chacun.webp" alt="" width="70" height="70"><b>Chacun son téléphone</b><span>Tu affiches un QR code, les autres le scannent. Chacun voit sa carte, joue et vote sur son écran.</span></button>
+      <button class="mode" data-a="seul"><img src="img/v-seul.webp" alt="" width="70" height="70"><b>Un seul téléphone</b><span>Il reste au centre de la table, ou passe de main en main.</span></button>
+      <button class="mode" data-a="mj"><img src="img/v-oeil.webp" alt="" width="70" height="70"><b>Un maître du jeu</b><span>Une personne ne joue pas. Elle garde le téléphone, voit toutes les cartes et mène la partie.</span></button></div>
+      <button class="b s" data-a="rejoindre"><img src="img/v-telephone.webp" alt="" width="38" height="38">Rejoindre une partie</button>`;
     vue.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; app.son.ouvrir(); const x = a.dataset.a; if (x === 'retour') return history.back(); if (x === 'chacun') { app.ouvrirSalon(); return app.aller('salon'); } if (x === 'seul' || x === 'mj') { app.fermerSalon(); app.mj = x === 'mj'; ecrire('mj', app.mj); return app.aller('joueurs'); } app.codeLu = null; app.aller('rejoindre'); };
   },
   // L'hôte affiche le QR code, et voit arriver les joueurs.
@@ -262,7 +315,7 @@ const VUES = {
     vue.innerHTML = `${entete('La salle')}${premier ? champ : ''}<p>Les autres ouvrent l’appareil photo de leur téléphone et visent ce code.</p>
       <div class="qr">${dessinerQR(s.adresse)}</div><p class="code" aria-label="Code de la partie">${s.code.slice(0, 4)} ${s.code.slice(4)}</p>
       ${premier ? '' : champ}
-      <div class="bloc"><h2>Autour de la table</h2><p class="doux">Mets les prénoms dans l’ordre où vous êtes assis : fais-les glisser, ou touche-les.</p><ol class="table" data-liste></ol><button class="b s fin" data-a="ia">${ic('plus')} Ajouter un joueur IA</button></div>
+      <div class="bloc"><h2>Autour de la table</h2><p class="doux">Mets les prénoms dans l’ordre où vous êtes assis : fais-les glisser, ou touche-les.</p><ol class="table" data-liste></ol><button class="b s fin" data-a="ia">${ic('plus')} Ajouter un joueur IA</button><button class="b s fin" data-a="vibrer" hidden>${ic('telephone')} Faire vibrer tous les téléphones</button></div>
       ${navigator.share || navigator.clipboard ? `<button class="b s fin" data-a="partager">${ic('partager')} Envoyer le lien</button>` : ''}
       ${inter('defis', 'Mini-jeux du matin', 'Une roue tire un petit jeu au hasard. Si le village réussit, il gagne un indice. Les loups sabotent en secret.')}
       <div class="reglage" role="radiogroup" aria-label="Ce téléphone"><b>Ce téléphone</b><span>${PLACES[place(s)][1]}</span><div class="puces">${Object.entries(PLACES).map(([k, [n]]) => `<button class="puce" role="radio" aria-checked="${place(s) === k}" data-place="${k}">${n}</button>`).join('')}</div></div>
@@ -284,6 +337,7 @@ const VUES = {
       if (q === 'retour') return history.back();
       if (q === 'partager') { const lien = { title: 'Hurlelune', text: 'Rejoins la partie de loup-garou :', url: s.adresse }; try { if (navigator.share) await navigator.share(lien); else { await navigator.clipboard.writeText(s.adresse); avis('Lien copié.'); } } catch { /* annulé */ } return; }
       if (q === 'ia') { if (s.places.length >= MAX) return avis(`${MAX} joueurs au maximum.`); const nom = app.nomIA(); s.places.push({ id: 'ia-' + nom, nom, robot: 1 }); app.joueurs = s.noms; geler(); s.diffuser(); return app.salonBouge(); }
+      if (q === 'vibrer') { s.canal && s.canal.envoyer({ t: 'vibre' }); if (h) vibrer(app, 'tour'); return avis('Chacun doit sentir deux coups forts. Sinon, il faut activer la vibration dans les réglages du téléphone.', 6000); }
       if (q === 'fermer') { if (s.places.length < 2 || await demander('Fermer la salle ?', 'Les autres téléphones seront renvoyés à l’accueil.', 'Fermer la salle', 'Annuler', true)) { app.fermerSalon(); app.aller('mode'); } return; }
       if (q === 'cartes') { if (h) h.nom = h.nom.trim(); app.joueurs = s.noms; app.accorder(); return app.aller('cartes'); }
     };
@@ -300,8 +354,8 @@ const VUES = {
   // Un joueur a scanné le code : il donne son prénom.
   rejoindre() {
     const c = app.codeLu, g = c && ancienInvite(c);
-    vue.innerHTML = `${entete('Rejoindre')}${!c && PEUT_SCANNER ? `<button class="b s fin" data-scan>${ic('qr')} Scanner le QR code</button>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
-      <input type="text" name="nom" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc((g && g.nom) || lire('monNom', ''))}"><button class="b">Entrer dans la partie</button></form>
+    vue.innerHTML = `${entete('Rejoindre')}${!c && PEUT_SCANNER ? `<button class="b rouge" data-scan>${ic('qr')} Scanner le QR code</button><p class="doux">Ou écris le code affiché sous le QR code :</p>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
+      <input type="text" name="nom" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc((g && g.nom) || lire('monNom', ''))}"><button class="b${!c && PEUT_SCANNER ? ' s' : ''}">Entrer dans la partie</button></form>
       <p data-etat aria-live="polite"></p><div class="noms une" data-absents></div><div class="bloc" data-prets hidden></div><div data-proposer>${proposer()}</div><p class="doux">Garde cette page ouverte pendant toute la partie, et mets tes autres applications en silencieux.</p>`;
     const f = $('form', vue), entrer = nom => { const code = c || lireCode(f.code.value); if (!code) { $('[data-etat]', vue).textContent = 'Ce code n’est pas complet : il a huit lettres et chiffres.'; return; } if (!nom.trim()) return f.nom.focus(); app.codeLu = code; app.son.ouvrir(); if (!PEUT_VIBRER) app.son.preparer(['chouette']); app.entrerSalle(nom.trim()); };
     f.onsubmit = e => { e.preventDefault(); entrer(f.nom.value); }; vue.onclick = e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-scan]')) return lireQR(); const j = e.target.closest('[data-je]'); if (j) { f.nom.value = j.dataset.je; return entrer(j.dataset.je); } if (e.target.closest('[data-a="retour"]')) { if (app.invite) { app.invite.partir(); app.inviteFini(); } history.back(); } };
@@ -311,13 +365,11 @@ const VUES = {
       const z = $('[data-prets]', vue); if (!z || app.ou !== 'rejoindre' || app.codeLu !== c || app.invite) return; if (recu && !z.hidden) geler(); z.hidden = !l.length;
       z.innerHTML = `<p class="grand">${jeu ? 'La partie a commencé. Si tu jouais déjà, touche ton prénom.' : 'Ou touche ton prénom :'}</p><div class="puces">${l.slice(0, 40).map(n => `<button class="puce" data-je="${esc(n)}">${esc(n)}</button>`).join('')}</div>`; soigner(z);
     };
-    if (duSoir().length) choisir(duSoir());   // la liste du soir est déjà là ; l'hôte dira lesquels sont encore libres
     if (c && !app.invite) demanderPrenoms(c, x => { if (Array.isArray(x.l)) choisir(x.l, x.jeu, 1); }).then(f => { if (app.ou === 'rejoindre' && app.codeLu === c && !app.invite) app.finPrets = f; else f(); });
   },
 
   // ---------- 1. Les joueurs ----------
   joueurs() {
-    const soir = duSoir(), mise = lire('tableDuSoir', 0); if (soir.length && mise < 2) { if (mise) app.joueurs = absentsDuSoir(app.joueurs); else { app.joueurs = soir.slice(0, MAX); app.ia = []; } app.garder(); ecrire('tableDuSoir', 2); }   // la table du réveillon est déjà mise
     const tables = lire('tables', []), n = app.joueurs.length;
     vue.innerHTML = `${entete("La table")}
       <p>${app.mj ? 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Ne te compte pas : tu es le maître du jeu.' : 'Ajoute les joueurs dans l’ordre où ils sont assis, en tournant vers la gauche. Le narrateur les appellera par leur prénom.'}</p>
@@ -326,7 +378,7 @@ const VUES = {
       ${tables.length ? `<div class="puces defile">${tables.map((t, i) => `<button class="puce" data-table="${i}">${esc(t.nom)}</button>`).join('')}</div>` : ''}
       <ol class="table">${app.joueurs.map((j, i) => rangee(j, i)).join('')}</ol>
       ${n ? `<button class="b s fin" data-a="ia">${ic('plus')} Ajouter un joueur IA</button>` : ''}
-      ${n > 10 && !app.mj && app.reglages.nuit === 'tour' ? `<p class="rappel">À ${n}, passer le téléphone de main en main est long. « Chacun son téléphone » ou « Un maître du jeu » iront bien plus vite.</p>` : ''}
+      ${n > 10 && !app.mj && (app.reglages.nuit === 'tour' || iaIci()) ? `<p class="rappel">À ${n}, passer le téléphone de main en main est long. « Chacun son téléphone » ou « Un maître du jeu » iront bien plus vite.</p>` : ''}
       ${n ? inter('defis', 'Mini-jeux du matin', 'Une roue tire un petit jeu au hasard. Si le village réussit, il gagne un indice. Les loups sabotent en secret.') : ''}
       ${n && app.mj ? quiRaconte() : ''}
       ${n ? '' : '<p class="doux">Pas envie d’écrire les prénoms ?</p><button class="b s fin" data-a="anonymes">Créer des joueurs numérotés</button>'}
@@ -366,6 +418,7 @@ const VUES = {
   // ---------- 2. Les cartes ----------
   cartes() {
     const n = app.joueurs.length; if (n < MIN) return app.aller(app.salon ? 'salon' : 'joueurs', true);
+    if (!app.compo) app.accorder();
     const defile = $('.defile', vue)?.scrollLeft || 0;
     const c = app.compo, pb = verifier(c, n), eq = jauge(c, n), total = totalCartes(c), besoin = cartesNecessaires(c, n);
     const avisEq = Math.abs(eq) <= 4 ? 'Partie équilibrée' : eq > 0 ? (eq > 9 ? 'Village très favorisé' : 'Village un peu favorisé') : (eq < -9 ? 'Loups très favorisés' : 'Loups un peu favorisés');
@@ -393,7 +446,7 @@ const VUES = {
       const m = e.target.closest('[data-m]'); if (m) return changer(m.dataset.m, (c[m.dataset.m] || 0) - 1);
       const p = e.target.closest('[data-p]'); if (p) return changer(p.dataset.p, (c[p.dataset.p] || 0) + 1);
       const k = e.target.closest('[data-c]'); if (k) return changer(k.dataset.c, c[k.dataset.c] ? 0 : ROLES[k.dataset.c].pas || 1);
-      const r = e.target.closest('[data-role]'); if (r) return ficheRole(r.dataset.role);
+      const r = e.target.closest('[data-role]'); if (r) return ficheRole(r.dataset.role, $$('[data-role]', vue).map(b => b.dataset.role));
       const a = e.target.closest('[data-a]'); if (a) { if (a.dataset.a === 'retour') history.back(); else if (a.dataset.a === 'partir') app.demarrer(app.joueurs, app.compo); else app.aller('veillee'); }
     };
   },
@@ -401,11 +454,11 @@ const VUES = {
   // ---------- 3. La veillée ----------
   veillee() {
     if (app.joueurs.length < MIN || !app.compo || verifier(app.compo, app.joueurs.length).length) return app.aller(app.salon ? 'salon' : 'joueurs', true);
-    const plusieurs = !!app.salon, mj = plusieurs ? !!app.salon.mj : app.mj, tour = !plusieurs && !mj && app.reglages.nuit === 'tour', ensemble = app.reglages.eveil !== 'tour';
+    const plusieurs = !!app.salon, mj = plusieurs ? !!app.salon.mj : app.mj, ia = iaIci(), tour = !plusieurs && !mj && (ia || app.reglages.nuit === 'tour'), eveil = app.reglages.eveil;
     vue.innerHTML = `${entete('La partie')}<div>
       ${mj ? quiRaconte() : ''}
       ${mj && app.reglages.lecteur === 'mj' ? '' : Object.keys(NARRATEURS).length > 1 ? choixDe('voix', 'Narrateur', 'Touche un nom pour l’écouter.', Object.entries(NARRATEURS).map(([k, v]) => [k, v.nom])) : ''}
-      ${plusieurs ? choixDe('eveil', 'Pendant la nuit', ensemble ? 'Tous les téléphones vibrent en même temps. Chacun joue sur son écran, puis referme les yeux. C’est le plus rapide.' : 'Les téléphones vibrent l’un après l’autre, dans un ordre tiré au sort. Les loups se réveillent ensemble.', [['ensemble', 'Tous en même temps'], ['tour', 'L’un après l’autre']]) + choixDe('delai', 'Temps pour choisir', ensemble ? 'La nuit s’arrête plus tôt si tout le monde a fini.' : 'Pour chaque joueur, avec ou sans pouvoir.', [[10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s'], [45, '45 s']]) : mj ? '' : choixDe('nuit', 'Pendant la nuit', tour ? 'Le téléphone passe de main en main dans le noir. Chacun le garde le même temps : impossible de savoir qui a un pouvoir.' : 'Le téléphone reste au centre. Le narrateur appelle chaque rôle, qui vient le prendre sans bruit.', [['tour', 'De main en main'], ['appels', 'Au centre de la table']])}
+      ${plusieurs ? choixDe('eveil', 'Pendant la nuit', eveil === 'appels' ? 'Le narrateur appelle chaque rôle. Ton téléphone vibre, tu ouvres les yeux et tu joues. Ceux qui ont le même rôle se voient et se concertent.' : 'Tous les téléphones vibrent en même temps. Chacun joue sur son écran, puis referme les yeux. C’est le plus rapide.', [['appels', 'Chaque rôle est appelé'], ['ensemble', 'Tous en même temps']]) + choixDe('delai', 'Temps pour choisir', eveil === 'appels' ? 'Pour chaque rôle. Les loups ont au moins 30 secondes pour s’entendre.' : 'La nuit s’arrête plus tôt si tout le monde a fini.', [[10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s'], [45, '45 s']]) : mj ? '' : ia ? '<div class="reglage"><b>Pendant la nuit</b><span>Avec un joueur IA, le téléphone passe de main en main dans le noir. Chacun le garde le même temps.</span></div>' : choixDe('nuit', 'Pendant la nuit', tour ? 'Le téléphone passe de main en main dans le noir. Chacun le garde le même temps : impossible de savoir qui a un pouvoir.' : 'Le téléphone reste au centre. Le narrateur appelle chaque rôle, qui vient le prendre sans bruit.', [['appels', 'Au centre de la table'], ['tour', 'De main en main']])}
       ${tour ? choixDe('temps', 'Temps par joueur', dureeNuit(), [[8, '8 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]) : ''}
       ${reglageFete()}
       ${choixDe('debat', 'Durée du débat', '', [[60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min'], [420, '7 min'], [600, '10 min'], [0, 'Libre']])}
@@ -415,14 +468,14 @@ const VUES = {
       </div><details class="plus" ${app.plusOuvert ? 'open' : ''}><summary>Plus de réglages</summary>
       ${plusieurs ? choixDe('vote', 'Vote', 'Chacun vote sur son téléphone.', [['main', 'On voit qui vote quoi'], ['secret', 'Secret']]) : choixDe('vote', 'Vote', '', [['main', 'À main levée'], ['secret', 'Secret, sur le téléphone']])}
       ${tour && app.compo.sorciere ? choixDe('sorciere', 'La Sorcière', app.reglages.sorciere === 'voit' ? 'Elle joue une fois, au second tour, juste après les loups. Elle sait qui est attaqué.' : 'Elle joue au premier tour, sans savoir qui est attaqué.', [['voit', 'Après les loups'], ['aveugle', 'À l’aveugle']]) : ''}
-      ${tour || plusieurs ? inter('rumeur', 'Rumeur du matin', 'Dès la deuxième nuit, chacun note qui il soupçonne. Au réveil, le narrateur annonce le nom le plus cité.') : ''}
+      ${tour || (plusieurs && eveil !== 'appels') ? inter('rumeur', 'Rumeur du matin', 'Dès la deuxième nuit, chacun note qui il soupçonne. Au réveil, le narrateur annonce le nom le plus cité.') : ''}
       ${inter('capitaine', 'Élire un capitaine', 'Sa voix compte double et tranche les égalités.')}
       ${inter('evenements', 'Événements du matin', 'Dès le deuxième jour, un imprévu change les règles de la journée.')}
       ${choixDe('parole', 'Tour de parole', 'Avant le débat, le narrateur donne la parole à chacun.', [[0, 'Non'], [15, '15 s'], [30, '30 s'], [45, '45 s']])}
-      ${tour || plusieurs ? inter('contes', 'Contes de la nuit', plusieurs ? 'Pendant que chacun joue, le narrateur raconte une histoire.' : 'Pendant que le téléphone passe, le narrateur raconte une histoire.') : ''}
+      ${tour || (plusieurs && eveil !== 'appels') ? inter('contes', 'Contes de la nuit', plusieurs ? 'Pendant que chacun joue, le narrateur raconte une histoire.' : 'Pendant que le téléphone passe, le narrateur raconte une histoire.') : ''}
       ${choixDe('ambiance', 'Ambiance de nuit', plusieurs ? 'Elle couvre aussi le bruit des vibrations.' : 'Elle couvre aussi le bruit des doigts sur l’écran.', Object.entries(AMBIANCES))}
       ${choixDe('rythme', 'Rythme du récit', tour || plusieurs ? '' : 'Et le temps laissé pour reposer le téléphone et fermer les yeux.', [['rapide', 'Rapide'], ['normal', 'Normal'], ['lent', 'Lent']])}
-      ${choixDe('consignes', tour || plusieurs ? 'Consignes du narrateur' : 'Consignes des rôles', '', [['courtes', 'Complètes la première nuit'], ['completes', 'Toujours complètes']])}
+      ${narrateur()}
       ${plusieurs ? inter('sonPartout', 'Son sur tous les téléphones', 'La voix, la musique et les bruitages jouent partout au même instant. Sinon, seul ce téléphone fait du bruit.') : ''}
       ${plusieurs ? inter('fantomes', 'Écran des morts', 'Un joueur éliminé voit toutes les cartes et tout ce qui se passe, sur son téléphone. À lui de garder le silence.') : ''}
       ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}
@@ -436,10 +489,11 @@ const VUES = {
     const groupe = (t, l) => `<div class="famille"><h3>${t}</h3>${l.map(id => `<div class="role"><button class="info" data-role="${id}">${med(id)}<span><b>${esc(ROLES[id].pas ? ROLES[id].pluriel : ROLES[id].nom)}</b><span class="c">${esc(ROLES[id].court)}</span></span></button></div>`).join('')}</div>`;
     vue.innerHTML = `${entete('Personnages')}<p>${ORDRE.length} personnages, tous débloqués. Touche une carte pour la lire ou l’écouter.</p>
       ${groupe('La meute', ORDRE.filter(r => ROLES[r].camp === 'loups'))}${Object.entries(FAMILLES).map(([f, t]) => groupe(t, ORDRE.filter(r => ROLES[r].fam === f))).join('')}${groupe('Seuls contre tous', ORDRE.filter(r => ROLES[r].camp === 'solo'))}`;
-    vue.onclick = e => { const r = e.target.closest('[data-role]'); if (r) return ficheRole(r.dataset.role); if (e.target.closest('[data-a]')) history.back(); };
+    const suite = $$('[data-role]', vue).map(b => b.dataset.role);
+    vue.onclick = e => { const r = e.target.closest('[data-role]'); if (r) return ficheRole(r.dataset.role, suite); if (e.target.closest('[data-a]')) history.back(); };
   },
   regles() {
-    const plusieurs = !!app.salon, mj = !plusieurs && app.mj, tour = !plusieurs && !mj && app.reglages.nuit === 'tour', L = REGLES[plusieurs ? 'chacun' : mj ? 'mj' : tour ? 'tour' : 'appels'];
+    const plusieurs = !!app.salon, mj = !plusieurs && app.mj, tour = !plusieurs && !mj && (iaIci() || app.reglages.nuit === 'tour'), appele = plusieurs && app.reglages.eveil === 'appels', L = REGLES[appele ? 'appele' : plusieurs ? 'chacun' : mj ? 'mj' : tour ? 'tour' : 'appels'];
     const TEMPS = 'Quand le temps s’arrête, le nom que tu as touché est retenu. Si tu n’as rien touché, ton pouvoir n’est pas perdu : il attend la nuit suivante. Seuls Cupidon, l’Enfant sauvage, l’Héritier et le Voleur sont obligés de choisir. Pour eux, le hasard décide.';
     const plus = ['En cas d’égalité, le capitaine tranche. Sans capitaine, personne n’est éliminé.', ...(plusieurs ? ['Si les loups ne sont pas d’accord quand le temps s’arrête, le hasard choisit entre leurs propositions.', 'La Sorcière joue juste après les loups : elle sauve, elle empoisonne, ou elle ne fait rien.', TEMPS, 'Un téléphone s’est éteint ? Rouvre la page, ou scanne encore le code et tape le même prénom.']
       : tour ? ['Si les loups ne sont pas d’accord, ils revotent au second tour, seulement entre les joueurs déjà choisis. S’il y a encore égalité, le dernier loup tranche.', 'La Sorcière joue une seule fois par nuit, après les loups : elle sauve, elle empoisonne, ou elle ne fait rien.', 'Le premier à prendre le téléphone est tiré au hasard chaque nuit, puis on suit la table. L’ordre des prénoms ne dit rien des rôles.', TEMPS]
@@ -488,8 +542,9 @@ const VUES = {
       <label class="reglage"><b>Volume de la voix</b><input type="range" min="0" max="1.6" step=".05" value="${r.volVoix}" data-vol="volVoix"></label>
       <label class="reglage"><b>Volume de l’ambiance</b><input type="range" min="0" max="2" step=".05" value="${r.volAmb}" data-vol="volAmb"></label>
       ${choixDe('ambiance', 'Ambiance de nuit', '', Object.entries(AMBIANCES))}
+      ${narrateur()}
       ${inter('sousTitres', 'Sous-titres', 'Affiche aussi ce que dit le narrateur.')}
-      <div class="reglage" data-sans-reseau ${horsLigne ? '' : 'hidden'}><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix et toutes les ambiances.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
+      <div class="reglage" data-sans-reseau ${horsLigne ? '' : 'hidden'}><b>Jouer sans internet</b><span data-hors>Télécharge toutes les voix, les ambiances et les cartes.</span><div class="charge" hidden><i></i></div><button class="b s fin" data-a="hors">Tout télécharger</button></div>
       <div class="reglage"><b>Prénoms prêts</b><span>${habitues().length ? `${habitues().length} prénom${habitues().length > 1 ? 's' : ''} à toucher au lieu de les écrire.` : 'Écris-les une fois : ensuite, il suffit de les toucher.'}</span><button class="b s fin" data-a="prenoms">Modifier la liste</button></div>
       <div class="reglage"><b>L’appli</b><span>${aProposer() ? 'Mets Hurlelune sur ton écran d’accueil. Le jeu s’ouvre en plein écran.' : 'Fais-la passer à quelqu’un avec un QR code.'}</span><button class="b s fin" data-a="installer">${aProposer() ? 'Installer l’appli' : 'Partager l’appli'}</button></div>
       </div><button class="b t" data-a="credits">Crédits</button>`;
@@ -503,7 +558,7 @@ const VUES = {
     });
   },
   credits() {
-    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Silhouettes : Lorc, Delapouite, Skoll, DarkZaitzev, Caro Asercion, Cathelineau, Willdabeast et les contributeurs de game-icons.net, licence CC BY 3.0, recadrées et recolorées.</p><p>Lecture des QR codes : jsQR de Cosmo Wolfe, licence Apache 2.0.</p><p>Voix : synthèse Supertonic 3 de Supertone (code MIT, modèle OpenRAIL-M).</p><p>Polices : Grenze Gotisch (Omnibus-Type) et Alegreya Sans (Huerta Tipográfica), licence OFL.</p><p>Bruitages et ambiances : de vrais enregistrements, venus surtout de Freesound. En CC0 : killyourpepe, Anthousai, U.S. Fish &amp; Wildlife Service, jsbarrett, dwareing, icuttv, adneonlux, rayjensen, klangfabrik, bajko, 16FThumaF, JarredGibb, AlaskaRobotics, LampEight, daveincamas, Rob Marion, AntumDeluge, NachtmahrTV, life_interconnected, vibe_crc, justingregoire, felix.blume, maphill, Zepp2010, bananplyte, Department64, aroth4. En CC BY 3.0 : newagesoup, AGFX, soundmary, inchadney, soundbytez, TheSoundcatcher, Jonathan Shaw (InspectorJ), juskiddink, matucha, 3bagbrew, phonoflora, Tomlija, Bosk1. En CC BY 4.0 : Morris Gevirtz.</p><p>Flûte, harpe, psaltérion, gong, grelots, carillon et cliquetis de la roue : Versilian Community Sample Library (CC0).</p><p>QR code : uqr d’Anthony Fu, d’après Project Nayuki (MIT).</p><p>Textes, décors et musique : créés pour Hurlelune.</p></div>`;
+    vue.innerHTML = `${entete('Crédits')}<div class="texte-long"><p>Hurlelune est un jeu indépendant, gratuit et sans publicité, inspiré du jeu traditionnel du loup-garou (Mafia, créé par Dimitry Davidoff). Il n’est lié à aucun éditeur.</p><p>Gravures, personnages et animations : dessinés pour Hurlelune.</p><p>Silhouettes des badges : Lorc, Delapouite et Skoll, de game-icons.net, licence CC BY 3.0, recadrées et recolorées.</p><p>Lecture des QR codes : jsQR de Cosmo Wolfe, licence Apache 2.0.</p><p>Voix : synthèse Supertonic 3 de Supertone (code MIT, modèle OpenRAIL-M).</p><p>Polices : IM Fell Double Pica (Igino Marini) et Vollkorn (Friedrich Althausen), licence OFL, adaptées pour le jeu.</p><p>Bruitages et ambiances : de vrais enregistrements, venus surtout de Freesound. En CC0 : killyourpepe, Anthousai, U.S. Fish &amp; Wildlife Service, jsbarrett, dwareing, icuttv, adneonlux, rayjensen, klangfabrik, bajko, 16FThumaF, JarredGibb, AlaskaRobotics, LampEight, daveincamas, Rob Marion, AntumDeluge, NachtmahrTV, life_interconnected, vibe_crc, justingregoire, felix.blume, maphill, Zepp2010, bananplyte, Department64, aroth4. En CC BY 3.0 : newagesoup, AGFX, soundmary, inchadney, soundbytez, TheSoundcatcher, Jonathan Shaw (InspectorJ), juskiddink, matucha, 3bagbrew, phonoflora, Tomlija, Bosk1. En CC BY 4.0 : Morris Gevirtz.</p><p>Flûte, harpe, psaltérion, gong, grelots, carillon et cliquetis de la roue : Versilian Community Sample Library (CC0).</p><p>QR code : uqr d’Anthony Fu, d’après Project Nayuki (MIT).</p><p>Textes et musique : créés pour Hurlelune.</p></div>`;
     vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
   },
 };
@@ -568,6 +623,7 @@ function majSalon() {
   const n = s.places.length, vide = s.hote && !s.hote.nom.trim(), noms = s.places.map(p => cleNom(p.nom)), double = !vide && noms.some((x, i) => x && noms.indexOf(x) !== i), c = $('[data-combien]', vue), ligne = !s.liee && Date.now() - s.debut > 7000;
   soigner(l); c.textContent = ligne ? 'Pas de connexion. Vérifie internet sur ce téléphone.' : vide && n > 1 ? 'Écris ton prénom.' : n < MIN ? `${n} joueur${n > 1 ? 's' : ''} sur ${MIN} au minimum` : double ? 'Deux joueurs ont le même prénom.' : `${n} joueurs`;
   c.classList.toggle('alerte', ligne || (n >= MIN && (vide || double))); $('[data-a="cartes"]', vue).disabled = n < MIN || !!vide || double;
+  const v = $('[data-a="vibrer"]', vue); if (v) v.hidden = !s.places.some(p => !p.hote && !p.robot);
 }
 // Ce que voit un joueur pendant qu'il rejoint la salle.
 function majRejoindre() {
@@ -599,20 +655,26 @@ function glisser(liste, deplacer) {
     p.onpointerup = fin; p.onpointercancel = fin;
   };
 }
-const auCentre = () => !app.salon && (app.mj || app.reglages.nuit === 'appels');   // chaque rôle est appelé à voix haute
-function ficheRole(id) {
-  const r = ROLES[id], camp = { village: 'Avec le village', loups: 'Avec les loups', solo: 'Joue pour gagner seul' }[r.camp];
-  const f = feuille(`<div class="fiche">${med(id)}<div><h2>${esc(r.nom)}</h2><p class="doux">${id === 'chienloup' ? 'Village ou loups, à lui de choisir' : id === 'mercenaire' ? 'Un contrat, puis le village' : camp}</p></div></div><p class="grand">${esc(texteDe(id, auCentre() ? 'appels' : 'chacun'))}</p><button class="b s" data-x="son">${ic('son')} Écouter</button><button class="b" data-x="ok">Fermer</button>`, { fermer: () => app.son.taire() });
-  f.onclick = async e => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'ok') return fermerFeuille(); await app.son.ouvrir(); app.appliquer(); await app.son.charger(app.reglages.voix); app.son.dire([{ r: id }, { p: 150 }, (auCentre() && r.appels ? 'ga_' : 'g_') + id]); };
+const aVoixHaute = () => app.invite && app.invite.opts ? yeuxOuverts(app.invite.opts) : app.salon ? app.reglages.eveil === 'appels' : app.mj || (app.reglages.nuit === 'appels' && !iaIci());   // chaque rôle est appelé à voix haute
+// La fiche d'un rôle : sa carte tourne sous le doigt, et son personnage parle quand on l'écoute. Les flèches passent au suivant.
+function ficheRole(id, liste) {
+  const l = liste || ORDRE, texte = () => { const r = ROLES[id], camp = { village: 'Avec le village', loups: 'Avec les loups', solo: 'Joue pour gagner seul' }[r.camp], n = CARTES[id].encres.length; return `<p class="rare"><span class="lunes">${lunes(id)}</span>Carte ${RARETES[n]}</p><p class="doux">${id === 'chienloup' ? 'Village ou loups, à lui de choisir' : id === 'mercenaire' ? 'Un contrat, puis le village' : camp}</p><p class="grand">${esc(texteDe(id, aVoixHaute() ? 'appels' : 'chacun'))}</p>`; };
+  const f = feuille(`<div class="fiche"><h2 class="lu">${esc(titreCarte(id))}</h2><div class="tourne"><button class="rond" data-x="avant" aria-label="Carte précédente">${ic('retour')}</button><div data-place>${carte(id)}</div><button class="rond" data-x="apres" aria-label="Carte suivante">${ic('avant')}</button></div><div class="fiche" data-texte aria-live="polite">${texte()}</div></div><button class="b s" data-x="son">${ic('son')} Écouter</button><button class="b" data-x="ok">Fermer</button>`, { fermer: () => app.son.taire() });
+  const montrer = pas => { const n = l.length; id = l[(l.indexOf(id) + pas + n) % n]; app.son.taire(); $('h2', f).textContent = titreCarte(id); $('[data-place]', f).innerHTML = carte(id); const c = $('h-carte', f); c.ry = pas > 0 ? 130 : -130; $('[data-texte]', f).innerHTML = texte(); soigner(f); chargerCartes([l[(l.indexOf(id) + pas + n) % n]]); };
+  f.onclick = async e => {
+    const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'ok') return fermerFeuille(); if (x.dataset.x === 'avant') return montrer(-1); if (x.dataset.x === 'apres') return montrer(1);
+    const qui = id, c = $('h-carte', f); await app.son.ouvrir(); app.appliquer(); await app.son.charger(app.reglages.voix); if (qui !== id) return; c.parler = () => app.son.niveau(); await app.son.dire([{ r: id }, { p: 150 }, (auCentre() && ROLES[id].appels ? 'ga_' : 'g_') + id]); c.parler = null; c.sale = true;
+  };
 }
 
 // ---------- Hors ligne et installation ----------
 async function toutTelecharger(avance) {
-  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-mj', n.piste + '-badges', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
+  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-bref', n.piste + '-mj', n.piste + '-badges', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
   const lots = []; for (const v of voix.filter(v => !v.includes('-'))) { const p = await app.son.prenoms(v + '-noms'); for (const l of Object.keys(p.octets)) lots.push([p, l]); }
-  const total = sons.length + lots.length + voix.length * 25; let k = 0;
+  const dessins = imagesDesCartes(), total = sons.length + lots.length + voix.length * 25 + dessins.length * .5; let k = 0;
   for (const v of voix) { await app.son.piste(v, (r, t) => avance((k + (r / t) * 25) / total)); k += 25; avance(k / total); }
   for (const [p, l] of lots) { await app.son.lot(p, l); avance(++k / total); }
+  for (let i = 0; i < dessins.length; i += 6) { await Promise.all(dessins.slice(i, i + 6).map(async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); await r.arrayBuffer(); })); k += 3; avance(Math.min(1, k / total)); }
   for (const u of sons) { const r = await fetch(u); if (!r.ok) throw new Error(u); await r.arrayBuffer(); avance(++k / total); }
 }
 let horsLigne = false;   // proposé seulement là où ça marche vraiment
@@ -651,11 +713,12 @@ async function lireQR() {
 }
 
 // ---------- Démarrage ----------
-$('#disque-lune').innerHTML = LUNE; $('#decor').innerHTML = DECOR; if (!$('#ciel-fete')) { const c = document.createElement('canvas'); c.id = 'ciel-fete'; $('#decor').before(c); }
+monter();
 app.appliquerSansSon = () => { if (!(app.reglages.voix in NARRATEURS)) app.reglages.voix = 'conteur'; app.son.narrateur = app.reglages.voix; };   // une ancienne voix a pu disparaître
 app.habiller(); app.appliquerSansSon(); app.son.recalage = lire('recalage', 0); app.son.coupe = lire('sonCoupe', false);
 addEventListener('pointerdown', () => { if (app.invite && (!app.son.ctx || app.son.ctx.state !== 'running')) app.son.ouvrir().then(o => { if (o && app.invite) app.invite.dire({ t: 'oreille' }); }); }, { passive: true });   // après un rechargement, le son attend un premier toucher
-(function halos() { const v = app.son.niveau(); $('#lune').style.setProperty('--v', v.toFixed(3)); requestAnimationFrame(halos); })();
+app.son.surEffet = entendre;
+(function horloge() { battre(app.son.niveau()); requestAnimationFrame(horloge); })();
 history.replaceState({ ou: 'accueil', n: 0 }, '');
 addEventListener('popstate', e => {
   const remettre = () => { app.pile.pop(); app.empiler(app.ou); };   // on reste où l'on est : l'écran quitté reprend sa place

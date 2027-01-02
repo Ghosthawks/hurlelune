@@ -11,17 +11,25 @@ Le loup-garou raconté à voix haute, par un narrateur 100 % audio. Un seul tél
   <img src="icones/ecran-badges.png" width="24%" alt="La fin de la partie et ses badges">
 </p>
 
-## Ce qu'apporte la V2
+## Ce qu'apporte la V3
 
-- **Chacun son téléphone** : un QR code, et chacun a sa carte, ses choix et son vote en main. Le son est le même partout, au même instant.
-- **Un maître du jeu**, si quelqu'un préfère mener la partie.
-- **Des joueurs IA** pour compléter une petite table.
-- **Des mini-jeux** au réveil, pour mériter un indice.
-- **La meute se réveille ensemble** et s'envoie des messages secrets. Les morts voient tout, sur leur écran.
-- **Des soirées à thème**, avec un compte à rebours partagé le soir du Nouvel An.
-- **Des badges, des scores et des statistiques** après chaque partie.
-- **L'installation sur l'écran d'accueil** proposée dès le QR code, sur Android et sur iPhone.
-- Un nouveau narrateur, de vrais bruitages, un mode clair et un mode nuit.
+- **Un nouveau style, la gravure ancienne** : papier noir et encre crème la nuit, papier crème et encre noire le jour, papier rouge quand quelqu'un meurt.
+- **58 cartes vivantes** : chaque personnage respire, cligne des yeux, penche la tête et bouge les mains, comme une marionnette. On peut tourner sa carte du doigt, et quand on écoute son rôle, ses lèvres bougent.
+- **Des cartes holographiques**, d'une à trois couleurs : plus le rôle est fort, plus la carte en a.
+- **58 images de mort** : les fils sont coupés, la marionnette s'écroule, et sa tombe se lève, avec une phrase rien que pour elle.
+- **La lune raconte** : ses anneaux gravés vibrent avec la voix du narrateur, et deviennent les rayons du soleil au matin.
+- **Un accueil avec de vrais boutons**, chacun avec sa vignette gravée. « Rejoindre » est là dès le premier écran : celui qui arrive scanne le QR code, et il est dans la partie.
+- **Le loup** attend derrière la colline de l'accueil et suit le doigt. On le touche, il hurle : c'est aussi le moyen de vérifier le son avant de jouer. La nuit, les fenêtres s'éteignent une à une, et il bondit au moment où on l'entend hurler.
+- **Chaque rôle est appelé**, même quand chacun a son téléphone : « La Voyante ouvre les yeux », son téléphone vibre, elle joue, elle se rendort. Ceux qui ont le même rôle se voient et se concertent.
+- **Un narrateur qui va droit au but** : il explique chaque chose une seule fois, pour toujours. Ensuite, une phrase courte, ou rien. Il parle environ trois fois moins. Un bouton lui fait tout réexpliquer.
+- **Deux vibrations fortes** qui s'enchaînent quand c'est à toi, et un bouton dans la salle pour faire vibrer tous les téléphones avant de commencer.
+- **Une grande roue gravée** pour tirer les mini-jeux : treize vignettes, une griffe qui plie sur chaque cheville, un mouvement fluide et un petit bruit de bois sur un seul téléphone.
+- **Sa carte en entier** : on garde le doigt sur l'anneau, les volets s'ouvrent, et la carte avance au-dessus du doigt. On lâche, elle disparaît.
+- **Une nouvelle partie à tout moment**, depuis la pause ou l'accueil : avec les mêmes joueurs, ou en changeant la table.
+- **La même lumière pour tous** : chaque carte éclaire pareil le visage de celui qui la regarde, pour ne trahir personne.
+- **Moins d'animations**, dans les réglages, pour ceux qui préfèrent ou pour un téléphone fatigué.
+
+La V2 avait apporté un téléphone par joueur, le maître du jeu, les joueurs IA, les mini-jeux, les soirées à thème et les badges.
 
 La V1 est gardée dans la branche `v1` du dépôt.
 
@@ -43,19 +51,21 @@ Pour jouer sans internet : Réglages, « Tout télécharger ».
 
 1. Un joueur touche « Jouer », puis « Chacun son téléphone ». Un grand QR code s'affiche.
 2. Les autres le visent avec l'appareil photo de leur téléphone et tapent leur prénom. Aucun compte, et rien d'obligatoire à installer.
-3. Chacun découvre sa carte sur son écran. La nuit, tout le monde ferme les yeux et garde son téléphone en main : il vibre quand c'est à soi.
-4. Les loups se réveillent ensemble. Chacun voit en direct le nom que touchent les autres. Quand ils touchent tous le même, la proie est choisie.
+3. Chacun découvre sa carte sur son écran. La nuit, tout le monde ferme les yeux et garde son téléphone en main. Le narrateur appelle les rôles, l'un après l'autre : le téléphone de celui qui le porte vibre deux fois, il ouvre les yeux et joue sur son écran.
+4. Les loups ouvrent les yeux ensemble. Ils se regardent, se mettent d'accord par gestes, et touchent tous le même nom : la proie est choisie.
 5. Le jour, chacun vote sur son téléphone.
 
 La voix, la musique et les bruitages jouent au même instant sur tous les téléphones. Si l'un d'eux est un peu en avance ou en retard (une enceinte Bluetooth, par exemple), son bouton d'options permet de le recaler. On peut aussi garder le son sur un seul téléphone.
 
+Quand la carte d'un mort est restée secrète, le narrateur l'appelle quand même, et attend un peu : personne ne peut deviner qu'elle n'est plus là. Ceux qui préfèrent une nuit plus rapide choisissent « Tous en même temps » : tous les téléphones vibrent ensemble, et chacun joue de son côté.
+
 Le téléphone qui a créé la partie peut jouer, servir au maître du jeu, ou rester au centre de la table. Un téléphone éteint ou une page rechargée ? On rouvre la page, ou on scanne encore le code avec le même prénom, et on retrouve sa place.
 
-Ce mode demande internet sur chaque téléphone. Les messages passent par des relais publics et gratuits, chiffrés de bout en bout : les relais ne voient que du bruit, et chaque carte n'est lisible que sur le téléphone de son joueur. Un iPhone ne peut pas vibrer depuis une page web : il pousse un cri de chouette à la place.
+Ce mode demande internet sur chaque téléphone. Les messages passent par des relais publics et gratuits, chiffrés de bout en bout : les relais ne voient que du bruit, et chaque carte n'est lisible que sur le téléphone de son joueur. Un iPhone ne peut pas vibrer depuis une page web : le narrateur appelle son rôle à voix haute, et le jour, il pousse un cri de chouette.
 
 La nuit, les loups s'envoient aussi des messages secrets : « Suis mon choix », « Elle a un pouvoir », « Demain, on s'ignore »… Un joueur éliminé, lui, voit toutes les cartes et tout ce qui se passe sur son écran. À lui de garder le silence (réglable).
 
-La vibration est très courte par défaut. Chacun choisit sa force sur son téléphone, et peut autoriser une notification pour être prévenu même si son écran est verrouillé.
+Par défaut, ce sont deux vibrations fortes qui s'enchaînent. Dans la salle, « Faire vibrer tous les téléphones » permet de vérifier que chacun les sent. Chacun choisit sa force sur son téléphone, et peut autoriser une notification pour être prévenu même si son écran est verrouillé. Un téléphone posé sur la table ne vibre jamais.
 
 ## Les soirées à thème
 
@@ -82,9 +92,11 @@ Une personne ne joue pas : elle voit tout, et elle mène la partie.
 
 Il laisse parler le narrateur, ou il raconte lui-même : le texte s'affiche en grand, et la partie avance quand il a fini de le lire.
 
-## Un seul téléphone : le tour dans le noir
+## Un seul téléphone
 
-Dans la plupart des jeux, celui qui a un rôle doit bouger la nuit pour toucher le téléphone, et tout le monde l'entend. Ici, le téléphone passe de main en main, et chacun fait exactement la même chose :
+**Au centre de la table** : comme au vrai jeu. Le narrateur appelle chaque rôle, ceux qui le portent ouvrent les yeux, se concertent, et touchent l'écran.
+
+**De main en main**, dans « La partie », pour ceux qui trouvent qu'on entend bouger les joueurs. Le téléphone passe dans le noir, et chacun fait exactement la même chose :
 
 1. Le narrateur dit un prénom. On tend la main, on prend le téléphone, on ouvre les yeux.
 2. On garde le doigt sur la lune : le chronomètre part. Il dure le même temps pour tout le monde (10 secondes, réglable), villageois compris.
@@ -93,13 +105,13 @@ Dans la plupart des jeux, celui qui a un rôle doit bouger la nuit pour toucher 
 
 Chaque loup voit, à son tour, le nom des autres loups et la proie qu'ils ont déjà proposée. S'ils ne sont pas d'accord, ils revotent au second tour, seulement entre les joueurs déjà choisis. La Sorcière joue une seule fois, après eux.
 
-Pendant ce temps, le narrateur raconte un conte, une phrase par joueur. On peut aussi jouer à l'ancienne, avec le téléphone au centre et des rôles appelés un par un.
+Pendant ce temps, le narrateur peut raconter un conte, une phrase par joueur (« Contes de la nuit », dans les réglages). Avec un joueur IA, un téléphone seul passe toujours de main en main.
 
 ## Qui accuser le premier jour ?
 
 Au premier matin, le narrateur donne une piste, très floue : trois maisons autour desquelles les loups ont hésité, des traces de pattes devant plusieurs portes, ou des chiens qui ont aboyé du côté de quelqu'un. Elle ne prouve jamais rien, mais elle lance les accusations.
 
-Cet indice se mérite. Une roue tire un mini-jeu au hasard, et tout le village joue ensemble, assis. Sept se jouent sur les téléphones, tous en même temps (la lune rouge, le loup caché, toc toc toc…). Six se jouent autour de la table (dans ma valise, le message chuchoté, Jacques a dit…). Il faut un peu plus de la moitié de réussites. Les loups, eux, ont tout intérêt à faire rater le jeu, sans se faire voir. Celui qui prépare la partie peut enlever les mini-jeux. Dès la deuxième nuit, le narrateur annonce aussi le nom le plus soupçonné.
+Cet indice se mérite. Une roue tire un mini-jeu au hasard, et tout le village joue ensemble, assis. Sept se jouent sur les téléphones, tous en même temps (la lune rouge, le loup caché, toc toc toc…). Six se jouent autour de la table (dans ma valise, le message chuchoté, Jacques a dit…). Il faut un peu plus de la moitié de réussites. Les loups, eux, ont tout intérêt à faire rater le jeu, sans se faire voir. Celui qui prépare la partie peut enlever les mini-jeux. Quand chacun joue dans le noir ou en même temps, le narrateur annonce aussi, dès la deuxième nuit, le nom le plus soupçonné.
 
 ## Ce qu'il y a dedans
 
@@ -147,8 +159,14 @@ Aucune étape de construction : ce sont des fichiers HTML, CSS et JavaScript ser
 | `js/jeu.js` | L'affichage d'une partie, scène par scène |
 | `js/cerveau.js` | Les joueurs IA |
 | `js/chacun.js` | Le jeu à plusieurs téléphones : la salle, l'hôte et les joueurs |
+| `js/carte.js` | Les cartes en relief : on les tourne, elles vivent, elles meurent |
+| `js/holo.js` | Le dessin des cartes : profondeur, reflets, fils de marionnette |
+| `js/cartes.js` | Les 58 cartes : plans gravés, couleurs, articulations (fabriqué, à ne pas modifier à la main) |
+| `js/epitaphes.js` | La phrase sur chaque tombe |
+| `js/gravure.js`, `js/decor.js` | La lune, le village, le loup, les mâchoires |
 | `js/alertes.js` | Vibrations et notifications |
 | `js/defis.js` | Les mini-jeux du matin |
+| `js/roue.js` | La grande roue qui tire le mini-jeu |
 | `js/fetes.js` | Les soirées à thème : dates, décor, compte à rebours |
 | `js/reseau.js` | Les messages chiffrés entre les téléphones |
 | `js/qr.js` | Le QR code |
@@ -161,9 +179,10 @@ Aucune étape de construction : ce sont des fichiers HTML, CSS et JavaScript ser
 | `outils/simuler.mjs` | Joue des milliers de parties au hasard pour vérifier les règles |
 | `outils/robots.mjs` | Fait jouer des tables entières de joueurs IA |
 | `outils/scenarios.mjs` | Vérifie les règles sur des cas précis |
-| `outils/fabriquer_voix.py` | Réenregistre le narrateur quand un texte change |
+| `outils/fabriquer_voix.py` | Réenregistre le narrateur quand un texte change (`bref` : seulement ses phrases courtes) |
 | `outils/prononciations.txt` | Comment dire les prénoms difficiles |
 | `outils/fabriquer_sons.py` | Remonte les ambiances et les bruitages à partir des enregistrements |
+| `outils/gravure/` | L'atelier qui dessine les cartes, le village et l'icône |
 
 Vérifier les règles après une modification : `node outils/scenarios.mjs`, puis `node outils/simuler.mjs 20000`
 

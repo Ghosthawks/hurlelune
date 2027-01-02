@@ -50,9 +50,10 @@ export function attribuer(s, robots = [], plus = {}) {
   return r;
 }
 
-// ---------- Le sceau de cire ----------
-const CIRE = (() => { let d = ''; for (let k = 0; k <= 180; k++) { const a = (k / 180) * Math.PI * 2, r = 55 + 2.6 * Math.cos(a * 13) + 1.4 * Math.sin(a * 3 + 1); d += `${k ? 'L' : 'M'}${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`; } return d + 'Z'; })();
-export const sceau = id => { const b = BADGES[id]; return b ? `<span class="sceau ${b.c || ''}" aria-hidden="true"><svg viewBox="0 0 120 120"><path class="cire" d="${CIRE}"/><circle class="bord" cx="60" cy="60" r="43"/><g transform="translate(30 30) scale(.1172)">${ICONES[b.icone]}</g></svg></span>` : ''; };
+// ---------- Le cachet ----------
+// Un bord dentelé, une couronne de hachures, et le signe du badge.
+const DENTS = (() => { let d = ''; const n = 44; for (let k = 0; k < n * 2; k++) { const a = (k / (n * 2)) * Math.PI * 2, r = k % 2 ? 54.5 : 58.5; d += `${k ? 'L' : 'M'}${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`; } return d + 'Z'; })();
+export const sceau = (id, i = 0) => { const b = BADGES[id]; return b ? `<span class="sceau ${b.c || ''}" style="--i:${i}" aria-hidden="true"><svg viewBox="0 0 120 120"><path class="cire" d="${DENTS}"/><circle class="bord" cx="60" cy="60" r="50.5"/><circle class="hachure" cx="60" cy="60" r="46"/><circle class="bord" cx="60" cy="60" r="41.5"/><g transform="translate(32 32) scale(.1094)">${ICONES[b.icone]}</g></svg></span>` : ''; };
 // Tous les badges d'une partie, à la suite : [{ i, nom, id }]
 export const listeBadges = (s, badges) => Object.keys(BADGES).flatMap(id => s.joueurs.filter(j => (badges[j.i] || []).includes(id)).map(j => ({ i: j.i, nom: j.nom, id })));
 export const vitrine = l => `<section class="badges"><h3>Les badges de la partie</h3><ul class="vitrine">${l.map(x => `<li data-badge="${x.id}">${sceau(x.id)}<b>${esc(BADGES[x.id].nom)}</b><span>${esc(x.nom)}</span></li>`).join('')}</ul></section>`;
@@ -65,7 +66,7 @@ export function suivreAnnonce(page, son) {
   son.surClip = c => {
     if (!z.isConnected) { son.surClip = null; return; } const id = (/^bd_(\w+)/.exec(c) || [])[1]; if (!id && c === 'et') return;
     const l = id ? [...z.querySelectorAll(`[data-badge="${id}"]`)] : []; z.classList.toggle('annonce', l.length > 0); for (const x of z.querySelectorAll('.la')) x.classList.remove('la'); for (const x of l) x.classList.add('la');
-    if (l[0] && libre) l[0].scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (l[0] && libre) l[0].scrollIntoView({ block: 'nearest', behavior: document.documentElement.classList.contains('calme') ? 'auto' : 'smooth' });
   };
 }
 

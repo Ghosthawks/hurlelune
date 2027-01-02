@@ -1,17 +1,16 @@
 # Crédits
 
-## Silhouettes des personnages
+## Gravures
 
-Icônes de [game-icons.net](https://game-icons.net), licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.fr). Elles sont recadrées, recolorées et posées sur un disque ; celle des Sœurs combine deux fois la même icône.
+Les 58 personnages, leurs cartes, leurs images de mort, la lune, le village et le loup ont été dessinés pour Hurlelune, par des programmes écrits pour le jeu. La tête du loup a été modelée avec [Blender](https://www.blender.org), puis gravée trait par trait.
 
-- Lorc : angel-wings, backstab, beard, beer-stein, black-hand-shield, burning-tree, candle-holder, candle-light, crossed-swords, crystal-ball, cupidon-arrow, cursed-star, domino-mask, duality-mask, flying-flag, footprint, gavel, ghost, hood, laurel-crown, linked-rings, magnifying-glass, paw-print, prayer, puppet, raven, ringing-bell, semi-closed-eye, sharp-lips, third-eye, trophy, visored-helm, werewolf, wolf-head, wolf-howl
-- Delapouite : ample-dress, bear-head, biceps, bread, castle, church, farmer, flute, health-potion, heart-wings, holy-water, imperial-crown, injustice, invisible, jester-hat, neck-bite, old-lantern, podium, raccoon-head, razor, river, robber, scroll-quill, sherlock-holmes, sitting-dog, spy, three-friends, throne-king, trumpet-flag
-- Skoll : bullseye, evil-eyes, goat, hearts, musket
-- DarkZaitzev : apothecary, hooded-assassin
-- Caro Asercion : fox
-- Badges (contributeurs) : spade
-- Willdabeast : white-book
-- Cathelineau : witch-face
+## Silhouettes des badges et de la meute
+
+Icônes de [game-icons.net](https://game-icons.net), licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.fr), recadrées et recolorées.
+
+- Lorc : domino-mask, flying-flag, ghost, linked-rings, magnifying-glass, paw-print, third-eye, trophy, wolf-howl
+- Delapouite : health-potion, heart-wings, imperial-crown, injustice, invisible, podium, spy
+- Skoll : bullseye, musket
 
 ## Voix
 
@@ -19,8 +18,10 @@ Voix de synthèse française produite avec [Supertonic 3](https://github.com/sup
 
 ## Polices
 
-- [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch), Omnibus-Type, licence SIL OFL 1.1
-- [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), Huerta Tipográfica, licence SIL OFL 1.1
+Licence SIL OFL 1.1, texte complet dans `polices/LICENCE-OFL.txt`. Les deux polices ont été adaptées pour le jeu, et renommées comme la licence le demande.
+
+- Hurlefell, d'après l'[IM Fell Double Pica](https://fonts.google.com/specimen/IM+Fell+Double+Pica) d'Igino Marini
+- Hurlekorn, d'après le [Vollkorn](https://github.com/FAlthausen/Vollkorn-Typeface) de Friedrich Althausen
 
 ## Bruitages et ambiances : de vrais enregistrements
 
@@ -54,6 +55,6 @@ Licences : [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr), [CC
 
 ## Le reste
 
-Textes, contes et décors ont été créés pour Hurlelune.
+Textes et contes ont été créés pour Hurlelune.
 
 Le jeu s'inspire du jeu traditionnel du loup-garou, lui-même issu de Mafia (Dimitry Davidoff, 1986). Hurlelune est indépendant et n'est lié à aucun éditeur.

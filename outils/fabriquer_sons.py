@@ -88,12 +88,6 @@ def hurlement2():   # deux loups se répondent
 @fx
 def chouette(): return vallee(fondu(egal(bande(antum('owl_hoot'), 200)), .01, .2), 1.4, .3)[:int(2.4 * SR)]   # le signal des téléphones qui ne vibrent pas
 @fx
-def roue():   # une roue de loterie qui ralentit : chaque clic tombe quand une case passe sous la flèche
-    c = fondu(coupe(vcsl('Idiophones/Struck Idiophones/Woodblock/' + sorted(f for f in os.listdir(f'{S}/vcsl/Idiophones/Struck Idiophones/Woodblock') if f.endswith('.wav'))[0]), 0, .09), .0005, .05); c = egal(c, -18); y = np.zeros(int(4.5 * SR)); u = np.linspace(0, 1, 4001)
-    x = 3 * (1 - u) ** 2 * u * .13 + 3 * (1 - u) * u ** 2 * .12 + u ** 3; v = 3 * (1 - u) ** 2 * u * .68 + 3 * (1 - u) * u ** 2 + u ** 3
-    for k in range(1, 46): poser(y, hauteur(c, rng.choice([0, 0, 1])), .02 + 4.1 * np.interp(k / 46, v, x), .75 + .25 * rng.random())
-    return y
-@fx
 def cloche():   # un seul coup, au clocher
     return [fondu(coupe(esc('5-219044-A'), 1.53, 5.0), .004, 1.4), fondu(hauteur(coupe(esc('2-59565-A'), .96, 2.75), -3), .004, .9)]
 @fx

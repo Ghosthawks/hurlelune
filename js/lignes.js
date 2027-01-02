@@ -1,6 +1,6 @@
 // Tout ce que dit le narrateur. Chaque entrée est une phrase, ou une liste de variantes.
 // Les fichiers audio sont fabriqués à partir de ce texte (voir outils/).
-import { THEMES } from './defis.js';
+import { THEMES, DEFIS } from './defis.js';
 import { ROLES, ORDRE, NOMS_DE_NUIT, nomRole } from './roles.js';
 import { CONTES, idConte } from './contes.js';
 
@@ -494,6 +494,64 @@ Object.assign(L, {
 const sansTelephone = t => t.replace(/ repose(?:nt)? le téléphone, et /, ' ').replace(/Pren(?:ds|ez) le téléphone(?:, et |\. )(.)/, (_, c) => c.toUpperCase());
 for (const k of Object.keys(L)) if (/_(on1|off)$/.test(k) && !k.startsWith('mj_') && !L['mj_' + k]) { const v = [].concat(L[k]), n = [...new Set(v.map(sansTelephone))]; if (n.some(t => !v.includes(t))) L['mj_' + k] = n.length > 1 ? n : n[0]; }
 
+// ---------- Le narrateur bref ----------
+// Il explique chaque chose une seule fois, comme un tuto. Ensuite, il va droit au but, avec ces phrases courtes.
+Object.assign(L, {
+  appele1: "Gardez votre téléphone en main. J'appelle les rôles, l'un après l'autre. Quand j'appelle le vôtre, votre téléphone vibre deux fois. Ouvrez les yeux, jouez sur votre écran, puis rendormez-vous.",
+  b_cartes: "Je distribue les cartes.",
+  b_centre: "Posez le téléphone au centre de la table.",
+  b_nuit1: "La nuit tombe sur Hurlelune. Fermez tous les yeux.",
+  b_nuit: ["La nuit tombe. Fermez les yeux.", "Le village s'endort. Fermez les yeux.", "La lune se lève. Fermez les yeux."],
+  b_tour2: "Encore un tour, plus court.",
+  b_tour_fin: "Reposez le téléphone, et fermez les yeux.",
+  b_encore: "Votre téléphone va vibrer encore une fois.",
+  b_loup_on: "Les loups ouvrent les yeux, et se concertent.",
+  b_loup_off: "Les loups se rendorment.",
+  b_amour_on: "Les amoureux ouvrent les yeux, et se reconnaissent.",
+  b_charme_on: "Ceux que la flûte vient de charmer ouvrent les yeux.",
+  b_charme_off: "Les charmés se rendorment.",
+  b_courrier_on: "Regardez tous votre téléphone, sans un mot.",
+  b_courrier_off: "Refermez les yeux.",
+  b_aube: ["Le jour se lève. Ouvrez les yeux.", "Le village se réveille. Ouvrez les yeux.", "C'est le matin. Ouvrez les yeux."],
+  b_mort1: "Cette nuit a emporté...",
+  b_hesite: "Les loups ont rôdé devant chez...",
+  b_traces: "Il y a des traces de pattes devant chez...",
+  b_chiens: "Les chiens ont aboyé du côté de chez...",
+  b_capitaine: "C'est le moment d'élire votre capitaine.",
+  b_capitaine_est: "Le capitaine du village, c'est...",
+  b_capitaine_suite: "Le capitaine choisit son successeur.",
+  b_debat: "Le débat est ouvert.",
+  b_vote: "C'est l'heure du vote. À trois, pointez votre suspect du doigt.",
+  b_scrutin: "C'est l'heure du vote.",
+  b_verdict: "Voici le verdict.",
+  b_condamne: "Le village condamne...",
+  b_tir: "Le Chasseur tire une dernière fois.",
+  b_fin_village: "Victoire du village !",
+  b_fin_loups: "Victoire des loups-garous !",
+  b_fin_amoureux: "Victoire des amoureux !",
+  b_fin_solitaire: "Victoire du Loup solitaire !",
+  b_fin_flute: "Victoire du Joueur de flûte !",
+  b_fin_assassin: "Victoire de l'Assassin !",
+  b_fin_sectaire: "Le Sectaire l'emporte !",
+  b_fin_ange: "Victoire de l'Ange !",
+  b_regles2a: "La nuit, tout le monde ferme les yeux, et garde son téléphone en main. J'appelle les rôles un par un. Quand j'appelle le tien, ton téléphone vibre deux fois. Ouvre les yeux, et fais ton choix sur ton écran.",
+  b_regles3a: "Les loups ouvrent les yeux ensemble. Ils se regardent, se mettent d'accord par gestes, et touchent tous le même nom. Au matin, j'annonce qui est mort.",
+});
+const APPELES = [...new Set(Object.keys(L).filter(k => /^[a-z]+_on1?$/.test(k)).map(k => k.split('_')[0]))].filter(r => ROLES[r] && !['loup', 'soeur', 'frere', 'petite'].includes(r));
+for (const r of APPELES) { const n = nomRole(r).replace(/’/g, "'"); L[`b_${r}_on`] = `${n} ouvre les yeux.`; L[`b_${r}_off`] = `${n} se rendort.`; }
+for (const [k, d] of Object.entries(DEFIS)) L['b_defi_' + k] = d.titre.replace(/’/g, "'") + (/[?!]$/.test(d.titre) ? '' : '.');
+
+// La phrase longue, sa version courte (ou rien), et le sujet : une fois le sujet expliqué, seule la version courte est dite.
+export const ABREGE = {}; const bref = (l, court, sujet) => { for (const k of [].concat(l)) ABREGE[k] = { court, sujet: sujet || k }; };
+bref(['cartes', 'cartes_tour', 'cartes_c'], 'b_cartes', 'cartes'); bref('cartes_fin', 'b_centre'); bref(['cartes_fin_c', 'noms_de_nuit'], null);
+bref('nuit1', 'b_nuit1'); bref('nuit', 'b_nuit'); bref(['tour1', 'tour', 'passe1'], null, 'tour1'); bref('tour2', 'b_tour2'); bref('tour_fin', 'b_tour_fin'); bref(['chacun1', 'chacun', 'chacun_tour1', 'chacun_tour'], null, 'chacun1'); bref('chacun2', 'b_encore'); bref('chacun_fin', null); bref('appele1', null);
+for (const r of [...APPELES, 'loup']) { bref([r + '_on1', r + '_on'], `b_${r}_on`, r + '_on1'); bref(r + '_off', `b_${r}_off`, 'repose'); } bref('boulanger_off', 'b_boulanger_off'); bref('petite_on', null); bref('amour', 'b_amour_on');
+bref('aube', 'b_aube'); bref('mort1', 'b_mort1'); bref('carte', null, 'mort1'); bref('indice_hesite', 'b_hesite'); bref('indice_traces', 'b_traces'); bref('indice_chiens', 'b_chiens'); for (const k of ['hesite', 'traces', 'chiens']) bref(`indice_${k}2`, null, `indice_${k}`);
+bref(['defi', 'defi_encore'], null, 'defi'); for (const k of Object.keys(DEFIS)) bref('defi_' + k, 'b_defi_' + k); bref('ia_debut', null);
+bref(['capitaine_vote', 'capitaine_vote_c'], 'b_capitaine', 'capitaine'); bref('capitaine_est', 'b_capitaine_est'); bref(['capitaine_mort', 'capitaine_cede'], 'b_capitaine_suite', 'succession');
+bref('debat', 'b_debat'); bref(['vous_avez', 't60x1', 't60x2', 't60x3', 't60x5', 't60x7', 't60x10', 'debat_libre', 'moitie', 'r60', 'r10'], null, 'debat'); bref('vote', 'b_vote'); bref(['scrutin', 'scrutin_secret'], 'b_scrutin', 'scrutin'); bref('vote_res', null); bref('secret_fin', 'b_verdict'); bref('condamne', 'b_condamne'); bref('tir_c', 'b_tir');
+for (const k of ['village', 'loups', 'amoureux', 'solitaire', 'flute', 'assassin', 'sectaire', 'ange']) bref('fin_' + k, 'b_fin_' + k); bref('merci', null);
+
 // Noms des rôles, annoncés quand une carte est retournée, et textes du guide.
 for (const id of ORDRE) {
   L['r_' + id] = nomRole(id) + '.';
@@ -509,6 +567,7 @@ export const LIGNES = L;
 export const REGLES = {
   tour: ['regles1', 'regles2t', 'regles2e', 'regles3t', 'regles_i', 'regles4', 'regles5', 'regles6'],
   chacun: ['regles1', 'regles2c', 'regles2f', 'regles3c', 'regles_i', 'regles4c', 'regles5', 'regles6'],
+  appele: ['regles1', 'b_regles2a', 'b_regles3a', 'regles_i', 'regles4c', 'regles5', 'regles6'],
   mj: ['regles1', 'regles2m', 'regles2n', 'regles3', 'regles_i', 'regles4', 'regles5', 'regles6'],
   appels: ['regles1', 'regles2', 'regles3', 'regles_i', 'regles4', 'regles5', 'regles6'],
 };

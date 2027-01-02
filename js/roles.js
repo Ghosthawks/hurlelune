@@ -7,298 +7,298 @@
 export const MIN = 4, MAX = 20;   // joueurs autour de la table
 export const ROLES = {
   villageois: {
-    nom: 'Villageois', art: 'le', camp: 'village', poids: 1, max: 24, icone: 'farmer', fam: 'liens',
+    nom: 'Villageois', art: 'le', camp: 'village', poids: 1, max: 24, fam: 'liens',
     court: 'Pas de pouvoir, mais une voix.',
     texte: "Tu n'as aucun pouvoir, sauf ta voix. Observe, débats, et vote pour démasquer les loups.",
   },
   voyante: {
-    nom: 'Voyante', art: 'la', camp: 'village', pv: 1, poids: 7, max: 1, icone: 'crystal-ball', fam: 'savoir',
+    nom: 'Voyante', art: 'la', camp: 'village', pv: 1, poids: 7, max: 1, fam: 'savoir',
     court: 'Voit une carte chaque nuit.',
     texte: "Chaque nuit, tu regardes en secret la carte d'un joueur. Guide le village sans te faire repérer.",
   },
   sorciere: {
-    nom: 'Sorcière', art: 'la', camp: 'village', pv: 1, poids: 4, max: 1, icone: 'witch-face', fam: 'protection',
+    nom: 'Sorcière', art: 'la', camp: 'village', pv: 1, poids: 4, max: 1, fam: 'protection',
     court: 'Une potion pour sauver, une pour tuer.',
     texte: "Tu as deux potions, à utiliser une seule fois chacune. L'une sauve la victime des loups, l'autre élimine un joueur. Tu joues après les loups, et tu ne peux prendre qu'une potion par nuit.",
   },
   chasseur: {
-    nom: 'Chasseur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'musket', fam: 'riposte',
+    nom: 'Chasseur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'riposte',
     court: 'Emporte quelqu’un en mourant.',
     texte: "La nuit, tu n'as rien à faire. Mais le jour où tu meurs, dévoré ou condamné, tu tires aussitôt une dernière balle. Tu choisis un joueur, et il meurt avec toi.",
   },
   cupidon: {
-    nom: 'Cupidon', art: '', camp: 'village', poids: -2, max: 1, icone: 'cupidon-arrow', fam: 'liens',
+    nom: 'Cupidon', art: '', camp: 'village', poids: -2, max: 1, fam: 'liens',
     court: 'Unit deux amoureux la première nuit.',
     texte: "La première nuit, tu unis deux joueurs. Si l'un meurt, l'autre meurt de chagrin. S'ils sont de camps opposés, ils gagnent en restant les deux derniers vivants.",
   },
   petite: {
-    nom: 'Petite Fille', art: 'la', camp: 'village', pv: 1, poids: 2, max: 1, icone: 'semi-closed-eye', fam: 'savoir',
+    nom: 'Petite Fille', art: 'la', camp: 'village', pv: 1, poids: 2, max: 1, fam: 'savoir',
     court: 'Espionne les loups, à ses risques.',
     texte: "Chaque nuit, tu peux espionner les loups. Tu aperçois trois joueurs, dont au moins un loup. Mais une fois sur quatre, les loups te voient aussi.",
     appels: "Pendant le tour des loups, tu peux entrouvrir les yeux pour les espionner. Ne te fais pas prendre.",
   },
   protecteur: {
-    nom: 'Protecteur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'black-hand-shield', fam: 'protection',
+    nom: 'Protecteur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'protection',
     court: 'Protège un joueur chaque nuit.',
     texte: "Chaque nuit, tu protèges un joueur contre les loups et contre l'Assassin, toi compris. Tu ne peux pas protéger le même joueur deux nuits de suite.",
   },
   ancien: {
-    nom: 'Ancien', art: "l'", camp: 'village', pv: 1, poids: 1, max: 1, icone: 'beard', fam: 'protection',
+    nom: 'Ancien', art: "l'", camp: 'village', pv: 1, poids: 1, max: 1, fam: 'protection',
     court: 'Survit à la première attaque.',
     texte: "Tu survis à la première attaque des loups. Mais si ce sont des villageois qui te tuent, tout le village perd ses pouvoirs.",
   },
   idiot: {
-    nom: 'Idiot du village', art: "l'", camp: 'village', pv: 1, poids: 2, max: 1, icone: 'jester-hat', fam: 'vote',
+    nom: 'Idiot du village', art: "l'", camp: 'village', pv: 1, poids: 2, max: 1, fam: 'vote',
     court: 'Le village lui pardonne une fois.',
     texte: "Si le village vote contre toi, il découvre ta carte et te laisse en vie. Mais tu perds ton droit de vote.",
   },
   bouc: {
-    nom: 'Bouc émissaire', art: 'le', camp: 'village', pv: 1, poids: 0, max: 1, icone: 'goat', fam: 'vote',
+    nom: 'Bouc émissaire', art: 'le', camp: 'village', pv: 1, poids: 0, max: 1, fam: 'vote',
     court: 'Meurt en cas d’égalité.',
     texte: "Quand le vote finit sur une égalité, c'est toi qui meurs. Tu choisis alors qui aura le droit de voter le lendemain.",
   },
   renard: {
-    nom: 'Renard', art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, icone: 'fox', fam: 'savoir',
+    nom: 'Renard', art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, fam: 'savoir',
     court: 'Flaire trois voisins.',
     texte: "La nuit, tu flaires trois joueurs voisins. S'il y a un loup parmi eux, tu gardes ton flair. Sinon tu le perds, mais tu sais qu'aucun des trois n'est un loup.",
   },
   corbeau: {
-    nom: 'Corbeau', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'raven', fam: 'vote',
+    nom: 'Corbeau', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'vote',
     court: 'Ajoute deux voix contre un suspect.',
     texte: "Chaque nuit, tu peux accuser un joueur. Le lendemain, il commence le vote avec deux voix contre lui.",
   },
   ours: {
-    nom: "Montreur d'ours", art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, icone: 'bear-head', fam: 'savoir',
+    nom: "Montreur d'ours", art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, fam: 'savoir',
     court: 'Son ours grogne près d’un loup.',
     texte: "Chaque matin, si un loup est assis juste à côté de toi, ton ours grogne, et tout le village l'entend.",
   },
   chevalier: {
-    nom: 'Chevalier', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'visored-helm', fam: 'riposte',
+    nom: 'Chevalier', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'riposte',
     court: 'Son épée rouillée blesse un loup.',
     texte: "Si les loups te dévorent, ton épée rouillée blesse le premier loup assis à ta gauche. Il mourra la nuit suivante.",
   },
   enfant: {
-    nom: 'Enfant sauvage', art: "l'", camp: 'village', poids: -1, max: 1, icone: 'footprint', fam: 'metamorphose',
+    nom: 'Enfant sauvage', art: "l'", camp: 'village', poids: -1, max: 1, fam: 'metamorphose',
     court: 'Devient loup si son modèle meurt.',
     texte: "La première nuit, tu choisis un modèle. Tant qu'il vit, tu es avec le village. S'il meurt, tu rejoins les loups.",
   },
   soeur: {
-    nom: 'Sœur', art: 'la', pluriel: 'Sœurs', camp: 'village', poids: 2, max: 2, pas: 2, icone: 'soeurs', fam: 'liens',
+    nom: 'Sœur', art: 'la', pluriel: 'Sœurs', camp: 'village', poids: 2, max: 2, pas: 2, fam: 'liens',
     court: 'Deux alliées qui se connaissent.',
     texte: "Vous êtes deux. La première nuit, tu découvres ta sœur. Vous pouvez vous faire confiance.",
   },
   frere: {
-    nom: 'Frère', art: 'le', pluriel: 'Frères', camp: 'village', poids: 2, max: 3, pas: 3, icone: 'three-friends', fam: 'liens',
+    nom: 'Frère', art: 'le', pluriel: 'Frères', camp: 'village', poids: 2, max: 3, pas: 3, fam: 'liens',
     court: 'Trois alliés qui se connaissent.',
     texte: "Vous êtes trois. La première nuit, tu découvres tes frères. Vous pouvez vous faire confiance.",
   },
   voleur: {
-    nom: 'Voleur', art: 'le', camp: 'village', poids: 0, max: 1, icone: 'robber', fam: 'metamorphose',
+    nom: 'Voleur', art: 'le', camp: 'village', poids: 0, max: 1, fam: 'metamorphose',
     court: 'Peut échanger sa carte au début.',
     texte: "Tu découvres deux cartes oubliées. Avant que tout commence, tu peux échanger la tienne contre l'une d'elles.",
   },
   servante: {
-    nom: 'Servante', art: 'la', camp: 'village', pv: 1, poids: 2, max: 1, icone: 'candle-holder', fam: 'metamorphose',
+    nom: 'Servante', art: 'la', camp: 'village', pv: 1, poids: 2, max: 1, fam: 'metamorphose',
     court: 'Prend la carte d’un condamné.',
     texte: "Quand le village élimine quelqu'un, tu peux te lever avant que sa carte soit retournée, et échanger ta carte contre la sienne. Sauf si tu es amoureuse.",
   },
   veilleur: {
-    nom: 'Veilleur', art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, icone: 'old-lantern', fam: 'savoir', exclu: 1,
+    nom: 'Veilleur', art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, fam: 'savoir', exclu: 1,
     court: 'Sait qui agit la nuit.',
     texte: "Chaque nuit, tu surveilles une maison, et tu apprends si ce joueur agit la nuit, ou s'il dort.",
   },
   aubergiste: {
-    nom: 'Aubergiste', art: "l'", camp: 'village', pv: 1, poids: 2, max: 1, icone: 'beer-stein', fam: 'protection', exclu: 1,
+    nom: 'Aubergiste', art: "l'", camp: 'village', pv: 1, poids: 2, max: 1, fam: 'protection', exclu: 1,
     court: 'Barricade le village une nuit.',
     texte: "Une seule fois, tu peux barricader le village. Cette nuit-là, ni les loups, ni l'Assassin, ni le poison ne peuvent tuer.",
   },
   sonneur: {
-    nom: 'Sonneur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'ringing-bell', fam: 'vote', exclu: 1,
+    nom: 'Sonneur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'vote', exclu: 1,
     court: 'Fait voter le village deux fois.',
     texte: "Une seule fois, tu peux sonner le tocsin pendant la nuit. Le lendemain, le village vote deux fois.",
   },
 
   innocent: {
-    nom: 'Innocent', art: "l'", camp: 'village', poids: 2, max: 1, icone: 'prayer', fam: 'liens',
+    nom: 'Innocent', art: "l'", camp: 'village', poids: 2, max: 1, fam: 'liens',
     court: 'Tout le village sait qu’il est villageois.',
     texte: "Tout le village sait que tu es un simple villageois. Le narrateur le dit avant la première nuit. Ta parole pèse lourd.",
   },
   detective: {
-    nom: 'Détective', art: 'le', camp: 'village', pv: 1, poids: 5, max: 1, icone: 'sherlock-holmes', fam: 'savoir',
+    nom: 'Détective', art: 'le', camp: 'village', pv: 1, poids: 5, max: 1, fam: 'savoir',
     court: 'Compare deux joueurs chaque nuit.',
     texte: "Chaque nuit, tu choisis deux joueurs, et tu apprends s'ils sont dans le même camp.",
   },
   medium: {
-    nom: 'Médium', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'candle-light', fam: 'savoir',
+    nom: 'Médium', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'savoir',
     court: 'Pose des questions aux morts.',
     texte: "Dès qu'il y a un mort, tu peux poser une question aux esprits chaque nuit. Le narrateur donne leur réponse au matin, devant tout le monde.",
   },
   confesseur: {
-    nom: 'Confesseur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'church', fam: 'savoir',
+    nom: 'Confesseur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'savoir',
     court: 'Connaît le vrai camp d’un joueur, une fois.',
     texte: "Une seule fois, la nuit, tu confesses un joueur. Tu découvres son vrai camp, même s'il en a changé.",
   },
   fouine: {
-    nom: 'Fouine', art: 'la', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'raccoon-head', fam: 'savoir',
+    nom: 'Fouine', art: 'la', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'savoir',
     court: 'Regarde autant de cartes qu’elle ose.',
     texte: "Une seule nuit, tu peux regarder autant de cartes que tu veux. Mais si tu tombes sur un loup, tu meurs à l'aube.",
   },
   boulanger: {
-    nom: 'Boulanger', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, icone: 'bread', fam: 'savoir',
+    nom: 'Boulanger', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, fam: 'savoir',
     court: 'Croise ceux qui bougent la nuit.',
     texte: "Chaque nuit, en allumant ton four, tu croises un joueur qui agit la nuit. Un ami, ou un loup ? À toi de le découvrir.",
     appels: "Chaque nuit, juste après le tour des loups, tu ouvres les yeux un instant. À toi de repérer ceux qui viennent de bouger.",
   },
   chaperon: {
-    nom: 'Chaperon rouge', art: 'le', camp: 'village', pv: 1, poids: 1, max: 1, icone: 'hood', fam: 'protection',
+    nom: 'Chaperon rouge', art: 'le', camp: 'village', pv: 1, poids: 1, max: 1, fam: 'protection',
     court: 'Intouchable tant que le Chasseur vit.',
     texte: "Tant que le Chasseur est en vie, les loups ne peuvent pas te dévorer.",
   },
   marionnettiste: {
-    nom: 'Marionnettiste', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, icone: 'puppet', fam: 'protection',
+    nom: 'Marionnettiste', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, fam: 'protection',
     court: 'Sa marionnette meurt à sa place.',
     texte: "La première fois que les loups t'attaquent, ta marionnette meurt à ta place. Mais tout le village l'apprend, et tu ne parles plus que par gestes.",
   },
   rebouteux: {
-    nom: 'Rebouteux', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, icone: 'apothecary', fam: 'protection',
+    nom: 'Rebouteux', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, fam: 'protection',
     court: 'Rend un pouvoir usé.',
     texte: "Une seule fois, tu peux rendre à un joueur le pouvoir qu'il a déjà utilisé. Tu ne sais pas s'il en avait un.",
   },
   chatelain: {
-    nom: 'Châtelain', art: 'le', camp: 'village', pv: 1, poids: 1, max: 1, icone: 'castle', fam: 'vote',
+    nom: 'Châtelain', art: 'le', camp: 'village', pv: 1, poids: 1, max: 1, fam: 'vote',
     court: 'Gracie un condamné, une fois.',
     texte: "Une seule fois, quand le village condamne quelqu'un, tu peux te lever et le gracier. Même si c'est toi.",
   },
   juge: {
-    nom: 'Juge', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'gavel', fam: 'vote',
+    nom: 'Juge', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'vote',
     court: 'Exige un second vote par surprise.',
     texte: "Une seule fois, tu peux exiger en secret un second vote. Le village ne l'apprend qu'après la première condamnation.",
   },
   institutrice: {
-    nom: 'Institutrice', art: "l'", camp: 'village', pv: 1, poids: 2, max: 1, icone: 'white-book', fam: 'vote',
+    nom: 'Institutrice', art: "l'", camp: 'village', pv: 1, poids: 2, max: 1, fam: 'vote',
     court: 'Prive deux joueurs de vote.',
     texte: "Chaque nuit, tu peux punir jusqu'à deux joueurs. Le lendemain, ils n'ont pas le droit de voter. Tu ne peux pas punir les mêmes deux jours de suite.",
   },
   dictateur: {
-    nom: 'Dictateur', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, icone: 'throne-king', fam: 'vote',
+    nom: 'Dictateur', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, fam: 'vote',
     court: 'Prend le pouvoir une journée.',
     texte: "Une seule fois, tu prends le pouvoir. Le lendemain, toi seul choisis le condamné. Si c'est un loup, tu deviens capitaine. Sinon, tu meurs aussi.",
   },
   garde: {
-    nom: 'Garde champêtre', art: 'le', camp: 'village', pv: 1, poids: 1, max: 1, icone: 'trumpet-flag', fam: 'vote',
+    nom: 'Garde champêtre', art: 'le', camp: 'village', pv: 1, poids: 1, max: 1, fam: 'vote',
     court: 'Décide de l’événement du lendemain.',
     texte: "Chaque nuit, tu découvres deux événements. Tu peux en choisir un, et le village le vivra le lendemain.",
   },
   colosse: {
-    nom: 'Colosse', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'biceps', fam: 'riposte',
+    nom: 'Colosse', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'riposte',
     court: 'Emporte un de ses attaquants.',
     texte: "Si les loups te dévorent, tu découvres leurs noms, et tu en emportes un avec toi.",
   },
   barbier: {
-    nom: 'Barbier', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'razor', fam: 'riposte',
+    nom: 'Barbier', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'riposte',
     court: 'Tue en plein jour, à ses risques.',
     texte: "Une seule fois, pendant un débat, tu peux te lever et éliminer un joueur. Si c'est un loup, tu survis. Sinon, tu meurs aussi.",
   },
   exorciste: {
-    nom: 'Exorciste', art: "l'", camp: 'village', pv: 1, poids: 3, max: 1, icone: 'holy-water', fam: 'riposte',
+    nom: 'Exorciste', art: "l'", camp: 'village', pv: 1, poids: 3, max: 1, fam: 'riposte',
     court: 'Jette l’eau bénite, une fois.',
     texte: "Une seule fois, la nuit, tu jettes l'eau bénite sur un joueur. Si c'est un loup, il meurt. Sinon, c'est toi qui meurs.",
   },
   pyromane: {
-    nom: 'Pyromane', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, icone: 'burning-tree', fam: 'riposte',
+    nom: 'Pyromane', art: 'le', camp: 'village', pv: 1, poids: 2, max: 1, fam: 'riposte',
     court: 'Incendie une maison, une fois.',
     texte: "Une seule fois, tu mets le feu à une maison. Si les loups y allaient, leur proie s'en sort, et le loup le plus proche brûle. Sinon, l'habitant de la maison ne vote pas le lendemain.",
   },
   fossoyeur: {
-    nom: 'Fossoyeur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, icone: 'spade', fam: 'riposte',
+    nom: 'Fossoyeur', art: 'le', camp: 'village', pv: 1, poids: 3, max: 1, fam: 'riposte',
     court: 'Laisse deux noms en mourant.',
     texte: "Quand tu meurs, le narrateur révèle deux noms gravés sur ta tombe. L'un des deux est un loup.",
   },
   comedien: {
-    nom: 'Comédien', art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, icone: 'duality-mask', fam: 'metamorphose',
+    nom: 'Comédien', art: 'le', camp: 'village', pv: 1, poids: 4, max: 1, fam: 'metamorphose',
     court: 'Emprunte trois pouvoirs.',
     texte: "Trois masques t'attendent. Chaque nuit, tu peux en porter un pour utiliser son pouvoir. Chaque masque ne sert qu'une fois.",
   },
   heritier: {
-    nom: 'Héritier', art: "l'", camp: 'village', poids: 0, max: 1, icone: 'scroll-quill', fam: 'metamorphose',
+    nom: 'Héritier', art: "l'", camp: 'village', poids: 0, max: 1, fam: 'metamorphose',
     court: 'Reçoit la carte de celui qu’il a choisi.',
     texte: "La première nuit, tu choisis un joueur. À sa mort, tu prends sa carte, son pouvoir et son camp.",
   },
   maudit: {
-    nom: 'Maudit', art: 'le', camp: 'village', poids: -3, max: 1, icone: 'cursed-star', fam: 'metamorphose',
+    nom: 'Maudit', art: 'le', camp: 'village', poids: -3, max: 1, fam: 'metamorphose',
     court: 'Devient loup s’il est attaqué.',
     texte: "Tu es villageois. Mais si les loups t'attaquent, tu ne meurs pas : tu deviens l'un des leurs.",
   },
 
   loup: {
-    nom: 'Loup-garou', art: 'le', pluriel: 'Loups-garous', camp: 'loups', loup: 1, poids: -6, max: 7, icone: 'werewolf',
+    nom: 'Loup-garou', art: 'le', pluriel: 'Loups-garous', camp: 'loups', loup: 1, poids: -6, max: 7,
     court: 'Dévore une proie chaque nuit.',
     texte: "Chaque nuit, tu choisis une proie avec la meute. Le jour, fais-toi passer pour un villageois.",
   },
   vorace: {
-    nom: 'Loup vorace', art: 'le', camp: 'loups', loup: 1, poids: -9, max: 1, icone: 'sharp-lips',
+    nom: 'Loup vorace', art: 'le', camp: 'loups', loup: 1, poids: -9, max: 1,
     court: 'Dévore une seconde proie.',
     texte: "Tu chasses avec la meute. Et tant qu'aucun loup n'est mort, tu dévores une seconde proie, pour toi seul.",
   },
   enrage: {
-    nom: 'Loup enragé', art: 'le', camp: 'loups', loup: 1, poids: -8, max: 1, icone: 'neck-bite',
+    nom: 'Loup enragé', art: 'le', camp: 'loups', loup: 1, poids: -8, max: 1,
     court: 'Sa morsure peut contaminer.',
     texte: "Tu chasses avec la meute. Une seule fois, ta morsure peut contaminer la victime : elle survit, et devient loup.",
   },
   chienloup: {
-    nom: 'Chien-loup', art: 'le', camp: 'loups', poids: -3, max: 1, icone: 'sitting-dog',
+    nom: 'Chien-loup', art: 'le', camp: 'loups', poids: -3, max: 1,
     court: 'Choisit son camp en secret.',
     texte: "Tu choisis ton camp en secret, une fois pour toutes : rester fidèle au village, ou rejoindre la meute.",
   },
 
   louveteau: {
-    nom: 'Louveteau', art: 'le', camp: 'loups', loup: 1, poids: -8, max: 1, icone: 'paw-print',
+    nom: 'Louveteau', art: 'le', camp: 'loups', loup: 1, poids: -8, max: 1,
     court: 'Sa mort rend la meute furieuse.',
     texte: "Tu chasses avec la meute. Si tu meurs, elle dévore deux proies la nuit suivante.",
   },
   devin: {
-    nom: 'Loup devin', art: 'le', camp: 'loups', loup: 1, poids: -8, max: 1, icone: 'evil-eyes',
+    nom: 'Loup devin', art: 'le', camp: 'loups', loup: 1, poids: -8, max: 1,
     court: 'Voit une carte chaque nuit.',
     texte: "Tu chasses avec la meute. Ensuite, chaque nuit, tu regardes en secret la carte d'un joueur.",
   },
   louve: {
-    nom: 'Louve', art: 'la', camp: 'loups', loup: 1, poids: -8, max: 1, icone: 'wolf-howl',
+    nom: 'Louve', art: 'la', camp: 'loups', loup: 1, poids: -8, max: 1,
     court: 'Éteint les pouvoirs du village une nuit.',
     texte: "Tu chasses avec la meute. Une seule fois, tu peux hurler. La nuit suivante, aucun pouvoir du village ne fonctionne.",
   },
   traitre: {
-    nom: 'Traître', art: 'le', camp: 'loups', poids: -5, max: 1, icone: 'backstab',
+    nom: 'Traître', art: 'le', camp: 'loups', poids: -5, max: 1,
     court: 'Villageois qui joue pour les loups.',
     texte: "Tu n'es pas un loup, mais tu gagnes avec eux. La première nuit, tu découvres leurs noms. Eux ne savent pas qui tu es, et peuvent te dévorer.",
   },
 
   solitaire: {
-    nom: 'Loup solitaire', art: 'le', camp: 'solo', loup: 1, poids: -5, max: 1, icone: 'wolf-head',
+    nom: 'Loup solitaire', art: 'le', camp: 'solo', loup: 1, poids: -5, max: 1,
     court: 'Chasse avec la meute, mais veut gagner seul.',
     texte: "Tu chasses avec la meute, mais tu veux être le dernier vivant. Une nuit sur deux, tu peux dévorer un autre loup.",
   },
   flute: {
-    nom: 'Joueur de flûte', art: 'le', camp: 'solo', poids: -4, max: 1, icone: 'flute',
+    nom: 'Joueur de flûte', art: 'le', camp: 'solo', poids: -4, max: 1,
     court: 'Gagne quand tout le monde est charmé.',
     texte: "Chaque nuit, tu charmes deux joueurs. Dès que tous les autres survivants sont charmés, tu gagnes seul.",
   },
   ange: {
-    nom: 'Ange', art: "l'", camp: 'solo', poids: -1, max: 1, icone: 'angel-wings',
+    nom: 'Ange', art: "l'", camp: 'solo', poids: -1, max: 1,
     court: 'Veut mourir le premier jour.',
     texte: "Tu veux quitter ce monde. Si tu es éliminé avant la deuxième nuit, tu gagnes seul. Sinon, tu deviens simple villageois.",
   },
   assassin: {
-    nom: 'Assassin', art: "l'", camp: 'solo', poids: -7, max: 1, icone: 'hooded-assassin',
+    nom: 'Assassin', art: "l'", camp: 'solo', poids: -7, max: 1,
     court: 'Tue seul, et veut rester le dernier.',
     texte: "Dès la deuxième nuit, tu élimines un joueur chaque nuit. Les loups ne peuvent pas te dévorer. Tu gagnes si tu es le dernier vivant.",
   },
   sectaire: {
-    nom: 'Sectaire', art: 'le', camp: 'solo', poids: -2, max: 1, icone: 'river',
+    nom: 'Sectaire', art: 'le', camp: 'solo', poids: -2, max: 1,
     court: 'Veut voir disparaître l’autre rive.',
     texte: "Une rivière coupe le village en deux. Si tous les joueurs de l'autre rive disparaissent et que tu es vivant, tu gagnes seul.",
   },
   mercenaire: {
-    nom: 'Mercenaire', art: 'le', camp: 'solo', poids: -1, max: 1, icone: 'crossed-swords',
+    nom: 'Mercenaire', art: 'le', camp: 'solo', poids: -1, max: 1,
     court: 'Doit faire condamner sa cible.',
     texte: "La première nuit, tu reçois une cible. Si le village la condamne tant que tu es en vie, tu gagnes, quelle que soit la fin. Sinon, tu gagnes avec le village.",
   },
@@ -324,7 +324,8 @@ export const nomRole = (id, maj = true) => {
 };
 
 // Deux rôles se jouent autrement quand le narrateur appelle les rôles un par un.
-export const texteDe = (id, nuit) => (nuit === 'appels' && ROLES[id].appels) || ROLES[id].texte;
+export const yeuxOuverts = o => o.nuit === 'appels' || (o.nuit === 'chacun' && o.eveil === 'appels');   // le narrateur appelle chaque rôle à voix haute
+export const texteDe = (id, o) => (yeuxOuverts(typeof o === 'string' ? { nuit: o } : o || {}) && ROLES[id].appels) || ROLES[id].texte;
 
 export const totalCartes = compo => Object.values(compo).reduce((a, b) => a + b, 0);
 export const cartesNecessaires = (compo, n) => n + (compo.voleur ? 2 : 0);

@@ -6,7 +6,7 @@ import { ROLES, NOMS_DE_NUIT, nomRole, texteDe, cartesNecessaires, totalCartes }
 import { CONTES, idConte } from './contes.js';
 import { FETES } from './fetes.js';
 
-export const VERSION_MOTEUR = 8;
+export const VERSION_MOTEUR = 9;
 
 export function hasard(graine) {
   let a = graine >>> 0;
@@ -20,12 +20,12 @@ export function hasard(graine) {
 const melanger = (t, r) => { for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [t[i], t[j]] = [t[j], t[i]]; } return t; };
 
 export const OPTIONS = {
-  nuit: 'tour',          // 'tour' : le téléphone passe de main en main dans le noir ; 'appels' : le narrateur réveille chaque rôle ; 'chacun' : chacun joue sur son propre téléphone
-  eveil: 'ensemble',     // chacun son téléphone : 'ensemble' : tout le monde joue en même temps ; 'tour' : l'un après l'autre
+  nuit: 'appels',        // 'tour' : le téléphone passe de main en main dans le noir ; 'appels' : le narrateur réveille chaque rôle ; 'chacun' : chacun joue sur son propre téléphone
+  eveil: 'appels',       // chacun son téléphone : 'appels' : le narrateur appelle chaque rôle, comme au vrai jeu ; 'ensemble' : tout le monde joue en même temps ; 'tour' : l'un après l'autre, dans un ordre tiré au sort
   mj: false,             // un maître du jeu mène la partie : il ne joue pas, il voit tout, et on lui montre ses choix
   temps: 10,             // secondes par joueur dans le tour, les mêmes pour tout le monde
   sorciere: 'voit',      // dans le tour : 'voit' : un second tour lui apprend qui est attaqué ; 'aveugle' : elle sauve sans savoir
-  contes: true,          // dans le tour, le narrateur raconte une histoire pendant que le téléphone passe
+  contes: false,         // dans le tour, le narrateur raconte une histoire pendant que le téléphone passe
   revele: 'role',        // 'role' | 'camp' | 'rien' : ce qu'on montre quand quelqu'un meurt
   capitaine: true,       // élection d'un capitaine le premier jour
   vote: 'main',          // 'main' | 'secret'
@@ -37,7 +37,7 @@ export const OPTIONS = {
   indices: 'premier',    // 'premier' : un indice flou au premier matin ; 'toujours' : chaque matin ; 'jamais'
   defis: true,           // un mini-jeu, tout le village ensemble, pour mériter l'indice
   rumeur: true,          // au matin, le narrateur annonce le nom le plus soupçonné pendant la nuit
-  consignes: 'courtes',  // 'courtes' : consignes détaillées la première fois seulement ; 'completes' : toujours
+  consignes: 'courtes',  // 'courtes' : le narrateur explique chaque chose une seule fois, pour toujours ; 'completes' : à chaque fois
 };
 
 export const EVENEMENTS = {
@@ -114,7 +114,7 @@ const MASQUES = ['voyante', 'protecteur', 'renard', 'corbeau', 'detective', 'con
 export function* partie(cfg) {
   const { noms, compo } = cfg, opts = { ...OPTIONS, ...cfg.opts };
   const { main, centre, surnoms } = distribuer(cfg);
-  const chacun = opts.nuit === 'chacun', ensemble = chacun && opts.eveil !== 'tour';
+  const chacun = opts.nuit === 'chacun', appele = chacun && opts.eveil === 'appels', ensemble = chacun && !appele && opts.eveil !== 'tour';
   const tour = opts.nuit === 'tour' || chacun;   // les secrets s'écrivent sur un écran, le narrateur ne nomme aucun rôle
   const alea = hasard((cfg.graine ^ 0x9E3779B9) >>> 0);
   const auSort = t => t[Math.floor(alea() * t.length)];
@@ -181,7 +181,7 @@ export function* partie(cfg) {
     }
     yield S('dodo', { role: r, dit: [r + '_off'] });
   }
-  const messageHeritage = h => ({ titre: nomRole(h.role), voit: h.role, txt: `Ton héritage. ${h.loup && !ROLES[h.role].loup ? 'Tu joues maintenant avec les loups. ' : ''}${texteDe(h.role, opts.nuit)}`, ...((h.etat.cible ?? h.etat.modele ?? h.etat.connus) != null ? { liste: h.etat.connus || [h.etat.cible ?? h.etat.modele] } : {}) });
+  const messageHeritage = h => ({ heritage: 1, titre: nomRole(h.role), voit: h.role, txt: `Ton héritage. ${h.loup && !ROLES[h.role].loup ? 'Tu joues maintenant avec les loups. ' : ''}${texteDe(h.role, opts)}`, ...((h.etat.cible ?? h.etat.modele ?? h.etat.connus) != null ? { liste: h.etat.connus || [h.etat.cible ?? h.etat.modele] } : {}) });
   const rien = (role, dit, txt) => S('info', { role, dit, titre: nomRole(role), txt });
   const cible = (role, dit, o) => S('cible', { role, dit, titre: nomRole(role), min: 1, max: 1, ...o });
   // Un pouvoir qui ne sert qu'une fois : « pas cette nuit » ou l'action.
@@ -536,7 +536,7 @@ export function* partie(cfg) {
       const q = Math.min(NU.affames ? 2 : 1, proies.length);
       const r = yield S('cible', {
         role: 'loup', auto: 1, dit, titre: meute.length > 1 ? 'La meute' : 'Le loup', de: ids(proies), min: q, max: q, ok: 'Dévorer', meute: ids(meute), moi: p.i, propositions: NU.voix.map(([w, l]) => [w, l.slice()]),
-        ...(chacun && meute.length > 1 ? { commun: 1, txt: q > 1 ? 'Mettez-vous d’accord en silence sur deux proies.' : 'Mettez-vous d’accord en silence : touchez tous le même nom.' } : { txt: q > 1 ? 'Deux proies cette nuit.' : 'Qui veux-tu dévorer ?' }),
+        ...(chacun && meute.length > 1 ? { commun: 1, txt: appele ? `Regardez-vous, puis touchez tous ${q > 1 ? 'les deux mêmes noms' : 'le même nom'}.` : q > 1 ? 'Mettez-vous d’accord en silence sur deux proies.' : 'Mettez-vous d’accord en silence : touchez tous le même nom.' } : { txt: q > 1 ? 'Deux proies cette nuit.' : 'Qui veux-tu dévorer ?' }),
       });
       NU.voix.push([p.i, r]); note(`${p.nom} propose de dévorer ${r.map(nom).join(' et ')}.`, p.i);
     },
@@ -555,7 +555,7 @@ export function* partie(cfg) {
     * enrage(p, dit, e) {
       if (e.pris) { yield rien('enrage', dit, 'Tu as déjà utilisé ta morsure.'); return; }
       if (NU.chiens) { yield rien('enrage', dit, 'Les chiens montent la garde.'); return; }
-      if (tour) {
+      if (tour && !appele) {
         const r = yield S('choix', { role: 'enrage', dit, titre: 'Le Loup enragé', txt: 'Contaminer la proie de cette nuit au lieu de la tuer ? Une seule morsure pour toute la partie.', choix: [{ v: 'non', l: 'La laisser mourir' }, { v: 'oui', l: 'La contaminer' }] });
         if (r === 'oui') { e.pris = 1; NU.morsure = p.i; }
         return;
@@ -570,7 +570,7 @@ export function* partie(cfg) {
       const mienne = (NU.voix.find(([w]) => w === p.i) || [0, []])[1], proies = V().filter(q => !q.loup && !NU.attaques.includes(q.i) && !mienne.includes(q.i));
       if (!proies.length) { yield rien('vorace', dit, 'Il ne reste aucune autre proie.'); return; }
       const r = yield cible('vorace', dit, { auto: 1, txt: 'Choisis une autre proie, pour toi seul.', de: ids(proies), ok: 'Dévorer' });
-      if (tour) NU.vorace = [r[0], ...mienne]; else NU.attaques.push(r[0]);
+      if (tour && !appele) NU.vorace = [r[0], ...mienne]; else NU.attaques.push(r[0]);
       note(`${p.nom}, le Loup vorace, attaque aussi ${nom(r[0])}.`, p.i);
     },
     * devin(p, dit) {
@@ -676,8 +676,9 @@ export function* partie(cfg) {
       chiens, lune, affames: !chiens && (lune || G.faim > 0),
     });
     if (!chiens) G.faim = 0;   // la vengeance du Louveteau attend le départ des chiens
-    if (tour) yield* nuitEnTour(); else yield* nuitParAppels();
+    if (appele) yield* nuitAppelee(); else if (tour) yield* nuitEnTour(); else yield* nuitParAppels();
     const bilan = yield* solder(chiens);
+    if (appele && (enJeu('enrage') || enJeu('maudit') || V().some(p => p.messages.some(m => m === MORDU)))) yield* courrier();
     G.moment = 'jour'; G.avantVote = true;
     return bilan;
   }
@@ -734,13 +735,13 @@ export function* partie(cfg) {
   }
   const calme = () => S('info', { calme: 1, titre: 'Rien de nouveau', txt: auSort(CALMES) });
   // Première nuit : ceux qui devaient choisir et n'ont pas eu le temps. Le hasard décide.
-  function oublis() {
+  function oublis(r) {
     {
       for (const p of V()) {
-        if (p.role === 'enfant' && p.etat.modele === null) { p.etat.modele = auSort(autres(p)).i; note(`${p.nom}, l'Enfant sauvage, prend ${nom(p.etat.modele)} pour modèle.`, p.i); prevenir(p, { role: 'enfant', titre: nom(p.etat.modele), txt: 'Le temps a manqué : le hasard a choisi ton modèle.' }); }
-        if (p.role === 'heritier' && p.etat.choix === null) { p.etat.choix = auSort(autres(p)).i; note(`${p.nom}, l'Héritier, choisit ${nom(p.etat.choix)}.`, p.i); prevenir(p, { role: 'heritier', titre: nom(p.etat.choix), txt: 'Le temps a manqué : le hasard a choisi pour toi. Tu hériteras de ce joueur.' }); }
+        if ((!r || r === 'enfant') && p.role === 'enfant' && p.etat.modele === null) { p.etat.modele = auSort(autres(p)).i; note(`${p.nom}, l'Enfant sauvage, prend ${nom(p.etat.modele)} pour modèle.`, p.i); prevenir(p, { role: 'enfant', titre: nom(p.etat.modele), txt: 'Le temps a manqué : le hasard a choisi ton modèle.' }); }
+        if ((!r || r === 'heritier') && p.role === 'heritier' && p.etat.choix === null) { p.etat.choix = auSort(autres(p)).i; note(`${p.nom}, l'Héritier, choisit ${nom(p.etat.choix)}.`, p.i); prevenir(p, { role: 'heritier', titre: nom(p.etat.choix), txt: 'Le temps a manqué : le hasard a choisi pour toi. Tu hériteras de ce joueur.' }); }
       }
-      if (tient('cupidon').length && !NU.couple) { const d = melanger(ids(V()), alea); unir(d[0], d[1]); }
+      if ((!r || r === 'cupidon') && tient('cupidon').length && !NU.couple) { const d = melanger(ids(V()), alea); unir(d[0], d[1]); }
     }
   }
 
@@ -781,7 +782,7 @@ export function* partie(cfg) {
     yield S('rendre', { main: p.i, secs: duree(passage), passage, vers: suivant ? suivant.i : null });
   }
   // Tout ce que p fait pendant son temps. « temps » arrête tout de suite.
-  function* passageDe(p, passage) {
+  function* passageDe(p, passage, faire) {
     let choisi = false, derniere = null;
     const relais = function* (g) {
       let s = g.next();
@@ -794,22 +795,24 @@ export function* partie(cfg) {
       return true;
     };
     const avant = p.etat, etat = JSON.stringify(p.etat), role = p.role; p.entame = false;
-    const fini = yield* relais([decouverte, premierPassage, secondPassage][passage](p));
+    const fini = yield* relais((faire || [decouverte, premierPassage, secondPassage][passage])(p));
     if (!fini && derniere === 'cible' && p.role === role && p.etat === avant && !p.entame) p.etat = JSON.parse(etat);   // pouvoir annoncé mais pas utilisé : il n'est pas perdu
-    if (fini && !choisi && passage === 1) { if (G.n > 1) yield* relais(agir.soupcon(p)); else if (derniere === null) yield* relais(agir.repos(p)); }
+    if (!faire && fini && !choisi && passage === 1) { if (G.n > 1) yield* relais(agir.soupcon(p)); else if (derniere === null) yield* relais(agir.repos(p)); }
   }
   // Chacun son téléphone : plusieurs joueurs jouent en même temps. Chaque réponse { j, id, r } fait avancer un seul joueur.
   // { temps: { joueur: noms déjà touchés } } arrête tout le monde.
   function* vague(joueurs, passage, o = {}) {
     const fils = new Map(), n = ++G.scene, avancer = (i, f, e) => { if (e.done) fils.delete(i); else fils.set(i, { ...f, s: { ...e.value, id: ++G.scene } }); };
-    for (const p of joueurs) { const g = passageDe(p, passage); avancer(p.i, { g }, g.next()); }
-    const conte = passage === 1 && recit.length ? Array.from({ length: Math.max(1, Math.round(duree(1) / 7)) }, () => recit[phrase++ % recit.length]) : null;
+    for (const p of joueurs) { const g = passageDe(p, passage, o.faire); avancer(p.i, { g }, g.next()); }
+    const appel = o.dit ? { dit: o.dit, role: o.role } : {};
+    if (!fils.size && o.dit) { yield S('vague', { vague: n, qui: ids(joueurs), scenes: {}, passage, secs: 4 + Math.floor(alea() * 5), vide: 1, ...appel }); return; }   // plus personne ne porte cette carte, et la table ne doit pas le savoir
+    const conte = !o.faire && passage === 1 && recit.length ? Array.from({ length: Math.max(1, Math.round(duree(1) / 7)) }, () => recit[phrase++ % recit.length]) : null;
     while (fils.size) {
       const scenes = {};
       for (const [i, f] of fils) {   // chaque loup voit en direct ce que les autres ont décidé
         scenes[i] = f.s.commun ? { ...f.s, propositions: NU.voix.map(([w, l]) => [w, l.slice()]) } : f.s;
       }
-      const x = yield S('vague', { vague: n, qui: ids(joueurs), scenes, passage, secs: o.libre ? null : duree(passage), conte });
+      const x = yield S('vague', { vague: n, qui: ids(joueurs), scenes, passage, secs: o.libre ? null : o.secs || duree(passage), conte, ...appel });
       if (x === 'temps' || x.temps) {
         for (const [i, f] of [...fils]) { const t = x.temps && x.temps[i]; let e = f.s.auto && t ? f.g.next(t) : f.g.next('temps'); if (!e.done) e = f.g.next('temps'); }
         return;
@@ -843,6 +846,65 @@ export function* partie(cfg) {
     }
     if (p.role === 'sorciere' && (p.etat.vie || p.etat.mort) && !G.honte && !G.hurle && opts.sorciere === 'voit') { yield* agir.potions(p, null, p.etat); vu++; }
     if (!vu) yield calme();
+  }
+
+  // Chacun son téléphone, comme au vrai jeu : le narrateur appelle chaque rôle à voix haute, et le téléphone de celui qui le porte vibre.
+  // Ceux qui jouent ensemble ouvrent les yeux, se voient et se concertent. Une carte morte que la table croit en vie est appelée dans le vide.
+  function* nuitAppelee() {
+    const premiere = G.n === 1;
+    yield S('voix', { nuitTombe: 1, dit: [premiere ? 'nuit1' : 'nuit', ...ditFete('nuit'), ...(premiere ? [{ p: 300 }, 'appele1'] : [])], titre: premiere ? 'Première nuit' : `Nuit ${G.n}`, txt: 'Fermez les yeux. Votre téléphone vibre quand votre rôle est appelé.' });
+    const appeler = function* (role, qui, faire, { on = [`b_${role}_on`], off = `b_${role}_off`, secs } = {}) {
+      yield* vague(qui, 1, { faire, role, secs, dit: on });
+      yield S('voix', { relais: 1, dort: 1, titre: 'Le village dort', txt: 'Fermez les yeux.', dit: [off] });
+    };
+    const role = function* (r, f, o) {   // les mêmes conditions que pour les appels autour d'un seul téléphone
+      if (!appelable(r)) return; const h = tient(r);
+      if (h.length ? G.epuise[r] && h.every(p => p.etat.pris) : publique(r) || G.epuise[r]) return;
+      yield* appeler(r, h, function* (p) {
+        yield* lireMessages(p);
+        if (G.hurle && ROLES[r].pv) { oublierHier(p); yield rien(r, null, 'La Louve a hurlé : ton pouvoir ne répond pas cette nuit.'); } else yield* (f || agir[r])(p, null, p.etat);
+      }, o);
+    };
+    if (G.deuil && compo.heritier) { const qui = V().filter(p => p.messages.some(m => m.heritage)); if (qui.length || !publique('heritier')) yield* appeler('heritier', qui, lireMessages); }
+    G.deuil = false;
+    yield* role('louve');
+    if (premiere) {
+      yield* role('heritier'); oublis('heritier');
+      yield* role('cupidon'); oublis('cupidon');
+      if (appelable('cupidon')) yield* appeler('amour', (NU.couple || []).map(i => J[i]), lireMessages, { off: 'amour_off', secs: 10 });
+      yield* role('enfant'); oublis('enfant');
+      for (const r of ['soeur', 'frere']) if (compo[r]) yield* appeler(r, tient(r), p => agir[r](p, null), { on: [r + '_on1'], off: r + '_off', secs: 8 });
+      for (const r of ['traitre', 'mercenaire']) yield* role(r);
+    }
+    for (const r of ['aubergiste', 'sonneur', 'juge', 'dictateur', 'garde', 'institutrice']) yield* role(r);
+    if (J.some(p => !p.vivant)) yield* role('medium');
+    for (const r of ['protecteur', 'comedien', 'pyromane', 'voyante', 'detective', 'confesseur', 'renard', 'fouine', 'rebouteux']) yield* role(r);
+
+    // La meute : les loups ouvrent les yeux ensemble, et s'entendent par gestes.
+    if (meutePossible()) {
+      const meute = V().filter(p => p.loup), on = ['b_loup_on'];
+      if (NU.affames && (NU.lune || opts.revele === 'role')) on.push({ p: 300 }, NU.lune ? 'loup_lune' : 'loup_faim');
+      if (enJeu('petite')) on.push({ p: 400 }, 'petite_on');
+      yield* appeler('loup', meute, function* (p) { yield* lireMessages(p); yield* agir.proie(p, null); }, { on, secs: meute.length > 1 ? Math.max(30, duree(1)) : 0 });
+      NU.egalite = desaccord();
+    }
+    arreterProies();
+    if (meutePossible() && enJeu('boulanger')) yield* appeler('boulanger', tient('boulanger'), function* () { yield S('info', { role: 'boulanger', titre: 'L’heure du pain', txt: 'Garde les yeux ouverts un instant, et regarde qui vient de bouger.' }); }, { off: 'boulanger_off', secs: 5 });
+    yield* role('enrage');
+    if (!G.loupMortPublic) yield* role('vorace');
+    yield* role('devin');
+    if (G.n % 2 === 0) yield* role('solitaire');
+    if (G.n > 1) yield* role('assassin');
+    yield* role('sorciere', function* (p, d, e) { if (e.vie || e.mort) yield* agir.potions(p, null, e); else yield rien('sorciere', null, 'Tu n’as plus de potion.'); });
+    for (const r of ['exorciste', 'corbeau', 'flute']) yield* role(r);
+    if (enJeu('flute')) yield* appeler('charme', (NU.charmes || []).map(i => J[i]), lireMessages, { secs: 8 });
+    yield* role('veilleur');
+    benir();
+  }
+  // Une morsure change de camp : tout le monde regarde son écran, et un seul y lit quelque chose.
+  function* courrier() {
+    yield* vague(V(), 2, { faire: function* (p) { if (!(yield* lireMessages(p))) yield calme(); }, dit: ['b_courrier_on'], secs: 8 });
+    yield S('voix', { relais: 1, dort: 1, titre: 'Fermez les yeux', txt: 'La nuit s’achève.', dit: ['b_courrier_off'] });
   }
 
   // Les appels : le narrateur réveille chaque rôle, et celui qui est appelé prend le téléphone au centre de la table.
@@ -1282,7 +1344,7 @@ export function* partie(cfg) {
     if (chacun) yield* vague(J, 0, { libre: 1 }); else for (const p of J) yield* enMain(p, 0, p.i, J[p.i + 1]);
     for (const p of J) if (p.role === 'voleur' && centre.length && centre.every(c => ROLES[c].loup)) { voler(p, 0); prevenir(p, { titre: nomRole(p.role), voit: p.role, txt: 'Le temps a manqué : le hasard a choisi ta nouvelle carte.' }); }
   } else for (const p of J) yield S('carte', { p: p.i, encore: false, dit: ['a_toi', N(p.i)], ...fiche(p) });
-  yield S('voix', { titre: 'Tout est prêt', txt: chacun ? 'Gardez votre téléphone en main.' : 'Posez le téléphone au centre de la table et montez le son.', dit: [...(surnomUtile ? ['noms_de_nuit'] : []), chacun ? 'cartes_fin_c' : 'cartes_fin'], pret: 1 });
+  yield S('voix', { titre: 'Tout est prêt', txt: chacun ? 'Gardez votre téléphone en main, et fermez les yeux.' : 'Posez le téléphone au centre de la table et montez le son.', dit: [...(surnomUtile ? ['noms_de_nuit'] : []), chacun ? 'cartes_fin_c' : 'cartes_fin'], pret: 1 });
   for (const p of J) if (p.role === 'innocent') { note(`Tout le village sait que ${p.nom} est innocent.`, p.i); yield S('voix', { titre: p.nom, voit: 'innocent', txt: 'Tout le village le sait : ce joueur est innocent.', dit: ['innocent', N(p.i)] }); }
   if (compo.sectaire) {
     const ordre = melanger(J.map(p => p.i), alea), gauche = ordre.slice(0, Math.floor(J.length / 2)).sort((a, b) => a - b);

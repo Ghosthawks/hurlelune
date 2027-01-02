@@ -1,7 +1,8 @@
 // Chacun son téléphone. L'hôte fait tourner la partie et la raconte ; les autres téléphones affichent ce qu'il leur envoie
 // (une « vue ») et lui répondent. Chaque vue ne contient que ce que son propriétaire a le droit de savoir.
 import { Canal, RELAIS, alea, nouveauCode } from './reseau.js';
-import { Jeu, SIGNES } from './jeu.js';
+import { Jeu, SIGNES, APPELS } from './jeu.js';
+import { LIGNES } from './lignes.js';
 import { VERSION_MOTEUR } from './moteur.js';
 import { MAX } from './roles.js';
 import { cleNom } from './son.js';
@@ -11,9 +12,12 @@ import { ombreLune } from './decor.js';
 import { aProposer, retenirSalle, oublierSalle } from './installer.js';
 import { prets } from './prenoms.js';
 import { animer } from './fetes.js';
+import { carte, prendreDavance } from './carte.js';
+import { nuitTombe } from './gravure.js';
+import { prechargerRoue } from './roue.js';
 import { ecrire, lire, ADRESSE } from './stockage.js';
 import { signaler, vibrer, finAlerte, PEUT_VIBRER, VIBRATIONS } from './alertes.js';
-import { $, $$, esc, ic, med, ciel, geler, avis, feuille, fermerFeuille, soigner, typo } from './outils.js';
+import { $, $$, esc, dormir, ic, med, ciel, geler, avis, feuille, fermerFeuille, soigner, typo } from './outils.js';
 
 const CONSIGNE = ['Aide le village à réussir.', 'Toi, fais tout rater, sans te faire voir.'];
 const POULS = 3000, ABSENT = 12000;
@@ -85,7 +89,7 @@ export class Salon {
 }
 
 // Ce que tout le monde peut voir d'une scène publique. Le reste ne quitte jamais le téléphone de l'hôte.
-const PUBLIC = ['k', 'nuit', 'moment', 'titre', 'txt', 'voit', 'p', 'role', 'camp', 'cause', 'urne', 'marques', 'votes', 'secs', 'reste', 'silence', 'nuitTombe', 'aube', 'relais', 'repos', 'pret', 'cartes', 'gagnant', 'vainqueurs', 'joueurs', 'journal', 'nuits', 'centre', 'rumeur', 'rappel', 'fete', 'ouvre'];
+const PUBLIC = ['k', 'nuit', 'moment', 'titre', 'txt', 'voit', 'p', 'role', 'camp', 'cause', 'urne', 'marques', 'votes', 'secs', 'reste', 'silence', 'nuitTombe', 'aube', 'relais', 'dort', 'repos', 'pret', 'cartes', 'gagnant', 'vainqueurs', 'joueurs', 'journal', 'nuits', 'centre', 'rumeur', 'rappel', 'fete', 'ouvre'];
 const extraire = (s, l) => Object.fromEntries(l.filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 
 // ---------- Écrans communs à l'hôte et aux joueurs ----------
@@ -96,11 +100,11 @@ class JeuPartage extends Jeu {
     const mort = this.moi >= 0 && !this.lien.table()[this.moi].vivant;
     if (!peut || (choix && !refaire)) {
       const txt = !peut ? (this.moi < 0 ? 'Le village vote.' : mort ? 'Les morts ne votent pas.' : 'Tu ne votes pas aujourd’hui.') : choix.length ? (s.election ? `Tu votes pour ${choix[0] === this.moi ? 'toi' : this.nom(choix[0])}.` : `Tu votes contre ${this.nom(choix[0])}.`) : 'Tu votes blanc.';
-      const tout = !peut && this.voitTout, p = this.page(tout ? `<h2 style="font-size:2.3rem">${esc(s.titre)}</h2><p class="doux" data-attente>${esc(attente)}</p><div data-tableau>${this.tableau()}</div>${this.mj ? '<div class="bas"><button class="b s" data-clore>Clore le vote</button></div>' : ''}` : `<div class="voit"><h2>${esc(s.titre)}</h2><p>${esc(txt)}</p><p class="doux" data-attente>${esc(attente)}</p></div>${peut ? '<div class="bas"><button class="b s" data-refaire>Changer mon vote</button></div>' : ''}`, tout ? 'acte' : '', { ...s, chrono: 1 });
+      const tout = !peut && this.voitTout, p = this.page(tout ? `<h2>${esc(s.titre)}</h2><p class="doux" data-attente>${esc(attente)}</p><div data-tableau>${this.tableau()}</div>${this.mj ? '<div class="bas"><button class="b s" data-clore>Clore le vote</button></div>' : ''}` : `<div class="voit"><h2>${esc(s.titre)}</h2><p>${esc(txt)}</p><p class="doux" data-attente>${esc(attente)}</p></div>${peut ? '<div class="bas"><button class="b s" data-refaire>Changer mon vote</button></div>' : ''}`, tout ? 'acte' : '', { ...s, chrono: 1 });
       const c = $('[data-clore]', p); if (c) c.onclick = () => this.depouiller(); const b = $('[data-refaire]', p); if (b) b.onclick = () => this.ecranVote(s, jeton, { peut, choix, attente, voter, refaire: 1 }); return;
     }
     const sous = {}; for (const [i, v] of Object.entries(s.marques || {})) sous[i] = `+${v} voix du Corbeau`; if (s.capitaine !== null && s.capitaine !== undefined) sous[s.capitaine] = (sous[s.capitaine] ? sous[s.capitaine] + ', ' : '') + 'capitaine'; if (s.election && this.moi >= 0) sous[this.moi] = 'toi';
-    const p = this.page(`<h2 style="font-size:2.7rem">${esc(s.election ? 'Qui sera capitaine ?' : 'Qui est condamné ?')}</h2>${s.capitaine === this.moi && this.moi >= 0 ? '<p class="doux">Capitaine, ta voix compte double.</p>' : ''}${this.noms(s.de, { sous, choisis: choix || [] })}<div class="bas deux"><button class="b s" data-blanc>${esc(s.blanc)}</button><button class="b" data-ok disabled>${esc(s.ok)}</button></div>`, 'acte', { ...s, chrono: 1 });
+    const p = this.page(`<h2>${esc(s.election ? 'Qui sera capitaine ?' : 'Qui est condamné ?')}</h2>${s.capitaine === this.moi && this.moi >= 0 ? '<p class="doux">Capitaine, ta voix compte double.</p>' : ''}${this.noms(s.de, { sous, choisis: choix || [], bougies: true })}<div class="bas deux"><button class="b s" data-blanc>${esc(s.blanc)}</button><button class="b" data-ok disabled>${esc(s.ok)}</button></div>`, 'acte', { ...s, chrono: 1 });
     let l = (choix || []).slice(); const ok = $('[data-ok]', p); ok.disabled = !l.length;
     p.onclick = e => { const b = e.target.closest('.nom'); if (!b) return; const i = +b.dataset.i; l = l[0] === i ? [] : [i]; $$('.nom', p).forEach(x => x.setAttribute('aria-pressed', +x.dataset.i === l[0])); ok.disabled = !l.length; this.toucher(s, l); };
     ok.onclick = () => voter(l.slice()); $('[data-blanc]', p).onclick = () => voter([]);
@@ -117,7 +121,7 @@ class JeuPartage extends Jeu {
   // La nuit, le maître du jeu et les morts voient toutes les cartes, et ce que chacun est en train de choisir.
   ecranTableau(s) {
     const soir = s.moment === 'soir', mene = this.mj && s.qui && s.qui.length > 0; ciel(soir ? 'crepuscule' : 'nuit', 'cachee');
-    const p = this.page(`<h2 style="font-size:2.3rem">${!this.mj ? 'Tu es mort' : soir ? 'Chacun lit sa carte' : 'Le village joue'}</h2><p class="doux" ${this.mj ? 'data-attente' : ''}>${this.mj ? '' : 'Garde le silence, même si tu vois tout.'}</p><div data-tableau>${this.tableau()}</div>${mene ? `<div class="bas ${soir ? '' : 'deux'}">${soir ? '' : '<button class="b s fin" data-dix>Ajouter 10 s</button>'}<button class="b fin" data-suite>Passer à la suite</button></div>` : ''}`, 'acte', { ...s, main: undefined, chrono: 1 });
+    const p = this.page(`<h2>${!this.mj ? 'Tu es mort' : soir ? 'Chacun lit sa carte' : 'Le village joue'}</h2>${this.aLire ? `<p class="rappel">À lire à voix haute : « ${esc(this.aLire)} »</p>` : ''}<p class="doux" ${this.mj ? 'data-attente' : ''}>${this.mj ? '' : 'Garde le silence, même si tu vois tout.'}</p><div data-tableau>${this.tableau()}</div>${mene ? `<div class="bas ${soir ? '' : 'deux'}">${soir ? '' : '<button class="b s fin" data-dix>Ajouter 10 s</button>'}<button class="b fin" data-suite>Passer à la suite</button></div>` : ''}`, 'acte', { ...s, main: undefined, chrono: 1 });
     const d = $('[data-dix]', p), n = $('[data-suite]', p); if (d) d.onclick = () => { const c = this.compte; if (!c) return; c.reste += 1e4; c.total += 1e4; this.diffuser(); }; if (n) n.onclick = () => { if (this.compte) this.expirer(); else this.avancer({ temps: {} }); };
   }
 }
@@ -144,15 +148,15 @@ export class JeuHote extends JeuPartage {
   }
   // Ce que reçoit un mort. Le récit se limite au jour en cours, pour des messages courts.
   toutPour() { const j = this.lien.journal(), n = this.etape.value.nuit; return { fiches: this.cfg.noms.map((_, i) => Object.fromEntries(Object.entries(this.lien.fiche(i)).filter(([, v]) => v !== null && v !== false && v !== undefined))), etats: this.etats(false), journal: j.filter(e => e.n >= n - 1).slice(-24).map(({ n: a, m, x }) => ({ n: a, m, x })) }; }
-  async lancer() { if (!this.reponses.length) return super.lancer(); this.rejouer(this.reponses); this.veiller(); this.attendreTelephones(); }
-  // Partie reprise : on laisse aux téléphones le temps de revenir.
+  async lancer() { if (!this.reponses.length && this.salon.places.every(p => this.salon.present(p))) return super.lancer(); this.rejouer(this.reponses); this.veiller(); this.attendreTelephones(); }
+  // Partie reprise, ou téléphone qui manque au départ : on lui laisse le temps de revenir.
   attendreTelephones() {
     const s = this.etape.value; ciel(s.moment === 'nuit' ? 'nuit' : 'crepuscule', 'monte'); this.enAttente = true;
-    const p = this.page('<h2>La partie reprend</h2><p data-qui></p><div class="bas pleine"><button class="b s" data-qr>Montrer le QR code</button><button class="b" data-ok>Reprendre</button></div>', 'narre', s);
+    const neuve = !this.reponses.length, p = this.page(`<h2>${neuve ? 'Nouvelle partie' : 'La partie reprend'}</h2><p data-qui></p><div class="bas pleine"><button class="b s" data-qr>Montrer le QR code</button><button class="b" data-ok>${neuve ? 'Commencer' : 'Reprendre'}</button></div>`, 'narre', s);
     $('[data-ok]', p).onclick = () => { this.son.ouvrir(); this.enAttente = false; super.lancer(); }; $('[data-qr]', p).onclick = () => this.voirTelephones(); this.quiManque();
   }
   quiManque() { const a = this.salon.absents(), q = $('[data-qui]', this.vue); if (q) q.textContent = typo(a.length ? `On attend : ${a.join(', ')}.` : 'Tous les téléphones sont là.'); }
-  quitter() { super.quitter(); this.son.partage = null; clearTimeout(this.accord); if (this.salon.jeu === this) { this.salon.jeu = null; this.salon.diffuser(); } }
+  quitter() { super.quitter(); this.son.partage = null; clearTimeout(this.accord); this.salon.finie = this.cfg; if (this.salon.jeu === this) { this.salon.jeu = null; this.salon.diffuser(); } }
   presence(p, ici) {
     if (this.fini && !this.enAttente) return; if (this.enAttente) return this.quiManque();
     if (this.etape.value.moment !== 'nuit') avis(ici ? `${p.nom} est de retour.` : `Le téléphone de ${p.nom} ne répond plus.`, 3500);
@@ -172,13 +176,13 @@ export class JeuHote extends JeuPartage {
   compteurs() { if (this.salon.canal) this.salon.canal.envoyer({ t: 'nb', id: this.idScene, votes: this.etape.value.k === 'scrutin' ? this.votesAttendus().length : 0, prets: this.prets.size }); }
   vueDe(i, p) {
     const s = this.etape.value, t = this.lien.table().map(({ fin, ...x }) => x), pub = extraire(s, ['nuit', 'moment']);
-    const v = { moi: i, noms: this.cfg.noms, opts: { nuit: 'chacun' }, table: t, fiche: this.reponses.length ? this.lien.fiche(i) : null, partie: this.cfg.graine, fete: this.cfg.opts.fete || '' };
+    const v = { moi: i, noms: this.cfg.noms, opts: { nuit: 'chacun', eveil: this.cfg.opts.eveil }, table: t, fiche: this.reponses.length ? this.lien.fiche(i) : null, partie: this.cfg.graine, fete: this.cfg.opts.fete || '' };
     if (this.lecture) v.lu = 1; if (this.mortVoitTout(i)) v.tout = this.toutPour();
     const chrono = () => (this.compte ? { total: this.compte.total, reste: Math.max(0, this.compte.reste) } : null), attente = (titre, txt) => ({ ...pub, k: 'attente', id: this.idScene, titre, txt });
     if (s.k === 'vague') {
       const x = s.scenes[i];
-      if (x) Object.assign(v, { s: this.pourLoup(i, { ...x, son: undefined }), compte: chrono(), vibre: s.moment === 'nuit' || !this.premiereVue ? 'tour' : 'jour', coup: 'v' + s.vague });
-      else v.s = { ...pub, k: 'dort', id: 'd' + s.vague, fait: s.qui.includes(i), vivant: t[i].vivant };
+      if (x) Object.assign(v, { s: this.pourLoup(i, { ...x, son: undefined }), compte: chrono(), vibre: s.moment === 'nuit' || !this.premiereVue ? 'tour' : 'jour', appele: s.dit ? 1 : 0, coup: 'v' + s.vague });
+      else v.s = { ...pub, k: 'dort', id: 'd' + s.vague, appel: s.dit ? 1 : 0, fait: s.qui.includes(i), vivant: t[i].vivant };
     } else if (s.k === 'scrutin') {
       const reste = this.votesAttendus().length;
       Object.assign(v, { s: { ...pub, ...extraire(s, ['titre', 'txt', 'ok', 'blanc', 'marques', 'capitaine', 'election']), k: 'scrutin', id: this.idScene, de: s.de.filter(x => s.soi || x !== i), peut: s.votants.includes(i), choix: this.bulletins[i] || null, reste }, compte: chrono(), vibre: s.votants.includes(i) ? 'jour' : 0, coup: this.idScene });
@@ -247,7 +251,7 @@ export class JeuHote extends JeuPartage {
   }
 
   // ---------- Les joueurs IA prennent un temps humain, puis jouent comme les autres ----------
-  async plusTard(ms, f) { while (ms > 0) { await new Promise(r => setTimeout(r, 100)); if (this.fini) return; if (!this.enPause && !this.enAttente) ms -= 100; } f(); }
+  async plusTard(ms, f) { while (ms > 0) { await new Promise(r => setTimeout(r, 100)); if (this.fini) return; if (!this.enPause && !this.enAttente) ms -= 100; } return f(); }
   animer() {
     const s = this.etape.value; if (s.k !== 'vague' || !this.cfg.robots) return; this.pensees ||= new Map();
     for (const i of Object.keys(s.scenes).map(Number)) {
@@ -265,9 +269,16 @@ export class JeuHote extends JeuPartage {
 
   // ---------- Une vague : plusieurs joueurs en même temps ----------
   s_vague(s) {
-    if (s.scenes[this.moi]) signaler(this.app, 'tour');
-    if (s.secs) { this.compter('vague', s.secs); if (s.conte && !this.lecture) this.conter(s.conte); }
+    if (s.scenes[this.moi]) signaler(this.app, 'tour', !!s.dit);
+    this.aLire = ''; if (s.dit) this.appelerRole(s);
+    if (s.secs) { this.compter('vague', s.secs + (s.dit ? 2 : 0)); this.compte.muet = !!s.dit && !s.scenes[this.moi]; /* un tic-tac dirait que ce rôle est encore en vie */ if (s.conte && !this.lecture) this.conter(s.conte); }
     this.monEcran();
+  }
+  // « La Voyante ouvre les yeux. » Son téléphone vibre au même moment. Le maître du jeu qui raconte lui-même lit la phrase sur son écran.
+  appelerRole(s) {
+    if (APPELS[s.role]) this.son.effet(APPELS[s.role], 0.45); const suite = this.abreger(s.dit);
+    if (this.lecture) { this.aLire = suite.map(d => (typeof d === 'string' ? [].concat(LIGNES[d])[0] : '')).filter(Boolean).join(' '); return; }
+    if (suite.length) this.appel = this.plusTard(APPELS[s.role] ? 700 : 250, () => this.son.dire(suite, { noms: this.cfg.noms, texte: t => this.legende(t) }));   // l'appel est toujours dit en entier, même si le joueur a déjà fini
   }
   monEcran() { const s = this.etape.value, p = s.scenes[this.moi], jeton = ++this.jeton; this.touches = null; window.scrollTo(0, 0); if (p) this['s_' + p.k](this.pourLoup(this.moi, p), jeton); else this.s_dort(s, jeton); }
   avancer(x) {
@@ -277,8 +288,9 @@ export class JeuHote extends JeuPartage {
     this.diffuser(); this.animer(); const a = avant.scenes[this.moi], b = s.scenes[this.moi]; if ((a && a.id) !== (b && b.id)) this.monEcran(); else this.progres();
   }
   // On laisse le conteur finir sa phrase avant de passer à la suite.
-  async finDeVague() { const jeton = ++this.jeton; this.arreterCompte(); if (this.moi >= 0 || this.etape.value.moment === 'nuit') this.s_dort({ ...this.etape.value, scenes: {}, qui: [] }, jeton); this.diffuser(); for (let k = 0; k < 30 && this.son.parle; k++) if (!(await this.attendre(100, jeton))) return; if (await this.attendre(300, jeton)) this.montrer(); }
+  async finDeVague() { const jeton = ++this.jeton; this.arreterCompte(); if (this.moi >= 0 || this.etape.value.moment === 'nuit') this.s_dort({ ...this.etape.value, scenes: {}, qui: [] }, jeton); this.diffuser(); if (this.appel) { await Promise.race([this.appel, dormir(9000)]); this.appel = null; if (jeton !== this.jeton) return; } for (let k = 0; k < 30 && this.son.parle; k++) if (!(await this.attendre(100, jeton))) return; if (await this.attendre(300, jeton)) this.montrer(); }
   s_dort(s, jeton) {
+    if (s.dit || s.dort) return this.sommeil(s);
     if (this.voitTout) { this.ecranTableau(s); return this.progres(); }
     const soir = s.moment === 'soir', joue = this.moi >= 0; ciel(soir ? 'crepuscule' : 'nuit', 'centre');
     const p = this.page(`<h2>${soir ? (joue ? 'C’est vu' : 'Les cartes') : joue ? 'C’est noté' : 'Le village dort'}</h2><p class="doux" data-attente></p>${soir ? '<button class="b t passer" data-suite hidden>Continuer sans attendre</button>' : ''}`, 'narre', s);
@@ -350,7 +362,7 @@ export class JeuHote extends JeuPartage {
   regleSecrete(s, i) { return i >= 0 && s.qui.includes(i) ? { ...s, txt: `${s.txt} ${CONSIGNE[this.lien.fiche(i).loup ? 1 : 0]}` } : s; }
   // « On a un message chuchoté » : la phrase s'affiche sur le téléphone du premier, pas sur celui qui raconte.
   lirePhrase(s, jeton, suite) { if (s.ordre[0] !== this.moi) return suite(); ciel('jour', 'cachee'); const p = this.page(`<div class="voit"><h2>« ${esc(s.phrase)} »</h2><p class="doux">Retiens-la, puis chuchote-la à ton voisin.</p></div><div class="bas"><button class="b" data-ok>C’est retenu</button></div>`, '', s); $('[data-ok]', p).onclick = suite; }
-  attendreDefi(s, v) { if (this.voitTout) { ciel('jour', 'coin'); return void this.page(`<h2 style="font-size:2.3rem">${esc(s.titre)}</h2><p class="doux">Il faut ${s.besoin} réussite${s.besoin > 1 ? 's' : ''} sur ${s.sur}.</p><div data-tableau>${this.tableau()}</div>`, 'acte', { ...s, chrono: s.jeu === 'idee' }); } ciel('jour', 'centre'); this.page(`<h2>${v === undefined ? esc(s.titre) : reussi(s.jeu, v) ? 'Réussi' : 'Raté'}</h2><p>${v === undefined ? 'Les autres jouent.' : `${esc(lireScore(s.jeu, v))}. Toi seul le sais. On attend les autres.`}</p>`, 'narre', s); }
+  attendreDefi(s, v) { if (this.voitTout) { ciel('jour', 'coin'); return void this.page(`<h2>${esc(s.titre)}</h2><p class="doux">Il faut ${s.besoin} réussite${s.besoin > 1 ? 's' : ''} sur ${s.sur}.</p><div data-tableau>${this.tableau()}</div>`, 'acte', { ...s, chrono: s.jeu === 'idee' }); } ciel('jour', 'centre'); this.page(`<h2>${v === undefined ? esc(s.titre) : reussi(s.jeu, v) ? 'Réussi' : 'Raté'}</h2><p>${v === undefined ? 'Les autres jouent.' : `${esc(lireScore(s.jeu, v))}. Toi seul le sais. On attend les autres.`}</p>`, 'narre', s); }
   noterScore(i, v) {
     const s = this.etape.value; if (s.k !== 'defi' || this.scoresDefi[i] !== undefined) return; this.scoresDefi[i] = v === 'oui' || (v !== 'non' && reussi(s.jeu, v)) ? 1 : 0; { const a = ((this.adresses ||= {})[i] ||= [0, 0]); a[1]++; a[0] += this.scoresDefi[i]; } this.diffuser(); if (this.voitTout) this.majTableau(); const jeton = this.jeton;
     if (s.qui.every(j => this.scoresDefi[j] !== undefined || !this.salon.present(this.salon.places[j]))) this.attendre(1200, jeton).then(o => { if (o) this.finirDefi(s, jeton); });
@@ -399,10 +411,11 @@ export class JeuHote extends JeuPartage {
   pause(auto) { super.pause(auto); this.salon.battre(); }
   async reprendre() { await super.reprendre(); this.salon.battre(); this.diffuser(true); }
   boutonsDePause() { return '<button class="b s" data-x="telephones">Voir les téléphones et le QR code</button>'; }
+  enBref() { return { cfg: this.cfg, salon: { code: this.salon.code, places: this.salon.places } }; }
   voirTelephones() {
     const l = this.salon.places; feuille(`<h2>Les téléphones</h2><div class="qr">${this.app.dessinerQR(this.salon.adresse)}</div><p class="code">${this.salon.code.slice(0, 4)} ${this.salon.code.slice(4)}</p><p class="grand">Un joueur a perdu la partie ? Il scanne ce code et tape le même prénom.</p><div class="vivants">${l.map(p => `<span class="${this.salon.present(p) ? '' : 'absent'}">${esc(p.nom)}${this.salon.present(p) ? '' : ' (absent)'}</span>`).join('')}</div><button class="b" data-non>Fermer</button>`, { fermer: () => { if (this.enPause) this.reprendre(); }, brancher: f => { $('[data-non]', f).onclick = () => fermerFeuille(); } });
   }
-  relire() { if (this.moi < 0) return avis('Chacun peut relire sa carte sur son téléphone.'); const g = feuille(`<div class="tour" style="display:grid;justify-items:center"><h2>Ma carte</h2>${this.fenetre(this.lien.fiche(this.moi), this.moi)}<p class="doux">Garde le doigt sur les volets pour les ouvrir.</p></div><button class="b" data-fini>C’est vu</button>`, { fermer: () => this.reprendre() }); this.brancherFenetre(g, () => {}); $('[data-fini]', g).onclick = () => fermerFeuille(); }
+  relire() { if (this.moi < 0) return avis('Chacun peut relire sa carte sur son téléphone.'); const g = feuille(`<div class="tour" style="display:grid;justify-items:center"><h2>Ma carte</h2>${this.fenetre(this.lien.fiche(this.moi), this.moi)}<p class="doux">Garde le doigt sur l’anneau pour regarder.</p></div><button class="b" data-fini>C’est vu</button>`, { fermer: () => this.reprendre() }); this.brancherFenetre(g, () => {}); $('[data-fini]', g).onclick = () => fermerFeuille(); }
 }
 
 // ---------- Chez un joueur : la liaison avec l'hôte ----------
@@ -450,7 +463,7 @@ export class Invite {
   async ecouter(noms, lu, fete) {
     const son = this.app.son; son.partage = { heure: () => this.decalage ?? null }; if (son.coupe) return; const cle = noms.join() + (lu ? '/lu' : '') + '/' + (fete || ''); if (this.prets === cle) return; this.prets = cle;
     this.rafale();
-    await son.ouvrir(); son.preparer(['volets', 'hurlement', 'hurlement2', 'aube', 'mort', 'cloche', 'gong', 'roue', 'reussi', 'rate']); if (fete) son.preparer(['fete_' + fete, 'minuit']); if ((lu || await son.charger(son.narrateur, null, noms, false, fete)) && !this.ferme) this.dire({ t: 'oreille' });   // si le maître du jeu raconte lui-même, inutile de télécharger la voix
+    await son.ouvrir(); son.preparer(['volets', 'hurlement', 'hurlement2', 'aube', 'mort', 'cloche', 'gong', 'reussi', 'rate']); if (fete) son.preparer(['fete_' + fete, 'minuit']); if ((lu || await son.charger(son.narrateur, null, noms, false, fete)) && !this.ferme) this.dire({ t: 'oreille' });   // si le maître du jeu raconte lui-même, inutile de télécharger la voix
   }
   async recu(x, de, secret) {
     if (x.t === 'son') { if (this.entre) this.app.son.recevoirSon(x); return; } if (x.t === 'heure') return this.mettreALHeure(x);
@@ -460,6 +473,7 @@ export class Invite {
     else if ((x.t === 'inconnu' || (x.t === 'hote' && x.e !== this.eHote)) && this.entre) { this.entre = false; this.demande = true; this.debut = Date.now(); this.saluer(); }   // l'hôte a rechargé sa page : on refait connaissance
     else if (x.t === 'fermee') { oublierSalle(); this.app.salleFermee(); }
     else if (x.t === 'hote') { if (this.pause !== !!x.pause) { this.pause = !!x.pause; this.app.inviteBouge(); } }
+    else if (x.t === 'vibre') { if (!this.app.jeu || this.app.jeu.etape.value.k === 'salon') { vibrer(this.app, 'tour'); avis(PEUT_VIBRER ? 'Deux coups forts : ce sera ton signal, la nuit.' : 'Ce téléphone ne vibre pas. Écoute le narrateur : il appellera ton rôle.', 4500); } }
     else if (x.t === 'temps') { if (this.app.jeu && this.app.jeu.temps) this.app.jeu.temps(x); }
     else if (x.t === 'nb') { if (this.app.jeu && this.app.jeu.compteurs) this.app.jeu.compteurs(x); }
     else if (x.t === 'vue' && secret) { if (x.e === this.epoque && x.v <= this.v) return; this.epoque = x.e; this.v = x.v; if (this.enVol && x.vue.s.id !== this.enVol.x.id) this.enVol = null; this.app.vueRecue(x.vue); this.ecouter(x.vue.noms, x.vue.lu, x.vue.fete); }
@@ -479,9 +493,12 @@ export class JeuInvite extends JeuPartage {
   sauver() { /* tout est chez l'hôte */ }
   boutonHaut() { return `<button class="rond" data-a="pause" aria-label="Ma carte et options">${ic('carte')}</button>`; }
   quitter() { super.quitter(); this.invite.partir(); this.app.inviteFini(); }
+  ranger() { this.jeton++; this.fini = true; this.arreterCompte(); clearInterval(this.horloge); this.dormirTelephone(); }
+  autrePartie(vue) { return !!vue.partie && !!this.partie && vue.partie !== this.partie; }
   recevoir(vue) {
-    const a = this.v, s = vue.s; this.v = vue; this.moi = vue.moi; this.cfg = { noms: vue.noms, opts: vue.opts || { nuit: 'chacun' } }; this.lien = { table: () => vue.table || [], fiche: () => vue.fiche }; this.etape = { value: s, done: false };
-    if (!a || a.s.id !== s.id || a.s.k !== s.k) { this.veiller(); return this.montrer(); }
+    const a = this.v, s = vue.s; this.v = vue; this.moi = vue.moi; if (vue.partie) this.partie = vue.partie; if (s.k === 'salon') this.coups.clear();   // si la partie reprend, le téléphone vibre de nouveau
+    this.cfg = { noms: vue.noms, opts: vue.opts || { nuit: 'chacun' } }; this.lien = { table: () => vue.table || [], fiche: () => vue.fiche }; this.etape = { value: s, done: false };
+    if (!a || a.partie !== vue.partie || a.s.id !== s.id || a.s.k !== s.k) { this.veiller(); return this.montrer(); }
     this.regler(vue.compte); if (vue.tout) this.majTableau();
     if (s.commun) return this.actualiserMeute(s);
     if (s.k === 'scrutin') { if (!s.peut || s.choix) { if (JSON.stringify(a.s.choix) !== JSON.stringify(s.choix)) this.montrerVote(s); else { const q = $('[data-attente]', this.vue); if (q) q.textContent = this.attenteVotes(s); } } else if (!a.compte !== !vue.compte) this.montrerVote(s); return; }
@@ -490,7 +507,7 @@ export class JeuInvite extends JeuPartage {
   }
   montrer() {
     const s = this.etape.value, jeton = ++this.jeton; finAlerte(); if (s.k !== 'salon' && this.app.fermerBulle) this.app.fermerBulle(); clearInterval(this.horloge); this.touches = null; this.temps = null; $('#ombre').setAttribute('d', ''); if (this.voitTout && $('#feuille [data-tableau]')) this.majTableau(); else fermerFeuille(true); window.scrollTo(0, 0); this.legende('');
-    this.regler(this.v && this.v.compte); if (this.v && this.v.vibre && !this.coups.has(this.v.coup)) { this.coups.add(this.v.coup); signaler(this.app, this.v.vibre); }
+    this.regler(this.v && this.v.compte); if (this.v && this.v.vibre && !this.coups.has(this.v.coup)) { this.coups.add(this.v.coup); signaler(this.app, this.v.vibre, !!this.v.appele); }
     this['s_' + s.k](s, jeton); this.vue.focus({ preventScroll: true });
   }
   regler(c) { if (!c) return this.arreterCompte(); if (this.compte && Math.abs(this.compte.reste - c.reste) < 900) return; this.arreterCompte(); this.compter('moi', c.total / 1000); this.compte.reste = c.reste; }
@@ -507,26 +524,27 @@ export class JeuInvite extends JeuPartage {
 
   // ---------- Écrans ----------
   s_salon(s) {
-    ciel('crepuscule', 'monte'); const h = this.v ? this.v.hote : '';
+    prendreDavance(); prechargerRoue(); ciel('crepuscule', 'monte'); const h = this.v ? this.v.hote : '';
     const p = this.page(`<h2>Tu es dans la partie</h2><p>${h ? `${esc(h)} va distribuer les cartes.` : this.v && this.v.mj ? 'Le maître du jeu va distribuer les cartes.' : 'La partie va commencer.'} Garde cette page ouverte.</p>${this.nomIci ? `<button class="b t changer" data-changer>Tu n’es pas ${esc(this.nomIci)} ?</button>` : ''}<div class="vivants">${(this.v ? this.v.noms : []).map(n => `<span>${esc(n)}</span>`).join('')}</div>${aProposer() ? `<button class="b s fin installer" data-installer>${ic('telephone')} Installer l’appli</button>` : ''}<div class="bas pleine"><p>${PEUT_VIBRER ? 'Force de la vibration, la nuit' : 'Ce téléphone ne sait pas vibrer depuis une page web. Il fera un cri de chouette : monte le son.'}</p><div class="puces centre" role="radiogroup" aria-label="Force du signal">${VIBRATIONS.map(([v, n]) => `<button class="puce" role="radio" aria-checked="${this.r.vibration === v}" data-vib="${v}">${PEUT_VIBRER ? n : n.replace('douce', 'doux').replace('Normale', 'Normal').replace('Forte', 'Fort').replace('Aucune', 'Aucun')}</button>`).join('')}</div></div>`, 'narre attendre', s);
     this.app.proposerNotifs(); p.onclick = async e => { if (e.target.closest('[data-installer]')) return this.app.installer(); if (e.target.closest('[data-changer]')) return this.app.changerPrenom(); const b = e.target.closest('[data-vib]'); if (!b) return; this.app.regler('vibration', b.dataset.vib); $$('[data-vib]', p).forEach(x => x.setAttribute('aria-checked', x === b)); if (b.dataset.vib === 'aucune') return avis('Aucun signal : pense à regarder ton écran.', 3000); if (!PEUT_VIBRER) await this.son.ouvrir(); vibrer(this.app, 'tour'); avis(PEUT_VIBRER ? 'Rien senti ? Choisis plus fort, ou active la vibration dans les réglages du téléphone.' : 'Rien entendu ? Monte le son et enlève le mode silencieux.', 4200); };
   }
   s_dort(s) {
-    if (this.voitTout && s.moment === 'nuit') return this.ecranTableau(s);
+    if (s.appel) return this.sommeil(s); if (this.voitTout && s.moment === 'nuit') return this.ecranTableau(s);
     const soir = s.moment === 'soir', vivant = s.vivant !== false; ciel(soir ? 'crepuscule' : 'nuit', soir ? 'centre' : 'cachee');
     this.page(soir ? '<h2>C’est vu</h2><p>On attend les autres.</p>' : `<div class="voit"><h2>${!vivant ? 'Tu es mort' : s.fait ? 'C’est noté' : 'La nuit continue'}</h2><p class="doux">${vivant ? 'Referme les yeux.' : 'Garde le silence. Tu peux regarder.'}</p></div>`, soir ? 'narre' : '', { ...s, main: undefined });
   }
   s_attente(s) { ciel(s.moment === 'nuit' ? 'nuit' : 'jour', 'centre'); this.page(`<h2>${esc(s.titre)}</h2><p>${esc(s.txt || '')}</p>`, 'narre', { ...s, main: undefined }); }
   s_voix(s, jeton) {
-    if (s.fete) animer(s.fete, s.ouvre ? 6 : 4); const nuit = s.nuitTombe || s.relais; ciel(nuit ? 'nuit' : s.aube ? 'aube' : s.moment === 'soir' ? 'crepuscule' : 'jour', nuit ? 'cachee' : s.voit ? 'haut' : 'monte');
-    if (nuit) this.page(`<div class="voit"><h2>${esc(s.titre)}</h2><p class="doux">${esc(s.txt)}</p></div>`, '', s);
-    else this.page(`${s.voit ? med(s.voit) : ''}<h2>${esc(s.titre)}</h2><p>${esc(s.pret ? 'Garde ton téléphone en main. La nuit va tomber.' : s.txt)}</p>${s.moment === 'jour' && !s.aube ? this.place() : ''}`, 'narre', s);
+    if (s.dort) return this.sommeil(s); if (s.fete) animer(s.fete, s.ouvre ? 6 : 4); const nuit = s.nuitTombe || s.relais; ciel(nuit ? 'nuit' : s.aube ? 'aube' : s.moment === 'soir' ? 'crepuscule' : 'jour', s.nuitTombe ? 'centre' : nuit ? 'cachee' : s.voit ? 'haut' : 'monte');
+    if (s.nuitTombe) { nuitTombe(); this.page(`<h2>${esc(s.titre)}</h2><p>${esc(s.txt)}</p>`, 'narre', s); }   // la même chute de la nuit que chez l'hôte
+    else if (nuit) this.page(`<div class="voit"><h2>${esc(s.titre)}</h2><p class="doux">${esc(s.txt)}</p></div>`, '', s);
+    else this.page(`${s.voit ? carte(s.voit, { inerte: 1 }) : ''}<h2>${esc(s.titre)}</h2><p>${esc(s.pret ? 'Garde ton téléphone en main. La nuit va tomber.' : s.txt)}</p>${s.moment === 'jour' && !s.aube ? this.place() : ''}`, 'narre', s);
     this.dire(s.dit, jeton);
   }
   s_mort(s, jeton) {
     ciel('sang', 'cachee'); const moi = s.p === this.moi, texte = s.role ? this.titreDe(s.role) : s.camp ? (s.camp === 'loups' ? 'C’était un loup-garou' : 'Ce n’était pas un loup-garou') : 'Sa carte reste secrète';
-    const p = this.page(`<h2>${moi ? (s.cause === 'depart' ? 'Au revoir' : 'Tu es mort') : esc(this.nom(s.p))}</h2><div class="carte">${s.role ? med(s.role) : s.camp ? med(s.camp === 'loups' ? 'loup' : 'villageois') : ''}<b>${esc(texte)}</b></div>${moi ? `<p>${s.cause === 'depart' ? 'Tu quittes la partie. Tu peux fermer cette page.' : 'Garde le silence jusqu’à la fin.'}</p>` : ''}`, 'mortel', s);
-    this.attendre(3200, jeton).then(o => { if (o) $('.carte', p).classList.add('vue'); }); this.dire(s.dit, jeton);
+    const p = this.page(`<h2>${moi ? (s.cause === 'depart' ? 'Au revoir' : 'Tu es mort') : esc(this.nom(s.p))}</h2>${this.carteDuMort(s)}<p class="verdict">${esc(texte)}</p>${moi ? `<p>${s.cause === 'depart' ? 'Tu quittes la partie. Tu peux fermer cette page.' : 'Garde le silence jusqu’à la fin.'}</p>` : ''}`, 'mortel', s);
+    this.attendre(2900, jeton).then(o => { if (o) this.montrerMort(p, s); }); this.dire(s.dit, jeton);
   }
   s_debat(s) {
     ciel('jour', s.rappel ? 'monte' : 'centre'); const total = s.secs, vivant = (this.lien.table()[this.moi] || {}).vivant; let reste = s.reste ?? total, marche = false;
@@ -550,7 +568,7 @@ export class JeuInvite extends JeuPartage {
   }
   apresDefi(s, v) { ciel('jour', 'centre'); this.page(`<h2>${v === undefined ? esc(s.titre) : reussi(s.jeu, v) ? 'Réussi' : 'Raté'}</h2><p>${v === undefined ? '' : `${esc(lireScore(s.jeu, v))}. Toi seul le sais. `}On attend les autres.</p>`, 'narre', s); }
   s_parole(s, jeton) {
-    ciel('jour', 'centre'); const moi = s.p === this.moi, p = this.page(`<div class="temps" style="font-size:clamp(3rem,15vw,4.4rem);line-height:1">${moi ? 'À toi' : esc(this.nom(s.p))}</div><p>${moi ? 'Tu as la parole.' : 'a la parole.'}</p>${moi ? '<div class="bas"><button class="b" data-ok>J’ai fini</button></div>' : ''}`, 'cadran', s);
+    ciel('jour', 'centre'); const moi = s.p === this.moi, p = this.page(`<div class="temps mots">${moi ? 'À toi' : esc(this.nom(s.p))}</div><p>${moi ? 'Tu as la parole.' : 'a la parole.'}</p>${moi ? '<div class="bas"><button class="b" data-ok>J’ai fini</button></div>' : ''}`, 'cadran', s);
     const b = $('[data-ok]', p); if (b) b.onclick = () => this.repondre(1, jeton);
   }
   compteurs(x) {
@@ -571,7 +589,7 @@ export class JeuInvite extends JeuPartage {
   // ---------- Options ----------
   pause(auto) {
     if (auto) return; const f = this.v && this.v.fiche;
-    feuille(`<h2>${esc(this.v ? this.v.noms[this.moi] || '' : '')}</h2>${f ? `<div class="tour" style="display:grid;justify-items:center">${this.fenetre(f, this.moi)}<p class="doux">Garde le doigt sur les volets pour relire ta carte.</p></div>` : ''}<button class="b" data-x="fermer">Fermer</button><button class="b s" data-x="son">${this.son.coupe ? 'Remettre le son sur ce téléphone' : 'Couper le son sur ce téléphone'}</button>${this.son.coupe ? '' : `<div class="reglage"><b>Recaler le son</b><span>Si ce téléphone parle après les autres, touche « plus tôt ».</span><div class="deux"><button class="b s fin" data-x="tot">Plus tôt</button><button class="b s fin" data-x="tard">Plus tard</button></div></div>`}${this.app.reglagesTel()}<button class="b t" data-x="quitter">Quitter la partie</button>`, {
+    feuille(`<h2>${esc(this.v ? this.v.noms[this.moi] || '' : '')}</h2>${f ? `<div class="tour" style="display:grid;justify-items:center">${this.fenetre(f, this.moi)}<p class="doux">Garde le doigt sur l’anneau pour relire ta carte.</p></div>` : ''}<button class="b" data-x="fermer">Fermer</button><button class="b s" data-x="son">${this.son.coupe ? 'Remettre le son sur ce téléphone' : 'Couper le son sur ce téléphone'}</button>${this.son.coupe ? '' : `<div class="reglage"><b>Recaler le son</b><span>Si ce téléphone parle après les autres, touche « plus tôt ».</span><div class="deux"><button class="b s fin" data-x="tot">Plus tôt</button><button class="b s fin" data-x="tard">Plus tard</button></div></div>`}${this.app.reglagesTel()}<button class="b t" data-x="quitter">Quitter la partie</button>`, {
       brancher: g => {
         if (f) this.brancherFenetre(g, () => {});
         g.addEventListener('click', async e => {

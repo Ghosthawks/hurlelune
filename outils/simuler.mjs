@@ -4,7 +4,7 @@ import { ROLES, ORDRE, composer, verifier, STYLES, cartesNecessaires, totalCarte
 import { LIGNES } from '../js/lignes.js';
 const N = +(process.argv[2] || 20000), MODES = process.argv[3] ? [process.argv[3]] : ['tour', 'tour', 'appels', 'mj', 'chacun', 'chacun'];   // mj : les appels, avec un maître du jeu
 const MUETS = new Set(['nuit1', 'nuit', 'tour1', 'tour', 'passe1', 'tour2', 'tour_fin', 'chacun1', 'chacun', 'chacun_tour1', 'chacun_tour', 'chacun2', 'chacun_fin', 'an_nuit', 'hw_nuit', 'nl_nuit', 'am_nuit']);   // tout ce que le narrateur a le droit de dire la nuit dans le tour
-const passages = { laps: 0, temps: 0, vagues: 0, retards: 0, meutes: 0 };
+const passages = { laps: 0, temps: 0, vagues: 0, retards: 0, meutes: 0, appels: 0, vides: 0 };
 const rnd = Math.random, au = t => t[Math.floor(rnd() * t.length)];
 const melange = t => { t = t.slice(); for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [t[i], t[j]] = [t[j], t[i]]; } return t; };
 function compoLibre(n) { // composition totalement arbitraire mais valide
@@ -28,7 +28,7 @@ for (let g = 0; g < N; g++) {
   const n = 4 + Math.floor(rnd() * 22), styles = Object.keys(STYLES);
   const compo = rnd() < .5 ? composer(n, au(styles)) : compoLibre(n);
   ok(!verifier(compo, n).length, 'composition invalide ' + verifier(compo, n), compo);
-  const opts = { revele: au(['role', 'camp', 'rien']), capitaine: rnd() < .6, vote: au(['main', 'secret']), debat: au([0, 60, 120, 180, 300, 420, 600]), parole: au([0, 0, 30]), consignes: au(['courtes', 'completes']), evenements: rnd() < .4, nuit: au(MODES), fete: au(['', '', 'an', 'halloween', 'noel', 'amour']), eveil: au(['ensemble', 'ensemble', 'tour']), indices: au(['premier', 'toujours', 'jamais']), rumeur: rnd() < .8, temps: au([8, 10, 15, 20, 30]), sorciere: au(['voit', 'aveugle']), contes: rnd() < .8 }; if (opts.nuit === 'mj') Object.assign(opts, { nuit: 'appels', mj: true });
+  const opts = { revele: au(['role', 'camp', 'rien']), capitaine: rnd() < .6, vote: au(['main', 'secret']), debat: au([0, 60, 120, 180, 300, 420, 600]), parole: au([0, 0, 30]), consignes: au(['courtes', 'completes']), evenements: rnd() < .4, nuit: au(MODES), fete: au(['', '', 'an', 'halloween', 'noel', 'amour']), eveil: au(['appels', 'appels', 'ensemble', 'tour']), indices: au(['premier', 'toujours', 'jamais']), rumeur: rnd() < .8, temps: au([8, 10, 15, 20, 30]), sorciere: au(['voit', 'aveugle']), contes: rnd() < .8 }; if (opts.nuit === 'mj') Object.assign(opts, { nuit: 'appels', mj: true });
   const lien = {}, cfg = { noms: Array.from({ length: n }, (_, i) => 'J' + i), compo, opts, graine: Math.floor(rnd() * 2 ** 32), lien };
   const reps = [], it = partie(cfg); let s = it.next(), k = 0; const morts = new Set(); let tenu = null, lap = null, vague = null;
   try {
@@ -62,10 +62,11 @@ for (let g = 0; g < N; g++) {
         } else { ok(tenu === null, 'scène publique pendant que quelqu’un tient le téléphone', v); if (v.moment === 'nuit') { ok(v.k === 'voix', 'scène de nuit inattendue', v); for (const d of v.dit || []) ok(typeof d !== 'string' || MUETS.has(d), 'le narrateur trahit un rôle : ' + d); } }
       } else ok(!['passe', 'rendre'].includes(v.k) && v.main === undefined, 'scène du tour dans un autre mode', v);
       if (opts.nuit === 'chacun') {   // chacun son téléphone : une scène privée a toujours un destinataire, et la voix n'en dit rien
-        if (v.moment === 'nuit') { ok(['voix', 'vague'].includes(v.k), 'scène de nuit sans destinataire', v); for (const d of v.dit || []) ok(typeof d !== 'string' || MUETS.has(d), 'le narrateur trahit un rôle : ' + d); }
+        if (v.moment === 'nuit') { ok(['voix', 'vague'].includes(v.k), 'scène de nuit sans destinataire', v); if (opts.eveil !== 'appels') for (const d of v.dit || []) ok(typeof d !== 'string' || MUETS.has(d), 'le narrateur trahit un rôle : ' + d); else if (v.k === 'vague') { ok(v.dit && v.dit.length, 'un appel sans voix', v); passages.appels++; if (v.vide) passages.vides++; if (v.qui.length > 1 && v.role === 'loup') ok(v.secs >= 30, 'les loups manquent de temps', v); for (const i of v.qui) ok(table[i].vivant, 'un mort est appelé', v); } }
         if (['cible', 'carte'].includes(v.k)) ok(Number.isInteger(v.acteur), 'personne ne peut répondre', v);
         ok(!['vote', 'bulletin', 'choix', 'info', 'leurre', 'dodo'].includes(v.k), 'scène d’un seul téléphone', v);
       } else ok(!['vague', 'scrutin', 'leve'].includes(v.k), 'scène à plusieurs téléphones', v);
+      if (v.k === 'vague' && v.vide) { ok(!Object.keys(v.scenes).length && v.secs > 3, 'appel dans le vide mal réglé', v); r = { temps: {} }; reps.push(r); s = it.next(r); continue; }
       if (v.k === 'vague') {
         if (vague !== v.vague) { vague = v.vague; passages.vagues++; ok(v.moment === 'soir' ? v.qui.length === n : v.qui.every(i => table[i].vivant), 'mauvais joueurs'); if (v.moment === 'nuit' && opts.eveil === 'ensemble') { ok(v.qui.length === table.filter(p => p.vivant).length, 'un vivant est oublié'); ok(Object.keys(v.scenes).length === v.qui.length, 'un joueur n’a rien à faire', v); } }
         for (const [i, x] of Object.entries(v.scenes)) { ok(x.main === +i && x.id, 'scène mal adressée', x); ok(!x.dit || !x.dit.length, 'voix dans une scène privée', x); if (x.commun) { passages.meutes++; for (const w of x.meute) ok(v.qui.includes(w), 'un loup n’est pas réveillé avec la meute', v); } }

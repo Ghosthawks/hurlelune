@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><base href="/"><style>body{margin:0;background:#0d0d0f;color:#e8e2d2;font:12px sans-serif}#g{display:grid;grid-template-columns:repeat(var(--c,8),auto);gap:2px;justify-content:start}canvas{display:block}</style><div id="g"></div>
+<script type="module">
+import { dessiner, charger, aWebGL } from '/js/holo.js'; import { VIE } from '/js/cartes.js';
+const q=new URLSearchParams(location.search), ids=q.get('ids')?q.get('ids').split(','):Object.keys(VIE), l=+(q.get('l')||200), h=Math.round(l*410/310), ts=(q.get('t')||'0').split(',').map(Number), ms=(q.get('m')||'0').split(',').map(Number), b=q.get('b'), ry=+(q.get('ry')||0), rx=+(q.get('rx')||0);
+document.documentElement.style.setProperty('--c',q.get('c')||8); await charger(ids,true);
+window.fait=0; window.erreurs=[]; for(const id of ids) for(const t of ts) for(const m of ms){ const c=document.createElement('canvas'); c.width=l; c.height=h; document.getElementById('g').append(c); const o={id,t,rx,ry,mort:m,calme:false}; if(b) o.bouche=+b; if(q.get('g')) o.regard=q.get('g').split(',').map(Number); if(!dessiner(c,o)) erreurs.push(id); fait++; }
+document.title='ok '+aWebGL()+' '+erreurs.join();
+</script>

@@ -2,35 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0d0d0f">
-<title>V3 test</title>
+<title>Hurlelune</title>
 <link rel="icon" href="data:,">
-<style>html { background: #0d0d0f; color: #e8e2d2; font: 500 1.15rem/1.4 Georgia, serif; } body { min-height: 100dvh; margin: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; box-sizing: border-box; text-align: center; } i { width: 74px; height: 74px; border-radius: 50%; background: #e8e2d2; animation: lune 1.6s ease-in-out infinite alternate; } @keyframes lune { to { opacity: .45; } } .non i { animation: none; opacity: .3; } p { margin: 0; max-width: 26ch; } @media (prefers-reduced-motion: reduce) { i { animation: none; } }</style>
+<style>html { background: #0d0d0f; color: #e8e2d2; font: 500 1.15rem/1.4 Georgia, serif; } body { min-height: 100dvh; margin: 0; display: grid; place-content: center; text-align: center; padding: 24px; box-sizing: border-box; } a { color: inherit; }</style>
 </head>
 <body>
-<i aria-hidden="true"></i><p id="t" role="status">Ouverture…</p>
-<script>
-addEventListener('hashchange', () => location.reload());   // le lien complet collé dans un onglet déjà ouvert
-(async () => {
-  const dire = x => { document.body.className = 'non'; document.getElementById('t').textContent = x; }, PRIVE = 'Cette page est privée. Ouvre-la avec le lien complet.';
-  try {
-    const h = new URLSearchParams(location.hash.slice(1)), dans = h.get('k'), salle = h.get('r');
-    if (!('serviceWorker' in navigator) || !window.caches || !window.crypto || !crypto.subtle) return dire(`Ici, la version de test ne peut pas s’ouvrir. Copie le lien et ouvre-le dans ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'Chrome'}, sans navigation privée.`);
-    const coffre = await caches.open('hurlelune3-cle'), garde = await coffre.match('cle'), k = dans || (garde && await garde.text()); if (!k) return dire(PRIVE);
-    // La clé ouvre-t-elle vraiment le coffre ?
-    try { const o = new Uint8Array(await (await fetch('d/index', { cache: 'no-cache' })).arrayBuffer()), c = await crypto.subtle.importKey('raw', Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)), 'AES-GCM', false, ['decrypt']); await crypto.subtle.decrypt({ name: 'AES-GCM', iv: o.subarray(0, 12) }, c, o.subarray(12)); }
-    catch { if (!navigator.onLine) return dire('Il faut internet pour la première ouverture.'); await coffre.delete('cle'); return dire(PRIVE); }
-    await coffre.put('cle', new Response(k));
-    const a = await navigator.serviceWorker.register('sw.js'), nous = () => navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL === new URL('sw.js', location).href;
-    for (let i = 0; i < 150 && !nous(); i++) { if (a.active && i % 20 === 19) await a.update().catch(() => {}); await new Promise(r => setTimeout(r, 100)); }
-    if (!nous()) return dire('Recharge la page, et ça va s’ouvrir.');
-    if (sessionStorage.getItem('prive') === '3') return dire('L’ouverture a échoué. Ferme cet onglet, puis rouvre le lien.'); sessionStorage.setItem('prive', String(+(sessionStorage.getItem('prive') || 0) + 1));   // jamais de boucle
-    history.replaceState(null, '', location.pathname + (salle ? '#r=' + encodeURIComponent(salle) : '')); location.reload();
-  } catch (e) { dire('L’ouverture a échoué. Recharge la page.'); console.error(e); }
-})();
-</script>
+<p>La V3 est sortie. <a href="../">Ouvrir Hurlelune</a></p>
+<script>const r = /[#&]r=([^&]+)/.exec(location.hash); location.replace('../' + (r ? '#r=' + r[1] : ''));</script>
 </body>
 </html>

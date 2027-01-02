@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Enregistre toute la narration avec une voix de synthèse française, puis range les pistes dans audio/.
 
-Usage : python3 outils/fabriquer_voix.py conteur [lignes] [noms]
+Usage : python3 outils/fabriquer_voix.py conteur [lignes] [noms] [bref]
+« bref » n'enregistre que les phrases courtes du narrateur (b_…), dans leur propre petite piste.
 Les prénoms sont lus dans outils/prenoms.txt, et leur prononciation corrigée par outils/prononciations.txt.
 
 Moteur : Supertonic 3 (code MIT, modèle OpenRAIL-M) via sherpa-onnx (pip install "sherpa-onnx<2" scipy),
@@ -33,6 +34,8 @@ def entourage(cle):
     if cle.startswith('t60x'): return 'Vous avez... ', ''
     if cle == 'parole': return 'Manon... ', ''
     if cle == 'et': return '', ' Nicolas.'
+    if cle.startswith('b_defi_'): return 'Voici le jeu... ', ''
+    if cle in ('b_charme_off', 'b_courrier_off', 'b_scrutin'): return 'Et maintenant... ', ''
     if cle in ('a_toi~1', 'passe1~0', 'passe1~1', 'vous_avez'): return '', ' deux minutes.' if cle == 'vous_avez' else ' Manon.'
     return '', ''
 
@@ -201,11 +204,13 @@ if __name__ == '__main__':
     # Chaque piste est gardée en cache : seules les phrases nouvelles ou modifiées sont réenregistrées.
     cache = os.path.join(os.environ.get('CACHE', '/tmp/hurlelune-voix'), qui); os.makedirs(cache, exist_ok=True)
     textes = {'lignes': {}, 'noms': {}}
-    if 'lignes' in quoi:
+    COURT = lambda cle: cle.startswith('b_') or cle == 'appele1'
+    if 'lignes' in quoi or 'bref' in quoi:
         for cle, t in lignes().items():
+            if 'lignes' not in quoi and not COURT(cle): continue
             avant, apres = entourage(cle); fin = t.rstrip(',') + '...' if apres and not t.endswith('...') else t
             textes['lignes'][cle] = (lire_texte(fin + ('.' if fin[-1] not in '.!?:,' and not apres else '')), avant, apres)
-        for n in range(1, 26): textes['lignes'][f'joueur{n}'] = (f'Joueur {n}.', *entourage(f'joueur{n}'))
+        for n in range(1, 26) if 'lignes' in quoi else []: textes['lignes'][f'joueur{n}'] = (f'Joueur {n}.', *entourage(f'joueur{n}'))
     if 'noms' in quoi:
         dit = dict(l.strip().split('=') for l in open(f'{ICI}/prononciations.txt') if '=' in l and not l.startswith('#'))
         for n in open(f'{ICI}/prenoms.txt').read().split(): textes['noms'].setdefault(slug(n), (dit.get(n, n) + '.', *entourage('nom-')))
@@ -218,7 +223,8 @@ if __name__ == '__main__':
     for k, d in clips.items():
         faibles = sorted((c[2], cle) for cle, c in d.items() if c[2] < .85)
         if faibles: print(k, 'à réécouter :', faibles[:40], flush=True)
+    if 'bref' in quoi or 'lignes' in quoi: ecrire(qui + '-bref', {k: c for k, c in clips['lignes'].items() if COURT(k)})
     if 'lignes' in quoi:   # l'essentiel d'abord ; les contes, les règles et les fiches se chargent pendant la partie
-        fetes = conte_de_fete(); lot = lambda cle: '-' + fetes[cle.split('_')[0]] if cle.split('_')[0] in fetes else '-plus' if re.match(r'c\d+_|g_|ga_|regles', cle) else '-mj' if cle.startswith('mj_') else ''
+        fetes = conte_de_fete(); lot = lambda cle: '-bref' if COURT(cle) else '-' + fetes[cle.split('_')[0]] if cle.split('_')[0] in fetes else '-plus' if re.match(r'c\d+_|g_|ga_|regles', cle) else '-mj' if cle.startswith('mj_') else ''
         for l in ('', '-plus', '-mj', *sorted({'-' + x for x in fetes.values()})): ecrire(qui + l, {k: c for k, c in clips['lignes'].items() if lot(k) == l})
     if 'noms' in quoi: ecrire_noms(qui + '-noms', clips['noms'])
