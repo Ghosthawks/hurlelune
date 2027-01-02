@@ -27,6 +27,9 @@ Le loup-garou raconté à voix haute, par un narrateur 100 % audio. Un seul tél
 - **Sa carte en entier** : on garde le doigt sur l'anneau, les volets s'ouvrent, et la carte avance au-dessus du doigt. On lâche, elle disparaît.
 - **Une nouvelle partie à tout moment**, depuis la pause ou l'accueil : avec les mêmes joueurs, ou en changeant la table.
 - **La Voyante voit-elle les contaminés ?** Quand le Loup enragé (ou le Maudit) joue avec la Voyante, un volet se déroule dans l'écran des cartes. « Non » : elle ne voit que la carte, et un joueur mordu lui paraît innocent. « Oui » : des traces de griffes barrent sa carte.
+- **Un duel pour les égalités** : au premier vote à égalité, personne ne meurt. Si le vote suivant finit encore à égalité, les joueurs concernés s'affrontent à un mini-jeu, et le perdant est condamné. Chacun sur son téléphone, ou face à face, chacun sa moitié d'écran. Dans les réglages : un duel tout de suite, ou le capitaine qui tranche.
+- **Les amoureux savent pour qui ils jouent** : un loup amoureux d'un villageois lit que son camp n'est plus la meute, et comment gagner à deux.
+- **Une fin qu'on prend le temps de lire** : chaque invité reste sur l'écran de fin autant qu'il veut, même si l'hôte relance ou s'en va, et repart au menu quand il veut. Chaque téléphone garde ses soixante dernières parties dans le palmarès, avec les cartes et le récit.
 - **La même lumière pour tous** : chaque carte éclaire pareil le visage de celui qui la regarde, pour ne trahir personne.
 - **Moins d'animations**, dans les réglages, pour ceux qui préfèrent ou pour un téléphone fatigué.
 
@@ -122,7 +125,7 @@ Cet indice se mérite. Une roue tire un mini-jeu au hasard, et tout le village j
 - Pas assez nombreux ? Des joueurs IA complètent la table : ils ont une carte, ils votent, ils peuvent mentir, et le narrateur parle pour eux.
 - Vingt contes originaux pour les nuits, dont quatre pour les fêtes.
 - De vrais bruitages et sept ambiances de nuit, qui couvrent le bruit des doigts sur l'écran. Le mode « Surprise » en change chaque nuit.
-- Compositions équilibrées toutes faites, ou cartes choisies une par une avec une jauge d'équilibre.
+- Dix mélanges tout prêts pour chaque nombre de joueurs, du « Repas de famille » au « Bal des menteurs » : un toucher, et les cartes sont choisies. On peut ensuite en changer une par une, avec une jauge d'équilibre.
 - Capitaine, vote secret, tour de parole, événements du matin, cartes révélées ou non.
 - Une partie interrompue se reprend là où elle s'est arrêtée.
 - Scores de la soirée, palmarès des joueurs et récit complet à la fin de chaque partie.
@@ -154,6 +157,7 @@ Aucune étape de construction : ce sont des fichiers HTML, CSS et JavaScript ser
 | Fichier | Rôle |
 | --- | --- |
 | `js/roles.js` | Les personnages, les textes des cartes, les compositions |
+| `js/melanges.js` | Les mélanges tout prêts, dix par nombre de joueurs, mesurés sur des milliers de parties jouées par des IA |
 | `js/moteur.js` | Les règles, sans aucun affichage |
 | `js/lignes.js` | Tout ce que dit le narrateur |
 | `js/contes.js` | Les contes de la nuit |
@@ -166,7 +170,9 @@ Aucune étape de construction : ce sont des fichiers HTML, CSS et JavaScript ser
 | `js/epitaphes.js` | La phrase sur chaque tombe |
 | `js/gravure.js`, `js/decor.js` | La lune, le village, le loup, les mâchoires |
 | `js/alertes.js` | Vibrations et notifications |
-| `js/defis.js` | Les mini-jeux du matin |
+| `js/defis.js` | Les mini-jeux du matin, et ceux du duel |
+| `js/duel.js` | Le duel : l'affiche, et le face-à-face sur un seul téléphone |
+| `js/fin.js` | L'écran de fin et l'historique des parties |
 | `js/roue.js` | La grande roue qui tire le mini-jeu |
 | `js/fetes.js` | Les soirées à thème : dates, décor, compte à rebours |
 | `js/reseau.js` | Les messages chiffrés entre les téléphones |

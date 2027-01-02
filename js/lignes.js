@@ -534,6 +534,20 @@ Object.assign(L, {
   b_fin_assassin: "Victoire de l'Assassin !",
   b_fin_sectaire: "Le Sectaire l'emporte !",
   b_fin_ange: "Victoire de l'Ange !",
+  // Deux votes de suite à égalité : un duel départage. Ces phrases ont leur petite piste.
+  du_prevenir: "Si le prochain vote finit encore à égalité, un duel départagera les joueurs.",
+  du_ouvre: "Place au duel ! Le perdant sera condamné. Voici les adversaires...",
+  du_qui: "Touchez le nom de tous ceux qui sont à égalité.",
+  du_face: "Posez le téléphone entre vous deux. Chacun prend son côté.",
+  du_tour: "Chacun joue à son tour, sur ce téléphone.",
+  du_lune: "Dès que la lune devient rouge, touchez l'écran. Le plus lent a perdu. Celui qui touche trop tôt aussi.",
+  du_sept: "Comptez dans votre tête, et touchez l'écran au bout de sept secondes. Le plus loin a perdu.",
+  du_intrus: "Trouvez le loup caché, cinq fois de suite. Le plus lent a perdu.",
+  du_porte: "Frappez à la porte le plus vite possible, pendant six secondes. Celui qui frappe le moins a perdu.",
+  du_bras: "Touchez votre côté le plus vite possible, pour repousser l'autre jusqu'au bord.",
+  du_encore: "Encore à égalité ! On recommence.",
+  du_perdu: "Le duel est terminé. Il condamne...",
+  du_amour: "Si vous n'êtes pas du même camp, votre seul camp, c'est vous deux. Pour gagner, restez les deux derniers en vie.",
   b_regles2a: "La nuit, tout le monde ferme les yeux, et garde son téléphone en main. J'appelle les rôles un par un. Quand j'appelle le tien, ton téléphone vibre deux fois. Ouvre les yeux, et fais ton choix sur ton écran.",
   b_regles3a: "Les loups ouvrent les yeux ensemble. Ils se regardent, se mettent d'accord par gestes, et touchent tous le même nom. Au matin, j'annonce qui est mort.",
 });
@@ -549,7 +563,7 @@ for (const r of [...APPELES, 'loup']) { bref([r + '_on1', r + '_on'], `b_${r}_on
 bref('aube', 'b_aube'); bref('mort1', 'b_mort1'); bref('carte', null, 'mort1'); bref('indice_hesite', 'b_hesite'); bref('indice_traces', 'b_traces'); bref('indice_chiens', 'b_chiens'); for (const k of ['hesite', 'traces', 'chiens']) bref(`indice_${k}2`, null, `indice_${k}`);
 bref(['defi', 'defi_encore'], null, 'defi'); for (const k of Object.keys(DEFIS)) bref('defi_' + k, 'b_defi_' + k); bref('ia_debut', null);
 bref(['capitaine_vote', 'capitaine_vote_c'], 'b_capitaine', 'capitaine'); bref('capitaine_est', 'b_capitaine_est'); bref(['capitaine_mort', 'capitaine_cede'], 'b_capitaine_suite', 'succession');
-bref('debat', 'b_debat'); bref(['vous_avez', 't60x1', 't60x2', 't60x3', 't60x5', 't60x7', 't60x10', 'debat_libre', 'moitie', 'r60', 'r10'], null, 'debat'); bref('vote', 'b_vote'); bref(['scrutin', 'scrutin_secret'], 'b_scrutin', 'scrutin'); bref('vote_res', null); bref('secret_fin', 'b_verdict'); bref('condamne', 'b_condamne'); bref('tir_c', 'b_tir');
+bref('debat', 'b_debat'); bref(['vous_avez', 't60x1', 't60x2', 't60x3', 't60x5', 't60x7', 't60x10', 'debat_libre', 'moitie', 'r60', 'r10'], null, 'debat'); bref('vote', 'b_vote'); bref(['scrutin', 'scrutin_secret'], 'b_scrutin', 'scrutin'); bref('vote_res', null); bref('secret_fin', 'b_verdict'); bref('condamne', 'b_condamne'); bref(['du_prevenir', 'du_amour'], null); bref('tir_c', 'b_tir');
 for (const k of ['village', 'loups', 'amoureux', 'solitaire', 'flute', 'assassin', 'sectaire', 'ange']) bref('fin_' + k, 'b_fin_' + k); bref('merci', null);
 
 // Noms des rôles, annoncés quand une carte est retournée, et textes du guide.

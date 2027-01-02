@@ -1,4 +1,5 @@
 // Menus, préparation de la partie, réglages et palmarès.
+import { melange, melanges, memesCartes, nbLoups } from './melanges.js';
 import { ROLES, ORDRE, FAMILLES, STYLES, composer, verifier, equilibre, cartesNecessaires, totalCartes, texteDe, yeuxOuverts, nomRole, MIN, MAX } from './roles.js';
 import { LIGNES, REGLES, ABREGE } from './lignes.js';
 import { OPTIONS } from './moteur.js';
@@ -8,7 +9,8 @@ import { carte, lunes, titreCarte, chargerCartes } from './carte.js';
 import { CARTES, RARETES } from './cartes.js';
 import { adresses as imagesDesCartes } from './holo.js';
 import { Son, NARRATEURS, AMBIANCES, FONDS, cleNom } from './son.js';
-import { Jeu, partieEnCours, lignesDeScores } from './jeu.js';
+import { Jeu, partieEnCours } from './jeu.js';
+import { cielDeFin, corpsDeFin, garderPartie, heure, lignesDeScores, lignesDesParties, oublierParties, partieGardee } from './fin.js';
 import { BADGES, sceau, meilleurFlair, statistiques } from './badges.js';
 import { Salon, Invite, JeuHote, JeuInvite, inviteEnCours, ancienInvite, demanderPrenoms } from './chacun.js';
 import { habitues, garderHabitues, retenirPrenoms, prets, lireListe } from './prenoms.js';
@@ -45,6 +47,7 @@ const app = {
   reglages: reglagesGardes(),
   mj: lire('mj', false),   // un maître du jeu mène la partie avec ce seul téléphone
   ia: lire('ia', []), joueurs: lire('joueurs', []).slice(0, MAX), compo: lire('compo', null), style: lire('style', 'classique'),
+  melange: lire('melange', ''),   // le dernier mélange tout prêt choisi, même si on a changé des cartes depuis
 
   regler(cle, v) {
     this.reglages[cle] = v; ecrire('reglages', this.reglages);
@@ -75,12 +78,14 @@ const app = {
     const fermer = this.fermerBulle = () => { this.fermerBulle = null; u.classList.remove('vu'); setTimeout(() => { u.hidden = true; u.innerHTML = ''; }, 300); }; u.hidden = false; setTimeout(() => u.classList.add('vu'), 60);
     u.onclick = async e => { if (e.target.closest('[data-non]')) { fermer(); avis('Tu peux changer d’avis dans les réglages.'); } else if (e.target.closest('[data-oui]')) { fermer(); if (await this.basculerNotifs()) avis('C’est activé. Tu peux changer d’avis dans les réglages.', 3200); } };
   },
-  garder() { if (!this.salon) { ecrire('joueurs', this.joueurs); this.ia = this.ia.filter(n => this.joueurs.includes(n)); ecrire('ia', this.ia); } ecrire('compo', this.compo); ecrire('style', this.style); },
+  garder() { if (!this.salon) { ecrire('joueurs', this.joueurs); this.ia = this.ia.filter(n => this.joueurs.includes(n)); ecrire('ia', this.ia); } ecrire('compo', this.compo); ecrire('style', this.style); ecrire('melange', this.melange); },
   accorder(force) {   // la composition suit le nombre de joueurs
-    const n = this.joueurs.length; if (n < MIN) return;
+    const n = this.joueurs.length; if (n < MIN) return; const avant = this.compo ? totalCartes(this.compo) - (this.compo.voleur ? 2 : 0) : n;
+    // Un mélange tout prêt suit la table : le même, avec les cartes prévues pour ce nombre de joueurs. S'il n'existe pas à cette taille, ses cartes restent et des villageois complètent.
+    const suite = avant !== n && this.melange && memesCartes(this.compo, (melange(avant, this.melange) || {}).compo) && melange(n, this.melange); if (suite) { this.compo = { ...suite.compo }; return this.garder(); }
     const change = this.compo && totalCartes(this.compo) !== cartesNecessaires(this.compo, n);
     if (force || !this.compo || (change && this.style !== 'perso')) this.compo = composer(n, this.style === 'perso' ? 'classique' : this.style);
-    else if (verifier(this.compo, n).length) { this.completer(); if (verifier(this.compo, n).length) this.compo = composer(n, this.style === 'perso' ? 'classique' : this.style); }
+    else if (verifier(this.compo, n).length) { this.completer(); if (verifier(this.compo, n).length) { if (this.style === 'perso') { this.style = 'classique'; this.melange = ''; } this.compo = composer(n, this.style); } }
     this.garder();
   },
   completer() { const { villageois, ...c } = this.compo, m = cartesNecessaires(c, this.joueurs.length) - totalCartes(c); this.compo = m > 0 ? { ...c, villageois: m } : c; },
@@ -179,19 +184,25 @@ const app = {
   },
   // Mauvais prénom touché : on rend la place et on recommence.
   changerPrenom() { const j = this.jeu, code = this.invite && this.invite.code; if (j) j.quitter(); if (this.invite) this.invite.partir(); this.inviteFini(); oublier('invite'); oublier('monNom'); this.codeLu = code; this.aller('rejoindre'); },
-  vueRecue(vue) {
+  // deja : on avait prévenu le joueur, son téléphone ne vibre pas une deuxième fois.
+  vueRecue(vue, deja) {
     if (vue.fete !== undefined && vue.fete !== this.feteHote) { this.feteHote = vue.fete; this.decorer(); }
+    if (!deja && this.jeu instanceof JeuInvite && this.jeu.retenir(vue)) return this.inviteBouge();   // il lit encore la fin de la partie
     if (this.jeu instanceof JeuInvite && this.jeu.autrePartie(vue)) { this.jeu.ranger(); this.jeu = null; }   // une nouvelle partie commence : rien ne reste de la précédente
-    if (!(this.jeu instanceof JeuInvite)) { this.jeu = new JeuInvite(this, this.invite); fermerFeuille(true); this.entrerEnJeu(); } this.jeu.recevoir(vue); this.inviteBouge();
+    if (!(this.jeu instanceof JeuInvite)) { this.jeu = new JeuInvite(this, this.invite); if (deja) this.jeu.coups.add(vue.coup); fermerFeuille(true); this.entrerEnJeu(); } this.jeu.recevoir(vue); this.inviteBouge();
   },
+  jouerLaSuite() { const j = this.jeu, v = j && j.apres; if (!v) return; j.ranger(); this.jeu = null; this.vueRecue(v, true); },
   inviteBouge() { this.etatLien(); if (this.ou === 'rejoindre') majRejoindre(); },
   inviteFini() { this.invite = null; this.jeu = null; this.feteHote = undefined; this.decorer(); this.etatLien(); },
   etatLien() {
-    const i = this.invite, s = this.salon, enJeu = this.ou === 'jeu' && this.jeu && !this.jeu.fini, t = !enJeu ? '' : i ? (i.perdue || !i.liee ? 'Connexion perdue. On réessaie…' : i.pause ? 'La partie est en pause.' : '') : s && !s.liee ? 'Connexion perdue. On réessaie…' : '';
+    const i = this.invite, s = this.salon, enJeu = this.ou === 'jeu' && this.jeu && !this.jeu.fini && !this.jeu.aLaFin, t = !enJeu ? '' : i ? (i.perdue || !i.liee ? 'Connexion perdue. On réessaie…' : i.pause ? 'La partie est en pause.' : '') : s && !s.liee ? 'Connexion perdue. On réessaie…' : '';
     const l = $('#lien'); if (l.textContent !== t) l.textContent = t;
   },
   placePrise() { const j = this.jeu; this.invite = null; if (j) { this.jeu = null; j.ranger(); } this.inviteFini(); this.aller('accueil'); avis('Ta partie continue dans l’autre fenêtre de Hurlelune.', 6000); },
-  salleFermee() { if (!this.invite) return; const j = this.jeu; if (j) j.quitter(); else { this.invite.partir(); this.inviteFini(); } avis('L’hôte a fermé la partie.', 4000); this.aller('accueil'); },
+  salleFermee() {
+    if (!this.invite) return; const j = this.jeu; if (j && j.aLaFin) { this.invite.arreter(); this.invite = null; j.salleFermee(); return this.etatLien(); }   // il lit encore la fin : on ne le chasse pas
+    if (j) j.quitter(); else { this.invite.partir(); this.inviteFini(); } avis('L’hôte a fermé la partie.', 4000); this.aller('accueil');
+  },
 
   appliquer() { this.son.choisir(this.reglages.voix); this.son.volumes.voix = this.reglages.volVoix; this.son.volumes.amb = this.reglages.volAmb; this.son.volumes.fx = Math.min(1.2, this.reglages.volAmb * 1.15); this.son.regler(); },
   // Un prénom que personne ne porte déjà à table.
@@ -208,9 +219,9 @@ const app = {
     }
     return { parties: e.parties, l: this.classement(plus) };
   },
-  noterPartie(s, cfg = {}, badges = {}) {
-    const h = lire('palmares', []); h.unshift({ d: Date.now(), g: s.gagnant, n: s.nuits, j: s.joueurs.filter(p => !(cfg.robots || []).includes(p.i)).map(p => ({ n: p.nom, r: p.role, v: s.vainqueurs.includes(p.i) ? 1 : 0, s: p.vivant ? 1 : 0, l: p.loup ? 1 : 0, ...(badges[p.i] ? { b: badges[p.i] } : {}) })) });
-    ecrire('palmares', h.slice(0, 200));
+  noterPartie(s, cfg = {}, badges = {}, points = null, moi = null) {
+    const d = Date.now(), h = lire('palmares', []); h.unshift({ d, g: s.gagnant, n: s.nuits, j: s.joueurs.filter(p => !(cfg.robots || []).includes(p.i)).map(p => ({ n: p.nom, r: p.role, v: s.vainqueurs.includes(p.i) ? 1 : 0, s: p.vivant ? 1 : 0, l: p.loup ? 1 : 0, ...(badges[p.i] ? { b: badges[p.i] } : {}) })) });
+    ecrire('palmares', h.slice(0, 200)); garderPartie(d, s, { robots: cfg.robots || [], points, badges, moi: moi >= 0 ? moi : null });
   },
 };
 
@@ -223,7 +234,7 @@ const montrerVolet = () => { const v = $('.volet', vue), b = $('.bas', vue); if 
 const seTrahit = c => (c.voyante ? ['enrage', 'maudit'].filter(r => c[r]) : []);
 // La salle survit à une page rechargée : les téléphones s'y reconnectent tout seuls.
 const salleRecente = ms => { const g = lire('salle', null); return g && g.code && Date.now() - g.date < ms ? g : null; };
-const TITRE = document.title, TITRES = { mode: 'Comment jouer', salon: 'La salle', rejoindre: 'Rejoindre', joueurs: 'La table', cartes: 'Les cartes', veillee: 'La partie', guide: 'Personnages', regles: 'Règles', palmares: 'Palmarès', badges: 'Les badges', installer: 'L’appli', reglages: 'Réglages', credits: 'Crédits' };
+const TITRE = document.title, TITRES = { mode: 'Comment jouer', salon: 'La salle', rejoindre: 'Rejoindre', joueurs: 'La table', cartes: 'Les cartes', veillee: 'La partie', guide: 'Personnages', regles: 'Règles', palmares: 'Palmarès', partie: 'Une partie', badges: 'Les badges', installer: 'L’appli', reglages: 'Réglages', credits: 'Crédits' };
 const entete = (t, a = 'retour') => `<header class="entete"><button class="rond" data-a="${a}" aria-label="Retour">${ic('retour')}</button><h1>${t}</h1></header>`;
 // La barre du navigateur prend la couleur du ciel.
 const peindreBarre = () => { const m = $('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--fond').trim(); };
@@ -233,6 +244,11 @@ const choixDe = (cle, t, d, l) => `<div class="reglage" role="radiogroup" aria-l
 const PLACES = { joue: ['Je joue', 'Tu reçois une carte, comme les autres.'], mj: ['Maître du jeu', 'Tu ne joues pas. Tu vois toutes les cartes et chaque choix en direct, et tu mènes la partie.'], pose: ['Posé sur la table', 'Personne ne joue sur ce téléphone. Il raconte, au milieu de la table.'] };
 const place = s => (s.mj ? 'mj' : s.hote ? 'joue' : 'pose');
 const quiRaconte = () => choixDe('lecteur', 'Qui raconte ?', app.reglages.lecteur === 'mj' ? 'Le texte s’affiche sur ton écran, et c’est toi qui le lis. La partie avance quand tu touches « C’est dit ».' : 'Le narrateur parle, toi tu mènes la partie.', [['voix', 'Le narrateur'], ['mj', 'Moi, à voix haute']]);
+// Ce qui arrive quand le vote finit à égalité, selon le réglage.
+const phraseEgalite = () => ({
+  duel: 'La première fois, personne ne meurt. Si le vote suivant finit encore à égalité, un mini-jeu départage les joueurs : le perdant est condamné.', aussitot: 'Un mini-jeu départage les joueurs à égalité : le perdant est condamné.',
+  capitaine: app.reglages.capitaine ? 'Le capitaine choisit le condamné parmi les joueurs à égalité.' : 'Personne ne meurt, même si ça se répète.',
+}[app.reglages.egalite] + (app.compo && app.compo.bouc ? ' Mais si le Bouc émissaire est encore là, c’est lui qui meurt.' : ''));
 // Un réglage touché ailleurs que dans la page des réglages : on redessine l'écran sans bouger.
 // Un joueur IA ne peut pas ouvrir les yeux ni prendre le téléphone : avec lui, un téléphone seul passe toujours de main en main.
 const iaIci = () => !app.salon && !app.mj && app.joueurs.some(n => app.ia.includes(n));
@@ -245,14 +261,16 @@ const telephone = () => `${choixDe('theme', 'Couleurs', 'La nuit, l’écran res
 const narrateur = () => `<div class="reglage" role="radiogroup" aria-label="Explications du narrateur"><b>Explications du narrateur</b><span>${app.reglages.consignes === 'completes' ? 'Il redonne toutes les explications, même si vous les connaissez.' : 'Il explique chaque chose une fois, pour toujours. Ensuite, il va droit au but.'}</span><div class="puces">${[['courtes', 'Une seule fois'], ['completes', 'À chaque partie']].map(([v, n]) => `<button class="puce" role="radio" aria-checked="${app.reglages.consignes === v}" data-cle="consignes" data-val='"${v}"'>${n}</button>`).join('')}</div>${app.reglages.consignes === 'completes' ? '' : `<button class="b s fin" data-a="reexpliquer" ${lire('appris', []).length ? '' : 'disabled'}>${lire('appris', []).length ? 'Réécouter les explications' : 'Il expliquera tout à la prochaine partie'}</button>`}</div>`;
 const reexpliquer = b => { ecrire('appris', []); b.disabled = true; b.textContent = 'Il expliquera tout à la prochaine partie'; };
 const basculer = b => { app.regler(b.dataset.bascule, !app.reglages[b.dataset.bascule]); b.setAttribute('aria-checked', app.reglages[b.dataset.bascule]); };
+// Certains réglages changent le texte des autres. On garde la page où elle est, et le bouton qu'on vient de toucher.
+const redessiner = celui => { const y = window.scrollY; VUES[app.ou](); window.scrollTo(0, y); const b = $$('[data-cle], [data-bascule]', vue).find(celui); if (b) b.focus({ preventScroll: true }); };
 const brancherReglages = refaire => {
   vue.onclick = async e => {
     const b = e.target.closest('[data-bascule]'), c = e.target.closest('[data-cle]');
-    if (b && b.dataset.bascule === 'notifs') return app.basculerNotifs(b); if (b) return basculer(b);
+    if (b && b.dataset.bascule === 'notifs') return app.basculerNotifs(b); if (b) { basculer(b); return b.dataset.bascule === 'capitaine' ? redessiner(x => x.dataset.bascule === 'capitaine') : undefined; }
     if (c) {
       app.regler(c.dataset.cle, JSON.parse(c.dataset.val)); $$('[data-cle]', c.parentNode).forEach(x => x.setAttribute('aria-checked', x === c));
       if (c.dataset.cle === 'voix') essayerVoix(); if (c.dataset.cle === 'ambiance') essayerAmbiance(); if (c.dataset.cle === 'vibration') { await app.son.ouvrir(); vibrer(app, 'tour'); }
-      if (['nuit', 'temps', 'sorciere', 'eveil', 'indices', 'lecteur', 'consignes'].includes(c.dataset.cle)) { const y = window.scrollY, x = JSON.stringify([c.dataset.cle, c.dataset.val]); VUES[app.ou](); window.scrollTo(0, y); const b = $$('[data-cle]', vue).find(b => JSON.stringify([b.dataset.cle, b.dataset.val]) === x); if (b) b.focus({ preventScroll: true }); }
+      if (['nuit', 'temps', 'sorciere', 'eveil', 'indices', 'lecteur', 'consignes', 'egalite'].includes(c.dataset.cle)) redessiner(x => x.dataset.cle === c.dataset.cle && x.dataset.val === c.dataset.val);
       return;
     }
     const a = e.target.closest('[data-a]'); if (a && a.dataset.a === 'reexpliquer') return reexpliquer(a); if (a) refaire(a.dataset.a, a);
@@ -269,10 +287,16 @@ function dureeNuit() {
   const plus = n * (t + main) + 45 + (sorciere || app.compo.cupidon ? n * second + 8 : 0);
   return `Le même pour tous, pouvoir ou non. À ${n} joueurs, la première nuit dure environ ${min(plus)}. Les suivantes sont plus courtes.`;
 }
+// L'étiquette d'un mélange tout prêt : son nom, sa phrase, et toutes ses cartes d'un coup d'œil, les loups en premier.
+function etiquette(m, oui) {
+  const k = nbLoups(m.compo), v = m.compo.villageois || 0, l = ORDRE.filter(r => m.compo[r] && r !== 'villageois').sort((a, b) => !!ROLES[b].loup - !!ROLES[a].loup), dire = (q, t) => (q ? `${q} ${t}${q > 1 && !t.endsWith('s') ? 's' : ''}` : '');
+  const lu = `${m.nom}. ${m.txt} ${l.map(r => `${m.compo[r] > 1 ? m.compo[r] + ' ' : ''}${ROLES[r].nom}`).join(', ')}${v ? `, ${dire(v, 'villageois')}` : ''}.`;
+  return `<button class="melange" role="radio" aria-checked="${oui}" data-melange="${m.id}" aria-label="${esc(typo(lu))}"><b>${esc(m.nom)}</b><span>${esc(m.txt)}</span><span class="bande${l.length > 12 ? ' serre' : ''}">${l.map(r => med(r, m.compo[r])).join('')}</span><small>${[dire(k, 'loup'), dire(v, 'villageois')].filter(Boolean).join(', ')}</small></button>`;
+}
 // Une composition conseillée est équilibrée ; si on la retouche, la jauge part de là.
 function jauge(c, n) {
-  const cap = app.reglages.capitaine, brut = equilibre(c, cap), st = app.style === 'perso' ? app.deStyle : app.style; if (!STYLES[st] || st === 'chaos') return brut;
-  const b = equilibre(composer(n, st), cap); return brut - (Math.abs(b) > 4 ? b - Math.sign(b) * 4 : 0);
+  const cap = app.reglages.capitaine, brut = equilibre(c, cap), m = melange(n, app.melange), st = app.style === 'perso' ? app.deStyle : app.style; if (!m && (!STYLES[st] || st === 'chaos')) return brut;
+  const b = equilibre(m ? m.compo : composer(n, st), cap); return brut - (Math.abs(b) > 4 ? b - Math.sign(b) * 4 : 0);
 }
 let finAmbiance;
 async function essayerAmbiance() { await app.son.ouvrir(); app.appliquer(); clearTimeout(finAmbiance); app.son.ambiance(app.reglages.ambiance === 'hasard' ? FONDS[Math.floor(Math.random() * FONDS.length)] : app.reglages.ambiance, 0.6); finAmbiance = setTimeout(() => { if (app.ou !== 'jeu') app.son.ambiance(null); }, 7000); }
@@ -360,12 +384,12 @@ const VUES = {
   },
   // Un joueur a scanné le code : il donne son prénom.
   rejoindre() {
-    const c = app.codeLu, g = c && ancienInvite(c);
-    vue.innerHTML = `${entete('Rejoindre')}${!c && PEUT_SCANNER ? `<button class="b rouge" data-scan>${ic('qr')} Scanner le QR code</button><p class="doux">Ou écris le code affiché sous le QR code :</p>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
+    const c = app.codeLu, g = c && ancienInvite(c), r = !c && lire('invite', null), der = r && Date.now() - r.date < 6 * 3600e3 ? r : null;   // parti au menu, il peut revenir sans scanner
+    vue.innerHTML = `${entete('Rejoindre')}${der ? '<button class="b rouge" data-revenir>Retourner dans la dernière salle</button>' : ''}${!c && PEUT_SCANNER ? `<button class="b ${der ? 's' : 'rouge'}" data-scan>${ic('qr')} Scanner le QR code</button><p class="doux">Ou écris le code affiché sous le QR code :</p>` : ''}<form class="bloc">${c ? '' : '<input type="text" name="code" placeholder="Code de la partie" aria-label="Code de la partie" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">'}
       <input type="text" name="nom" placeholder="Ton prénom" aria-label="Ton prénom" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc((g && g.nom) || lire('monNom', ''))}"><button class="b${!c && PEUT_SCANNER ? ' s' : ''}">Entrer dans la partie</button></form>
       <p data-etat aria-live="polite"></p><div class="noms une" data-absents></div><div class="bloc" data-prets hidden></div><div data-proposer>${proposer()}</div><p class="doux">Garde cette page ouverte pendant toute la partie, et mets tes autres applications en silencieux.</p>`;
     const f = $('form', vue), entrer = nom => { const code = c || lireCode(f.code.value); if (!code) { $('[data-etat]', vue).textContent = 'Ce code n’est pas complet : il a huit lettres et chiffres.'; return; } if (!nom.trim()) return f.nom.focus(); app.codeLu = code; app.son.ouvrir(); if (!PEUT_VIBRER) app.son.preparer(['chouette']); app.entrerSalle(nom.trim()); };
-    f.onsubmit = e => { e.preventDefault(); entrer(f.nom.value); }; vue.onclick = e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-scan]')) return lireQR(); const j = e.target.closest('[data-je]'); if (j) { f.nom.value = j.dataset.je; return entrer(j.dataset.je); } if (e.target.closest('[data-a="retour"]')) { if (app.invite) { app.invite.partir(); app.inviteFini(); } history.back(); } };
+    f.onsubmit = e => { e.preventDefault(); entrer(f.nom.value); }; vue.onclick = e => { if (e.target.closest('[data-installer]')) return installer(); if (e.target.closest('[data-scan]')) return lireQR(); if (e.target.closest('[data-revenir]')) { app.son.ouvrir(); app.codeLu = der.code; VUES.rejoindre(); return app.entrerSalle(der.nom, der); } const j = e.target.closest('[data-je]'); if (j) { f.nom.value = j.dataset.je; return entrer(j.dataset.je); } if (e.target.closest('[data-a="retour"]')) { if (app.invite) { app.invite.partir(); app.inviteFini(); } history.back(); } };
     majRejoindre();
     if (app.finPrets) app.finPrets(); app.finPrets = null;
     const choisir = (l, jeu, recu) => {   // on touche son prénom, et on entre
@@ -426,8 +450,7 @@ const VUES = {
   cartes() {
     const n = app.joueurs.length; if (n < MIN) return app.aller(app.salon ? 'salon' : 'joueurs', true);
     if (!app.compo) app.accorder();
-    const defile = $('.defile', vue)?.scrollLeft || 0;
-    const c = app.compo, pb = verifier(c, n), eq = jauge(c, n), total = totalCartes(c), besoin = cartesNecessaires(c, n);
+    const l = melanges(n), c = app.compo, choisi = l.find(m => memesCartes(m.compo, c)), pb = verifier(c, n), eq = jauge(c, n), total = totalCartes(c), besoin = cartesNecessaires(c, n);
     const avisEq = Math.abs(eq) <= 4 ? 'Partie équilibrée' : eq > 0 ? (eq > 9 ? 'Village très favorisé' : 'Village un peu favorisé') : (eq < -9 ? 'Loups très favorisés' : 'Loups un peu favorisés');
     const traitres = seTrahit(c), sous = traitres.length ? (c[app.volet] && (app.volet === 'voyante' || traitres.includes(app.volet)) ? app.volet : traitres[0]) : null;   // le volet se déroule sous la carte qu'on vient d'ajouter
     const ligne = id => {
@@ -436,21 +459,28 @@ const VUES = {
     };
     const groupe = (t, l) => `<div class="famille"><h3>${t}</h3>${l.map(ligne).join('')}</div>`;
     vue.innerHTML = `${entete('Les cartes')}
-      <div class="bloc"><div class="puces defile" role="radiogroup" aria-label="Style de partie">${Object.entries(STYLES).map(([k, s]) => `<button class="puce" role="radio" aria-checked="${app.style === k}" data-style="${k}">${s.nom}</button>`).join('')}</div><p class="doux">${app.style === 'perso' ? 'Ta composition personnelle.' : STYLES[app.style].detail}</p></div>
-      <div class="choisies">${ORDRE.filter(r => c[r]).map(r => med(r, c[r])).join('')}</div>
+      <div class="bloc melanges"><h2>Dix mélanges pour ${n} joueurs</h2><div class="defile" role="radiogroup" aria-label="Mélanges tout prêts pour ${n} joueurs">${l.map(m => etiquette(m, m === choisi)).join('')}${Object.keys(STYLES).map(k => `<button class="melange simple" role="radio" aria-checked="${!choisi && app.style === k}" data-style="${k}"><b>${STYLES[k].nom}</b><span>${STYLES[k].detail}</span></button>`).join('')}</div></div>
+      <p class="doux compo">${choisi ? `Mélange choisi : ${esc(choisi.nom)}` : app.style === 'perso' || !STYLES[app.style] ? `Ta composition${melange(n, app.melange) ? `, à partir de « ${esc(melange(n, app.melange).nom)} »` : ' personnelle'}` : `${STYLES[app.style].nom} : ${STYLES[app.style].detail.replace(/^./, x => x.toLowerCase()).replace(/\.$/, '')}`}</p>
+      ${choisi ? '' : `<div class="choisies">${ORDRE.filter(r => c[r]).map(r => med(r, c[r])).join('')}</div>`}
       <div class="balance" aria-label="Équilibre"><div class="rail"><i style="left:${Math.max(3, Math.min(97, 50 + eq * 2.6))}%"></i></div><div><span>Loups</span><strong>${avisEq}</strong><span>Village</span></div></div>
       ${groupe('La meute', ORDRE.filter(r => ROLES[r].camp === 'loups'))}
       ${Object.entries(FAMILLES).map(([f, t]) => groupe(t, ORDRE.filter(r => ROLES[r].fam === f))).join('')}
       ${groupe('Seuls contre tous', ORDRE.filter(r => ROLES[r].camp === 'solo'))}
       <div class="bas"><p class="${pb.length ? 'alerte' : ''}">${pb.length ? esc(pb[0]) : `${total} cartes pour ${n} joueurs${besoin > n ? ', dont 2 au milieu pour le Voleur' : ''}`}</p><button class="b t fin" data-a="veillee" ${pb.length ? 'disabled' : ''}>Régler la partie</button><button class="b" data-a="partir" ${pb.length ? 'disabled' : ''}>Distribuer les cartes</button></div>`;
-    const d = $('.defile', vue); d.scrollLeft = defile; if (app.voletNeuf) setTimeout(montrerVolet, 60); app.voletNeuf = false;
+    const d = $('.defile', vue), marque = $('[aria-checked="true"]', d); if (app.ouMelanges === undefined || app.ouMelanges.n !== n) app.ouMelanges = { n, x: marque && choisi ? marque.offsetLeft - 20 : 0 };   // à l'arrivée, l'étiquette choisie est visible ; ensuite, la rangée reste où le doigt l'a laissée
+    d.scrollLeft = app.ouMelanges.x; d.onscroll = () => { app.ouMelanges.x = d.scrollLeft; }; if (app.voletNeuf) setTimeout(montrerVolet, 60); app.voletNeuf = false;
     const changer = (id, q) => {
-      const y = window.scrollY, avant = sous; if (app.style !== 'perso') app.deStyle = app.style; app.style = 'perso'; if (q > 0) app.compo[id] = q; else delete app.compo[id];
+      const haut = () => $('.famille', vue).offsetTop, y = window.scrollY - haut(), avant = sous; if (app.style !== 'perso') app.deStyle = app.style; app.style = 'perso'; if (q > 0) app.compo[id] = q; else delete app.compo[id];
       if (id === 'chaperon' && q && !app.compo.chasseur) { app.compo.chasseur = 1; avis('Le Chasseur est ajouté : le Chaperon rouge en a besoin.'); }
-      if (q > 0 && ['voyante', 'enrage', 'maudit'].includes(id)) app.volet = id; app.voletNeuf = !avant || app.volet !== avant; app.completer(); app.garder(); VUES.cartes(); window.scrollTo(0, y);
+      if (q > 0 && ['voyante', 'enrage', 'maudit'].includes(id)) app.volet = id; app.voletNeuf = !avant || app.volet !== avant; app.completer(); app.garder(); VUES.cartes(); window.scrollTo(0, y + haut());   // ce qui change au-dessus ne fait pas sauter la liste sous le doigt
     };
     vue.onclick = e => {
-      const s = e.target.closest('[data-style]'); if (s) { app.style = s.dataset.style; app.volet = null; app.voletNeuf = !sous; app.accorder(true); return VUES.cartes(); }
+      const g = e.target.closest('.melange'); if (g) {
+        const y = window.scrollY; app.volet = null; app.voletNeuf = false;
+        if (g.dataset.melange) { const m = l.find(x => x.id === g.dataset.melange); app.melange = m.id; app.style = 'perso'; app.compo = { ...m.compo }; app.garder(); } else { app.melange = ''; app.style = g.dataset.style; app.accorder(true); }
+        VUES.cartes(); window.scrollTo(0, y); const r = $('.defile', vue), x = $('[aria-checked="true"]', r); if (!x) return;
+        x.focus({ preventScroll: true }); const a = x.offsetLeft - 20, b = x.offsetLeft + x.offsetWidth + 20 - r.clientWidth, v = r.scrollLeft > a ? a : Math.max(r.scrollLeft, b); if (v !== r.scrollLeft) r.scrollTo({ left: v, behavior: app.reglages.calme ? 'auto' : 'smooth' }); return;   // l'étiquette touchée se montre en entier
+      }
       if (e.target.closest('.volet')) { if (app.toucherReglage(e)) $('.volet span', vue).textContent = typo(phraseVolet(traitres.includes('enrage'))); return; }
       const m = e.target.closest('[data-m]'); if (m) return changer(m.dataset.m, (c[m.dataset.m] || 0) - 1);
       const p = e.target.closest('[data-p]'); if (p) return changer(p.dataset.p, (c[p.dataset.p] || 0) + 1);
@@ -478,7 +508,8 @@ const VUES = {
       ${plusieurs ? choixDe('vote', 'Vote', 'Chacun vote sur son téléphone.', [['main', 'On voit qui vote quoi'], ['secret', 'Secret']]) : choixDe('vote', 'Vote', '', [['main', 'À main levée'], ['secret', 'Secret, sur le téléphone']])}
       ${tour && app.compo.sorciere ? choixDe('sorciere', 'La Sorcière', app.reglages.sorciere === 'voit' ? 'Elle joue une fois, au second tour, juste après les loups. Elle sait qui est attaqué.' : 'Elle joue au premier tour, sans savoir qui est attaqué.', [['voit', 'Après les loups'], ['aveugle', 'À l’aveugle']]) : ''}
       ${tour || (plusieurs && eveil !== 'appels') ? inter('rumeur', 'Rumeur du matin', 'Dès la deuxième nuit, chacun note qui il soupçonne. Au réveil, le narrateur annonce le nom le plus cité.') : ''}
-      ${inter('capitaine', 'Élire un capitaine', 'Sa voix compte double et tranche les égalités.')}
+      ${inter('capitaine', 'Élire un capitaine', 'Sa voix compte double.')}
+      ${choixDe('egalite', 'En cas d’égalité au vote', phraseEgalite(), [['duel', 'Un duel si ça se répète'], ['aussitot', 'Un duel tout de suite'], ['capitaine', app.reglages.capitaine ? 'Le capitaine tranche' : 'Personne ne meurt']])}
       ${inter('evenements', 'Événements du matin', 'Dès le deuxième jour, un imprévu change les règles de la journée.')}
       ${choixDe('parole', 'Tour de parole', 'Avant le débat, le narrateur donne la parole à chacun.', [[0, 'Non'], [15, '15 s'], [30, '30 s'], [45, '45 s']])}
       ${tour || (plusieurs && eveil !== 'appels') ? inter('contes', 'Contes de la nuit', plusieurs ? 'Pendant que chacun joue, le narrateur raconte une histoire.' : 'Pendant que le téléphone passe, le narrateur raconte une histoire.') : ''}
@@ -504,7 +535,7 @@ const VUES = {
   regles() {
     const plusieurs = !!app.salon, mj = !plusieurs && app.mj, tour = !plusieurs && !mj && (iaIci() || app.reglages.nuit === 'tour'), appele = plusieurs && app.reglages.eveil === 'appels', L = REGLES[appele ? 'appele' : plusieurs ? 'chacun' : mj ? 'mj' : tour ? 'tour' : 'appels'];
     const TEMPS = 'Quand le temps s’arrête, le nom que tu as touché est retenu. Si tu n’as rien touché, ton pouvoir n’est pas perdu : il attend la nuit suivante. Seuls Cupidon, l’Enfant sauvage, l’Héritier et le Voleur sont obligés de choisir. Pour eux, le hasard décide.';
-    const plus = ['En cas d’égalité, le capitaine tranche. Sans capitaine, personne n’est éliminé.', ...(plusieurs ? ['Si les loups ne sont pas d’accord quand le temps s’arrête, le hasard choisit entre leurs propositions.', 'La Sorcière joue juste après les loups : elle sauve, elle empoisonne, ou elle ne fait rien.', TEMPS, 'Un téléphone s’est éteint ? Rouvre la page, ou scanne encore le code et tape le même prénom.']
+    const plus = [`En cas d’égalité au vote : ${phraseEgalite().replace(/^./, x => x.toLowerCase())}`, 'Deux amoureux de camps différents n’ont plus qu’un camp : eux deux. Ils gagnent s’ils restent les deux derniers en vie.', ...(plusieurs ? ['Si les loups ne sont pas d’accord quand le temps s’arrête, le hasard choisit entre leurs propositions.', 'La Sorcière joue juste après les loups : elle sauve, elle empoisonne, ou elle ne fait rien.', TEMPS, 'Un téléphone s’est éteint ? Rouvre la page, ou scanne encore le code et tape le même prénom.']
       : tour ? ['Si les loups ne sont pas d’accord, ils revotent au second tour, seulement entre les joueurs déjà choisis. S’il y a encore égalité, le dernier loup tranche.', 'La Sorcière joue une seule fois par nuit, après les loups : elle sauve, elle empoisonne, ou elle ne fait rien.', 'Le premier à prendre le téléphone est tiré au hasard chaque nuit, puis on suit la table. L’ordre des prénoms ne dit rien des rôles.', TEMPS]
       : mj ? ['Quand quelqu’un doit apprendre un secret (les amoureux, un héritage, une morsure), le maître du jeu fait le tour de la table et touche son épaule.', 'Quand un rôle n’est plus là, le narrateur l’appelle quand même. Le maître du jeu attend un peu, pour que personne ne devine rien.', 'Le bouton avec l’œil montre toutes les cartes et le récit de la partie. Ne laisse personne regarder ton écran.']
       : ['Avec Cupidon, le Loup enragé, le Maudit, l’Héritier ou le Joueur de flûte, chaque carte porte un nom de nuit. Le narrateur s’en sert pour parler à quelqu’un devant tout le monde, sans dire qui c’est.'])];
@@ -526,11 +557,16 @@ const VUES = {
     const l = Object.values(q).sort((a, b) => b.v - a.v || b.v / b.p - a.v / a.p);
     const soir = app.classement(), parties = app.soiree().parties;
     vue.innerHTML = `${entete('Palmarès')}${soir.length ? `<div class="famille"><h3>Ce soir</h3><p class="doux">${parties} partie${parties > 1 ? 's' : ''}. Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(soir)}<button class="b s fin" data-a="zero">Remettre les scores à zéro</button></div>` : ''}${h.length ? `<p>${h.length} partie${h.length > 1 ? 's' : ''} jouée${h.length > 1 ? 's' : ''} sur ce téléphone.</p>
+      <div class="famille"><h3>Les parties</h3>${lignesDesParties(app.toutesLesParties ? h : h.slice(0, 5))}${h.length > 5 && !app.toutesLesParties ? `<button class="b s fin" data-a="toutes">Voir les ${h.length} parties</button>` : ''}</div>
       <div class="famille"><h3>Les joueurs</h3><div class="lignes">${l.slice(0, 40).map(x => `<button data-joueur="${esc(x.n)}"><span><strong>${esc(x.n)}</strong> <span class="doux">${x.p} partie${x.p > 1 ? 's' : ''}${x.l ? `, ${x.l} fois loup` : ''}</span></span><b>${x.v} victoire${x.v > 1 ? 's' : ''}</b>${ic('avant')}</button>`).join('')}</div><button class="b s fin" data-a="badges">Voir tous les badges</button></div>
       <div class="famille"><h3>Les camps</h3><div class="lignes">${Object.entries(camps).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><span>${C[k]}</span><b>${v}</b></div>`).join('')}</div></div>
-      <div class="famille"><h3>Dernières parties</h3><div class="lignes">${h.slice(0, 12).map(p => `<div><span>${new Date(p.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, ${p.j.length} joueurs</span><b>${C[p.g]}</b></div>`).join('')}</div></div>
       <button class="b t" data-a="effacer">Effacer le palmarès</button>` : '<p>Aucune partie terminée pour l’instant. Les victoires de chacun s’afficheront ici.</p><button class="b" data-a="mode">Lancer une partie</button>'}`;
-    vue.onclick = async e => { const j = e.target.closest('[data-joueur]'); if (j) return ficheStats(j.dataset.joueur); const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') return history.back(); if (a.dataset.a === 'badges') return app.aller('badges'); if (a.dataset.a === 'mode') return app.aller(app.salon ? 'salon' : 'mode'); if (a.dataset.a === 'zero') { if (await demander('Remettre les scores à zéro ?', 'Les points de la soirée seront effacés. Le reste du palmarès est gardé.', 'Effacer les points', 'Annuler', true)) { oublier('soiree'); VUES.palmares(); } return; } if (await demander('Effacer le palmarès ?', 'Toutes les parties enregistrées sur ce téléphone seront perdues.', 'Effacer le palmarès', 'Annuler', true)) { oublier('palmares'); VUES.palmares(); } };
+    vue.onclick = async e => { const q = e.target.closest('[data-partie]'); if (q) { app.partieLue = +q.dataset.partie; return app.aller('partie'); } const j = e.target.closest('[data-joueur]'); if (j) return ficheStats(j.dataset.joueur); const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'retour') { app.toutesLesParties = false; return history.back(); } if (a.dataset.a === 'toutes') { const y = window.scrollY; app.toutesLesParties = true; VUES.palmares(); return window.scrollTo(0, y); } if (a.dataset.a === 'badges') return app.aller('badges'); if (a.dataset.a === 'mode') return app.aller(app.salon ? 'salon' : 'mode'); if (a.dataset.a === 'zero') { if (await demander('Remettre les scores à zéro ?', 'Les points de la soirée seront effacés. Le reste du palmarès est gardé.', 'Effacer les points', 'Annuler', true)) { oublier('soiree'); VUES.palmares(); } return; } if (await demander('Effacer le palmarès ?', 'Toutes les parties enregistrées sur ce téléphone seront perdues.', 'Effacer le palmarès', 'Annuler', true)) { oublierParties(); VUES.palmares(); } };
+  },
+  // Une partie de l'historique, rouverte comme le jour où elle a fini.
+  partie() {
+    const p = app.partieLue && partieGardee(app.partieLue); if (!p) return VUES.palmares(); ciel(cielDeFin(p.s.gagnant), 'coin');
+    vue.innerHTML = `${entete(heure(p.d))}<section class="jeu fin relue">${corpsDeFin(p.s, { ...p, relu: true })}</section>`; vue.onclick = e => { if (e.target.closest('[data-a]')) history.back(); };
   },
 
   // Tous les badges, et qui les a le plus souvent reçus.
@@ -679,7 +715,7 @@ function ficheRole(id, liste) {
 
 // ---------- Hors ligne et installation ----------
 async function toutTelecharger(avance) {
-  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-bref', n.piste + '-mj', n.piste + '-badges', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
+  const c = await app.son.catalogue(), sons = [...Object.values(c.ambiances), ...Object.values(c.effets)].flatMap(x => x.f).map(f => app.son.adresse(f)), voix = [...new Set(Object.values(NARRATEURS).flatMap(n => [n.piste, n.piste + '-plus', n.piste + '-bref', n.piste + '-duel', n.piste + '-mj', n.piste + '-badges', ...Object.keys(FETES).map(f => `${n.piste}-${f}`)]))];
   const lots = []; for (const v of voix.filter(v => !v.includes('-'))) { const p = await app.son.prenoms(v + '-noms'); for (const l of Object.keys(p.octets)) lots.push([p, l]); }
   const dessins = imagesDesCartes(), total = sons.length + lots.length + voix.length * 25 + dessins.length * .5; let k = 0;
   for (const v of voix) { await app.son.piste(v, (r, t) => avance((k + (r / t) * 25) / total)); k += 25; avance(k / total); }
@@ -733,9 +769,9 @@ history.replaceState({ ou: 'accueil', n: 0 }, '');
 addEventListener('popstate', e => {
   const remettre = () => { app.pile.pop(); app.empiler(app.ou); };   // on reste où l'on est : l'écran quitté reprend sa place
   if (feuilleOuverte() && app.ou !== 'jeu') { app.essai++; fermerFeuille(); remettre(); return; }
-  if (app.ou === 'jeu' && app.jeu && !app.jeu.fini) { remettre(); if (feuilleOuverte()) fermerFeuille(); else app.jeu.pause(); return; }
-  if (app.jeu) { app.jeu.quitter(); app.jeu = null; }
-  let ou = (e.state && e.state.ou) || 'accueil', n = (e.state && e.state.n) || 0; if (ou === 'jeu' || !VUES[ou]) ou = 'accueil';
+  if (app.ou === 'jeu' && app.jeu && !app.jeu.fini && !app.jeu.aLaFin) { remettre(); if (feuilleOuverte()) fermerFeuille(); else app.jeu.pause(); return; }
+  const invite = app.jeu instanceof JeuInvite; if (app.jeu) { app.jeu.quitter(); app.jeu = null; }
+  let ou = (e.state && e.state.ou) || 'accueil', n = (e.state && e.state.n) || 0; if (ou === 'jeu' || !VUES[ou] || (invite && ou === 'rejoindre')) { ou = 'accueil'; history.replaceState({ ou, n }, ''); }   // un invité qui a fini de lire la fin retrouve le menu, pas la page du code
   app.pile = app.pile.slice(0, n + 1); while (app.pile.length <= n) app.pile.push(app.pile.length ? '?' : 'accueil'); app.pile[n] = ou; app.aller(ou, true);
 });
 const relier = () => { if (document.hidden) return; if (app.invite) app.invite.reveiller(); if (app.salon && app.salon.canal) app.salon.canal.reveiller(); };

@@ -1,7 +1,8 @@
 // Scénarios écrits à la main pour le tour dans le noir : on impose les cartes et les réponses, on vérifie la règle.
 // Usage : node outils/scenarios.mjs
 import { partie, distribuer } from '../js/moteur.js';
-import { ROLES, texteDe } from '../js/roles.js';
+import { ROLES, texteDe, MIN, MAX, ORDRE, verifier } from '../js/roles.js';
+import { melange, melanges, memesCartes, nbLoups } from '../js/melanges.js';
 
 const V = 'villageois', L = 'loup';
 function graine(compo, n, main, centre) {
@@ -165,7 +166,7 @@ test('téléphones : le temps s’arrête, le nom touché compte, le reste est p
 test('téléphones : chacun a quelque chose à toucher la nuit', () => { const t = jouerC([L, 'voyante', 'chasseur', V, V, V, V], (s, i) => (s.role === 'loup' ? 'temps' : undefined), { max: 2 }); for (let i = 1; i < 7; i++) { vrai(t.chez('N1', i).length >= 1, 'J' + i + ' nuit 1'); vrai(t.chez('N2', i, { k: 'cible' }).length === 1, 'J' + i + ' nuit 2'); } });
 test('première nuit : aucun soupçon, donc aucune rumeur au matin', () => { const t = jouerC([L, V, V, V, V, V, V], vise({ 0: [6] }), { opts: { rumeur: true }, max: 2 }); egal(t.p.filter(x => x.m === 'N1' && x.intuition).length, 0); egal(t.s.filter(s => s.rumeur && s.m === 'J1').length, 0); vrai(t.s.some(s => s.rumeur && s.m === 'J2'), 'rumeur du deuxième matin'); });
 test('téléphones : le vote est compté tout seul, le capitaine compte double', () => {
-  const t = jouerC([L, V, V, V, V, V, V], vise({ 0: [6] }), { opts: { capitaine: true }, max: 1, public: s => (s.k === 'scrutin' ? (s.election ? { 1: [1], 2: [1], 0: [0] } : { 0: [2], 1: [0], 2: [0], 3: [2], 4: [], 5: [2] }) : undefined) });
+  const t = jouerC([L, V, V, V, V, V, V], vise({ 0: [6] }), { opts: { capitaine: true, egalite: 'capitaine' }, max: 1, public: s => (s.k === 'scrutin' ? (s.election ? { 1: [1], 2: [1], 0: [0] } : { 0: [2], 1: [0], 2: [0], 3: [2], 4: [], 5: [2] }) : undefined) });
   const u = t.s.find(s => s.k === 'scores'); egal(u.urne, { 0: 3, 2: 3 }); egal(u.votes, { 0: 2, 1: 0, 2: 0, 3: 2, 4: null, 5: 2 }); egal(t.s.find(s => s.k === 'cible' && /tranche/.test(s.titre)).acteur, 1, 'le capitaine tranche sur son téléphone');
 });
 test('téléphones : vote secret, on ne dit pas qui a voté quoi', () => { const t = jouerC([L, V, V, V, V, V], vise({ 0: [5] }), { opts: { vote: 'secret' }, max: 1, public: s => (s.k === 'scrutin' ? { 1: [0], 2: [0] } : undefined) }); egal(t.s.find(s => s.k === 'scores').votes, null); egal(t.fin.gagnant, 'village'); });
@@ -235,6 +236,63 @@ test('rumeur : le nom le plus soupçonné est annoncé au matin, et la Sorcière
   const f = (s, i, m) => (s.intuition ? [i === 2 ? 3 : 2] : s.role === 'loup' ? (m === 'N1' ? 'temps' : [5]) : undefined), t = jouerC([L, 'sorciere', V, V, V, V, V], f, { opts: { rumeur: true }, max: 2 }), x = t.chez('N2', 1, { role: 'sorciere' })[0];
   egal(t.s.find(s => s.rumeur).titre, 'J2'); egal(t.s.find(s => s.rumeur).m, 'J2'); vrai(/J2 \(5\)/.test(x.note), x.note);
   const u = jouer([L, 'sorciere', V, V, V, V, V], Object.fromEntries([['N1 0 loup', 'temps'], ['N2 0 loup', [5]], ...[1, 3, 4, 5, 6].map(i => [`N2 ${i} intuition`, [2]])]), { opts: { rumeur: true } }); vrai(u.s.some(s => s.rumeur && s.titre === 'J2'), 'dans le tour aussi');
+});
+// ---------- Égalité au vote : rien la première fois, un duel la deuxième ----------
+// votes : { J1: [bulletins], J2: … }. Personne ne meurt la nuit.
+const parVotes = (main, votes, { opts = {}, max = 3, duel } = {}) => jouerC(main, (s, i) => (s.role === 'loup' ? 'temps' : undefined), { opts, max, public: (s, m) => (s.k === 'scrutin' ? (s.election ? { 0: [votes.cap ?? 0], 1: [votes.cap ?? 0] } : votes[m] || {}) : s.k === 'duel' && duel ? duel(s) : undefined) });
+const DEUX = { 0: [1], 1: [0], 2: [1], 3: [0] }, noms = (t, m) => t.s.filter(s => s.m === m && ['Égalité', 'Personne'].includes(s.titre)).map(s => s.titre);
+test('égalité : rien la première fois, un duel la deuxième, et le perdant est condamné', () => {
+  const t = parVotes([L, V, V, V, V, V, V], { J1: DEUX, J2: DEUX }, { duel: s => ({ p: 1, s: { 0: 410, 1: 900 } }) }), d = t.s.filter(s => s.k === 'duel');
+  egal(t.morts('J1'), []); egal(noms(t, 'J1'), ['Égalité', 'Personne']); vrai(/prochain vote/.test(t.s.find(s => s.m === 'J1' && s.titre === 'Personne').txt), 'on prévient'); egal(d.length, 1); egal([d[0].m, d[0].qui], ['J2', [0, 1]]); egal(t.morts('J2'), ['1:vote']);
+  egal(t.s.find(s => s.condamne).txt, 'Le duel a choisi.'); vrai(t.lien.journal().some(e => /^Duel entre J0 et J1\. J1 perd/.test(e.x)), 'récit : ' + t.lien.journal().map(e => e.x).join(' | '));
+});
+test('égalité : un vote qui condamne, ou un vote blanc, remet le compte à zéro', () => {
+  const a = parVotes([L, V, V, V, V, V, V, V], { J1: DEUX, J2: { 0: [5], 1: [5] }, J3: DEUX }); egal(a.morts('J2'), ['5:vote']); egal(a.s.filter(s => s.k === 'duel').length, 0, 'après une condamnation'); egal(a.morts('J3'), []);
+  const b = parVotes([L, V, V, V, V, V, V, V], { J1: DEUX, J2: { 0: [], 1: [] }, J3: DEUX }); egal(b.s.filter(s => s.k === 'duel').length, 0, 'après un vote blanc');
+  const c = parVotes([L, V, V, V, V, V, V, V], { J1: DEUX, J2: DEUX, J3: DEUX }, { duel: () => ({ p: 0, s: {} }) }); egal(c.fin && c.fin.gagnant, 'village', 'le loup perd le duel');
+});
+test('égalité : les deux autres réglages', () => {
+  const a = parVotes([L, V, V, V, V, V], { J1: DEUX }, { opts: { egalite: 'aussitot' }, max: 1 }); egal(a.s.filter(s => s.k === 'duel').map(s => s.m), ['J1']);
+  const b = parVotes([L, V, V, V, V, V], { J1: DEUX, J2: DEUX, J3: DEUX }, { opts: { egalite: 'capitaine' } }); egal(b.s.filter(s => s.k === 'duel').length, 0); egal([b.morts('J1'), b.morts('J2'), b.morts('J3')], [[], [], []], 'sans capitaine, personne ne meurt');
+});
+test('égalité : le Bouc émissaire meurt à la place des autres, sans duel', () => { const t = parVotes([L, 'bouc', V, V, V, V, V], { J1: { 0: [2], 2: [0] }, J2: { 0: [2], 2: [0] } }, { max: 2 }); egal(t.morts('J1'), ['1:bouc']); egal(t.s.filter(s => s.k === 'duel').length, 0, 'la mort du Bouc remet le compte à zéro'); });
+test('égalité : une réponse absurde ou un duel sans vainqueur, et le hasard choisit parmi eux', () => { for (const r of [1, null, { p: 9 }, { p: 5, s: {} }, {}]) { const t = parVotes([L, V, V, V, V, V, V, V], { J1: DEUX, J2: DEUX }, { max: 2, duel: () => r }); vrai(['0:vote', '1:vote'].includes(t.morts('J2')[0]), JSON.stringify(r) + ' ' + t.morts('J2')); } });
+test('égalité : jamais deux fois de suite le même jeu', () => { const t = parVotes([L, V, V, V, V, V, V, V, V, V, V, V], { J1: DEUX, J2: { 2: [3], 3: [2] }, J3: { 4: [5], 5: [4] }, J4: { 6: [7], 7: [6] } }, { opts: { egalite: 'aussitot' }, max: 4, duel: s => ({ p: s.qui.find(i => i), s: {} }) }), j = t.s.filter(s => s.k === 'duel').map(s => s.jeu); egal(j.length, 4); vrai(j.every((x, i) => x !== j[i - 1]), j.join()); });
+// La partie qui a donné l'idée : Robin (0) est capitaine et vote double, les deux amoureux (1 loup, 2 villageois) votent contre lui. Deux voix contre deux, pour toujours.
+test('à trois, le capitaine contre les deux amoureux : le duel débloque la partie', () => {
+  const compo = [V, L, V, 'cupidon'], prive = (s, i, m) => (s.role === 'cupidon' && s.k === 'cible' ? [1, 2] : s.role === 'loup' ? (m === 'N1' ? [3] : 'temps') : undefined), votes = { 0: [1], 1: [0], 2: [0] };
+  for (const [perdant, gagne] of [[0, 'amoureux'], [1, 'village']]) {
+    const t = jouerC(compo, prive, { opts: { capitaine: true }, max: 4, public: s => (s.k === 'scrutin' ? (s.election ? { 0: [0], 1: [0], 2: [0] } : votes) : s.k === 'duel' ? { p: perdant, s: { 0: 30, 1: 31 } } : undefined) }), u = t.s.find(s => s.k === 'scores' && s.m === 'J1');
+    egal(u.urne, { 0: 2, 1: 2 }, 'deux contre deux'); egal(t.s.filter(s => s.k === 'duel').map(s => [s.m, s.qui]), [['J2', [0, 1]]]); egal(t.fin.gagnant, gagne);
+  }
+});
+test('amoureux : chacun apprend quel est son camp, et rien de plus', () => {
+  const dit = (main, a, b, plus = {}) => { const t = jouerC(main, (s, i) => (s.role === 'cupidon' && s.k === 'cible' ? [a, b] : s.role === 'loup' ? 'temps' : undefined), { max: 2, ...plus }); return [a, b].map(i => [t.lien.fiche(i).couple, (t.p.filter(x => x.i === i && /amoureux/.test(x.txt || ''))[0] || {}).txt || '']); };
+  const m = dit([L, V, 'cupidon', V, V, V], 0, 1); egal(m.map(x => x[0]), ['nous', 'selon']); vrai(/Ton camp n’est plus la meute, c’est J1\./.test(m[0][1]), m[0][1]); vrai(/Si vos camps sont différents/.test(m[1][1]) && !/meute|J0/.test(m[1][1]), m[1][1]);
+  egal(dit([L, L, 'cupidon', V, V, V, V], 0, 1).map(x => x[0]), ['meute', 'meute']); egal(dit([V, V, 'cupidon', L, V, V], 0, 1).map(x => x[0]), ['selon', 'selon']);
+  egal(dit([L, 'traitre', 'cupidon', V, V, V, V], 0, 1).map(x => x[0]), ['selon', 'selon'], 'un loup ne devine pas le Traître'); egal(dit([L, V, 'cupidon', 'traitre', V, V, V], 0, 1).map(x => x[0]), ['selon', 'selon'], 'ni qu’il ne l’est pas');
+  egal(dit([L, 'solitaire', 'cupidon', V, V, V, V, V], 0, 1).map(x => x[0]), ['selon', 'seuls'], 'ni le Loup solitaire');
+});
+test('un seul téléphone : main levée, on demande qui est à égalité, sauf s’il ne reste que deux joueurs', () => {
+  const t = jouer([L, V, V, V, V, V], { 'N1 loup': 'temps', 'N2 loup': 'temps', 'N1 0 loup': 'temps', 'N2 0 loup': 'temps', 'J1 vote': 'egalite', 'J2 vote': 'egalite', 'J2  Qui est à égalité ?': [2, 4], 'J2 duel': s => ({ p: s.qui[1], s: { 2: 300, 4: 500 } }) }, { max: 2 });
+  egal(t.s.filter(s => s.titre === 'Qui est à égalité ?').map(s => [s.m, s.min, s.de.length]), [['J2', 2, 6]]); const d = t.s.find(s => s.k === 'duel'); egal([d.qui, d.face], [[2, 4], 1]); vrai(['lune', 'porte'].includes(d.jeu), d.jeu); egal(t.morts('J2'), ['4:vote']);
+});
+// ---------- Les mélanges tout prêts ----------
+test('mélanges : dix par taille de table, tous jouables, tous différents, et chaque phrase dit vrai', () => {
+  // Un rôle nommé dans la phrase doit être dans les cartes. L'Idiot du village y est appelé l'Idiot.
+  const cite = (t, r) => [r === 'idiot' ? 'Idiot' : ROLES[r].nom, ROLES[r].pluriel].filter(Boolean).some(x => new RegExp(`(?<![\\p{L}-])${x}(?![\\p{L}])`, 'u').test(t.replace(/’/g, "'")));
+  let cites = 0;
+  for (let n = MIN; n <= MAX; n++) {
+    const l = melanges(n); egal(l.length, 10, `à ${n}`); for (const k of ['id', 'nom', 'txt']) egal(new Set(l.map(m => m[k])).size, 10, `à ${n}, deux fois le même ${k}`);
+    l.forEach((m, i) => {
+      const ou = `${m.nom}, à ${n} :`; egal(verifier(m.compo, n), [], ou); vrai(Object.keys(m.compo).every(r => ROLES[r] && m.compo[r] <= ROLES[r].max && (!ROLES[r].pas || m.compo[r] === ROLES[r].pas)), ou + ' carte impossible');
+      vrai(!l.some((x, j) => j < i && memesCartes(x.compo, m.compo)), ou + ' mêmes cartes qu’un autre'); vrai(m.id === 'ancienne' || (m.compo.villageois || 0) <= n * 0.36, ou + ' trop de villageois');
+      vrai(m.txt.length <= 100 && !/[[\]|—]/.test(m.txt + m.nom) && m.nom.length <= 24, ou + ' texte ' + m.txt); egal(/(et|,) un loup\b/.test(m.txt) && nbLoups(m.compo) > 1, false, ou + ' un loup, ou des loups ?');
+      for (const r of ORDRE) if (r !== 'villageois' && cite(m.txt, r)) { cites++; vrai(m.compo[r], `${ou} la phrase parle de ${ROLES[r].nom}, qui n’y est pas`); }
+      vrai(!/amoureux|Cupidon/.test(m.txt) || m.compo.cupidon, ou + ' des amoureux sans Cupidon'); vrai(!/flûte/.test(m.txt) || m.compo.flute, ou + ' une flûte sans joueur'); egal(melange(n, m.id).nom, m.nom);
+    });
+  }
+  vrai(cites > 300, 'des rôles sont bien cités : ' + cites); egal(memesCartes({ loup: 1, voyante: 0 }, { loup: 1 }), true); egal(memesCartes({ loup: 1 }, { loup: 2 }), false); egal(melanges(3), []);
 });
 void ROLES;
 console.log(`${ok} scénarios conformes, ${ko} écart${ko > 1 ? 's' : ''}`); process.exit(ko ? 1 : 0);

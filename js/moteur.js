@@ -1,12 +1,12 @@
 // Moteur de règles. Aucun affichage ici : une partie est un générateur qui propose des scènes
 // et reçoit les réponses des joueurs. Même configuration + mêmes réponses = même partie,
 // ce qui permet de reprendre une partie interrompue ou de revenir en arrière.
-import { DEFIS, besoin, THEMES, PHRASES, JACQUES } from './defis.js';
+import { DEFIS, DUELS, besoin, THEMES, PHRASES, JACQUES, lireScore } from './defis.js';
 import { ROLES, NOMS_DE_NUIT, nomRole, texteDe, cartesNecessaires, totalCartes } from './roles.js';
 import { CONTES, idConte } from './contes.js';
 import { FETES } from './fetes.js';
 
-export const VERSION_MOTEUR = 9;
+export const VERSION_MOTEUR = 10;   // 10 : le duel. Une partie des versions 8 et 9 se reprend avec ses anciennes règles (voir partieEnCours)
 
 export function hasard(graine) {
   let a = graine >>> 0;
@@ -29,6 +29,7 @@ export const OPTIONS = {
   revele: 'role',        // 'role' | 'camp' | 'rien' : ce qu'on montre quand quelqu'un meurt
   capitaine: true,       // élection d'un capitaine le premier jour
   vote: 'main',          // 'main' | 'secret'
+  egalite: 'duel',       // 'duel' : rien la première fois, un mini-jeu si le vote suivant finit encore à égalité ; 'aussitot' : le mini-jeu dès la première ; 'capitaine' : le capitaine tranche
   debat: 180,            // secondes, 0 = libre
   parole: 0,             // secondes par joueur avant le débat, 0 = non
   evenements: false,     // un événement surprise chaque matin à partir du deuxième jour
@@ -129,7 +130,7 @@ export function* partie(cfg) {
   const G = {
     n: 0, moment: 'soir', honte: false, capitaine: null, vu: {}, retournees: {}, epuise: {}, loupMort: false, loupMortPublic: false,
     marques: [], tocsin: false, jugement: false, dictature: null, votants: null, punis: [], brule: null, rouille: null, ange: null, faim: 0, lune: false, hurle: false, hurleDemain: false, deuil: false,
-    evenement: null, chiens: false, vision: null, somnambule: false, question: null, condamne: null, heritages: [], cote: null, journal: [], scene: 0, rappel: null, defis: null,
+    evenement: null, chiens: false, vision: null, somnambule: false, question: null, condamne: null, egalites: 0, duel: null, heritages: [], cote: null, journal: [], scene: 0, rappel: null, defis: null,
   };
 
   // ---------- Outils ----------
@@ -350,9 +351,17 @@ export function* partie(cfg) {
   // Dans le tour, un secret est écrit sur le téléphone la prochaine fois que ce joueur l'a en main.
   const prevenir = (p, m) => { if (tour) p.messages.push(m); };
   const agitLaNuit = q => q.loup || (DE_NUIT.has(q.role) && !(G.honte && ROLES[q.role].pv)) || (G.n === 1 && PREMIERE_NUIT.has(q.role) && !(tour && ['voleur', 'chienloup'].includes(q.role)));
+  // Deux amoureux de camps différents n'ont plus qu'un camp : eux deux. On ne dit à chacun que ce qu'il sait déjà. Un loup connaît sa meute,
+  // mais un Loup solitaire peut s'y cacher, et un Traître se cacher en dehors : dans ces parties-là, il n'apprend que la règle, comme un villageois.
+  const couple = p => { const c = camp(p), q = J[p.amour]; return c !== 'village' && c !== 'loups' ? 'seuls' : !p.loup ? 'selon' : q.loup ? (compo.solitaire ? 'selon' : 'meute') : compo.traitre ? 'selon' : 'nous'; };
+  // À lire en quelques secondes, dans le noir : deux phrases, pas plus.
+  const campDesAmoureux = p => ({
+    meute: 'Vous êtes loups tous les deux : vous gagnez avec la meute.', nous: `Ton camp n’est plus la meute, c’est ${nom(p.amour)}. Pour gagner, soyez les deux derniers en vie.`,
+    seuls: `Ton camp, maintenant, c’est ${nom(p.amour)}. Pour gagner, soyez les deux derniers en vie.`, selon: 'Si vos camps sont différents, soyez les deux derniers en vie pour gagner.',
+  }[couple(p)]);
   const unir = (a, b) => {
     J[a].amour = b; J[b].amour = a; NU.couple = [a, b]; note(`Cupidon unit ${nom(a)} et ${nom(b)}.`);
-    for (const [x, y] of [[a, b], [b, a]]) prevenir(J[x], { role: 'cupidon', titre: nom(y), txt: `Cupidon t’a choisi. Tu es amoureux de ${nom(y)} : si l’un de vous meurt, l’autre aussi.` });
+    for (const [x, y] of [[a, b], [b, a]]) prevenir(J[x], { role: 'cupidon', titre: nom(y), txt: `Vous êtes amoureux. Si l’un de vous meurt, l’autre aussi. ${campDesAmoureux(J[x])}` });
   };
 
   const agir = {
@@ -930,7 +939,7 @@ export function* partie(cfg) {
       for (const r of ['chienloup', 'heritier', 'cupidon']) yield* reveil(r, jouer(r));
       if (appelable('cupidon')) {
         const a = NU.couple ? NU.couple.map(i => J[i].surnom) : [nomLeurre(), nomLeurre()];
-        yield S('leurre', { secret: 1, qui: NU.couple ? NU.couple.slice() : [], titre: 'Les amoureux', dit: opts.mj ? ['amour'] : [{ s: a[0] }, { s: a[1] }, 'amour'], ms: 6000 });
+        yield S('leurre', { secret: 1, qui: NU.couple ? NU.couple.slice() : [], titre: 'Les amoureux', dit: [...(opts.mj ? [] : [{ s: a[0] }, { s: a[1] }]), 'amour', { p: 500 }, 'du_amour'], ms: 6000 });
         yield S('dodo', { dit: ['amour_off'] });
       }
       yield* reveil('enfant', jouer('enfant'));
@@ -1229,7 +1238,7 @@ export function* partie(cfg) {
       if (max > 0) { if (tete.length === 1) elu = tete[0]; else ex = tete; }
       note(`Vote : ${Object.entries(urne).sort((a, b) => b[1] - a[1]).map(([i, v]) => `${nom(i)} ${v}`).join(', ') || 'que des bulletins blancs'}.`);
       yield S('scores', { urne, marques, votes: secret ? null : votes, dit: ['secret_fin'], titre: 'Dépouillement' });
-      if (!max) { yield S('voix', { titre: 'Personne', txt: 'Que des bulletins blancs.', dit: ['personne'] }); note('Personne n’est condamné.'); return null; }
+      if (!max) { G.egalites = 0; yield S('voix', { titre: 'Personne', txt: 'Que des bulletins blancs.', dit: ['personne'] }); note('Personne n’est condamné.'); return null; }
     } else if (opts.vote === 'secret' || ev === 'urne') {
       const urne = { ...marques };
       yield S('voix', { titre: 'Vote secret', txt: 'Faites passer le téléphone.', dit: [...dit, 'secret'] });
@@ -1242,20 +1251,22 @@ export function* partie(cfg) {
       if (max > 0) { if (tete.length === 1) elu = tete[0]; else ex = tete; }
       note(`Vote : ${Object.entries(urne).sort((a, b) => b[1] - a[1]).map(([i, v]) => `${nom(i)} ${v}`).join(', ') || 'que des bulletins blancs'}.`);
       yield S('scores', { urne, marques, dit: ['secret_fin'], titre: 'Dépouillement' });
-      if (!max) { yield S('voix', { titre: 'Personne', txt: 'Que des bulletins blancs.', dit: ['personne'] }); note('Personne n’est condamné.'); return null; }
+      if (!max) { G.egalites = 0; yield S('voix', { titre: 'Personne', txt: 'Que des bulletins blancs.', dit: ['personne'] }); note('Personne n’est condamné.'); return null; }
     } else {
       const brume = ev === 'brume';
       const r = yield S('vote', {
         dit: [...dit, brume ? 'vote_brume' : 'vote', { p: 900 }, 'compte', { p: 2500 }, ...(brume ? ['brume_fin'] : []), 'vote_res'],
         de: candidats, marques, capitaine: G.capitaine, muets: ids(V().filter(p => !votants.includes(p))), titre: 'Le vote',
       });
-      if (r === 'personne') { yield S('voix', { titre: 'Personne', txt: 'Aucun condamné aujourd’hui.', dit: ['personne'] }); note('Personne n’est condamné.'); return null; }
+      if (r === 'personne') { G.egalites = 0; yield S('voix', { titre: 'Personne', txt: 'Aucun condamné aujourd’hui.', dit: ['personne'] }); note('Personne n’est condamné.'); return null; }
       if (r === 'egalite') ex = candidats; else { elu = r[0]; J[elu].st.voix++; }
     }
+    let parDuel = false;
     if (elu === null) {
-      yield S('voix', { titre: 'Égalité', txt: 'Le village n’arrive pas à choisir.', dit: ['egalite'] });
-      const b = !G.honte && tient('bouc')[0];
+      G.egalites++; const b = !G.honte && tient('bouc')[0], duel = !b && (opts.egalite === 'aussitot' || (opts.egalite === 'duel' && G.egalites > 1));
+      yield S('voix', { titre: 'Égalité', txt: duel && G.egalites > 1 ? 'Encore une fois, le village n’arrive pas à choisir.' : 'Le village n’arrive pas à choisir.', dit: ['egalite'] });
       if (b) {
+        G.egalites = 0;
         yield* trepas([{ p: b, cause: 'bouc' }], () => ['bouc']);
         const reste = V();
         if (reste.length && !gagnant()) {
@@ -1265,12 +1276,24 @@ export function* partie(cfg) {
         return null;
       }
       const c = G.capitaine;
-      if (c !== null && J[c].vivant && votants.some(p => p.i === c)) {
+      if (duel) {
+        if (!chacun && ex === candidats && candidats.length > 2) ex = yield S('cible', { dit: ['du_qui'], jour: true, titre: 'Qui est à égalité ?', txt: 'Touche tous ceux qui ont reçu le plus de voix.', de: candidats, min: 2, max: candidats.length, ok: 'Lancer le duel' });
+        elu = yield* departager(ex); parDuel = true;
+      } else if (opts.egalite !== 'capitaine') {
+        yield S('voix', { titre: 'Personne', txt: 'Aucun condamné aujourd’hui. Si le prochain vote finit encore à égalité, un duel départagera.', dit: ['personne', { p: 400 }, 'du_prevenir'] }); note('Égalité : personne n’est condamné.'); return null;
+      } else if (c !== null && J[c].vivant && votants.some(p => p.i === c)) {
         const r = yield S('cible', { acteur: c, dit: [chacun ? 'tranche_c' : 'tranche'], jour: true, titre: 'Le capitaine tranche', txt: `${nom(c)}, qui est condamné ?`, de: ex, min: 1, max: 1, ok: 'Condamner' });
         elu = r[0];
       } else { yield S('voix', { titre: 'Personne', txt: 'Aucun condamné aujourd’hui.', dit: ['personne'] }); note('Égalité : personne n’est condamné.'); return null; }
     }
-    return yield* condamner(elu, ev);
+    G.egalites = 0; return yield* condamner(elu, ev, parDuel ? 'du_perdu' : 'condamne');
+  }
+  // Le duel : les joueurs à égalité jouent au même mini-jeu. Le moins bon est condamné.
+  function* departager(ex) {
+    const l = (!chacun && ex.length === 2 ? ['lune', 'porte'] : DUELS).filter(k => k !== G.duel), jeu = G.duel = l[Math.floor(alea() * l.length)];
+    const r = yield S('duel', { qui: ex, jeu, secs: DEFIS[jeu].secs, graine: Math.floor(alea() * 1e9), titre: 'Le duel', face: !chacun && ex.length === 2 ? 1 : 0, dit: ['du_ouvre', ...enListe(ex), { p: 500 }] });
+    const p = r && ex.includes(r.p) ? r.p : auSort(ex), points = r && r.s ? ex.filter(i => Number.isFinite(r.s[i])).map(i => `${nom(i)} : ${lireScore(jeu, r.s[i])}`) : [], noms = ex.map(nom), entre = `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
+    note(!r || r.sort ? `Duel entre ${entre}. Le hasard désigne ${nom(p)}.` : `Duel entre ${entre}. ${nom(p)} perd${points.length ? ` (${points.join(', ')})` : ''}.`); return p;
   }
 
   // Quelqu'un se lève pendant le verdict. Le moteur vérifie que c'est bien lui.
@@ -1289,7 +1312,7 @@ export function* partie(cfg) {
 
   function* condamner(i, ev, ligne = 'condamne') {
     const p = J[i], res = { i, mort: false, loup: p.loup };
-    yield S('voix', { condamne: 1, titre: p.nom, txt: ligne === 'condamne' ? 'Condamné par le village.' : 'Condamné par le Dictateur.', dit: [ligne, N(i)] });
+    yield S('voix', { condamne: 1, titre: p.nom, txt: ligne === 'condamne' ? 'Condamné par le village.' : ligne === 'du_perdu' ? 'Le duel a choisi.' : 'Condamné par le Dictateur.', dit: [ligne, N(i)] });
     const g = yield* seLever('chatelain', 'chatelain_appel', 'Le Châtelain se lève-t-il ?', 'C’est le Châtelain', ids(V()), q => !q.etat.pris, 'chatelain_faux', i);
     if (g) {
       g.etat.pris = 1; G.epuise.chatelain = true; note(`${g.nom}, le Châtelain, gracie ${p.nom}.`, g.i);
@@ -1327,7 +1350,7 @@ export function* partie(cfg) {
 
   const surnomUtile = !tour && !opts.mj && !!(compo.cupidon || compo.enrage || compo.maudit || compo.flute || compo.heritier);
   const fiche = p => ({
-    role: p.role, surnom: surnomUtile ? p.surnom : null, infecte: p.infecte, loup: p.loup, amour: p.amour, charme: p.charme, gestes: p.gestes,
+    role: p.role, surnom: surnomUtile ? p.surnom : null, infecte: p.infecte, loup: p.loup, amour: p.amour, charme: p.charme, gestes: p.gestes, couple: p.amour === null ? null : couple(p),
     modele: p.etat.modele ?? null, choix: p.etat.choix ?? null, cible: p.etat.cible ?? null, connus: p.etat.connus ?? null, cote: G.cote ? G.cote[p.i] : null,
   });
 

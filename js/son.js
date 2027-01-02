@@ -14,7 +14,7 @@ export const AMBIANCES = { hasard: 'Surprise', foret: 'Forêt', feu: 'Feu de cam
 export const FONDS = Object.keys(AMBIANCES).filter(k => !['hasard', 'aucune'].includes(k));   // « Surprise » en change chaque nuit
 
 // Chaque soirée à thème a sa propre piste : ses phrases (an_…) et son conte. Les badges aussi (bd_…).
-const PISTE_DE_FETE = { bd: 'badges', an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { if (id.startsWith('b_') || id === 'appele1') return '-bref'; const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
+const PISTE_DE_FETE = { bd: 'badges', an: 'an', hw: 'halloween', nl: 'noel', am: 'amour', ...Object.fromEntries(CONTES.map((c, i) => [`c${i}`, c.fete]).filter(x => x[1])) }, suiteDe = id => { if (id.startsWith('b_') || id === 'appele1') return '-bref'; if (id.startsWith('du_')) return '-duel'; const f = PISTE_DE_FETE[id.split('_')[0]]; return f && id.includes('_') ? '-' + f : id.startsWith('mj_') ? '-mj' : /^(c\d+_|g_|ga_|regles)/.test(id) ? '-plus' : ''; };
 const AVANCE = 480, AVANCE_FX = 360;   // le temps que le message arrive partout avant l'heure dite (ms)
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
@@ -105,7 +105,7 @@ export class Son {
       const l = [...new Set(noms.map(cleNom).filter(c => p.clips[c]).map(c => c[0]))]; let k = 0;
       await Promise.allSettled(l.map(x => this.lot(p, x).then(() => { lots = ++k / l.length; maj(); }))); lots = 1; maj();
     });
-    const r = await Promise.allSettled([lire, appeler, this.piste(n + '-bref'), mj ? this.piste(n + '-mj') : null, fete ? this.piste(n + '-' + fete) : null]);
+    const r = await Promise.allSettled([lire, appeler, this.piste(n + '-bref'), this.piste(n + '-duel'), mj ? this.piste(n + '-mj') : null, fete ? this.piste(n + '-' + fete) : null]);
     if (r[0].status === 'fulfilled') this.piste(n + '-plus').catch(() => {}).then(() => this.piste(n + '-badges')).catch(() => {});   // le reste arrive pendant la partie
     return r[0].status === 'fulfilled';
   }

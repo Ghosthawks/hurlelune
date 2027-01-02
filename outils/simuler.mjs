@@ -2,6 +2,7 @@
 import { partie } from '../js/moteur.js';
 import { ROLES, ORDRE, composer, verifier, STYLES, cartesNecessaires, totalCartes } from '../js/roles.js';
 import { LIGNES } from '../js/lignes.js';
+import { DUELS } from '../js/defis.js';
 const N = +(process.argv[2] || 20000), MODES = process.argv[3] ? [process.argv[3]] : ['tour', 'tour', 'appels', 'mj', 'chacun', 'chacun'];   // mj : les appels, avec un maître du jeu
 const MUETS = new Set(['nuit1', 'nuit', 'tour1', 'tour', 'passe1', 'tour2', 'tour_fin', 'chacun1', 'chacun', 'chacun_tour1', 'chacun_tour', 'chacun2', 'chacun_fin', 'an_nuit', 'hw_nuit', 'nl_nuit', 'am_nuit']);   // tout ce que le narrateur a le droit de dire la nuit dans le tour
 const passages = { laps: 0, temps: 0, vagues: 0, retards: 0, meutes: 0, appels: 0, vides: 0 };
@@ -28,7 +29,7 @@ for (let g = 0; g < N; g++) {
   const n = 4 + Math.floor(rnd() * 22), styles = Object.keys(STYLES);
   const compo = rnd() < .5 ? composer(n, au(styles)) : compoLibre(n);
   ok(!verifier(compo, n).length, 'composition invalide ' + verifier(compo, n), compo);
-  const opts = { revele: au(['role', 'camp', 'rien']), capitaine: rnd() < .6, vote: au(['main', 'secret']), debat: au([0, 60, 120, 180, 300, 420, 600]), parole: au([0, 0, 30]), consignes: au(['courtes', 'completes']), evenements: rnd() < .4, contamines: rnd() < .5, nuit: au(MODES), fete: au(['', '', 'an', 'halloween', 'noel', 'amour']), eveil: au(['appels', 'appels', 'ensemble', 'tour']), indices: au(['premier', 'toujours', 'jamais']), rumeur: rnd() < .8, temps: au([8, 10, 15, 20, 30]), sorciere: au(['voit', 'aveugle']), contes: rnd() < .8 }; if (opts.nuit === 'mj') Object.assign(opts, { nuit: 'appels', mj: true });
+  const opts = { revele: au(['role', 'camp', 'rien']), capitaine: rnd() < .6, vote: au(['main', 'secret']), debat: au([0, 60, 120, 180, 300, 420, 600]), parole: au([0, 0, 30]), consignes: au(['courtes', 'completes']), evenements: rnd() < .4, egalite: au(['duel', 'duel', 'aussitot', 'capitaine']), contamines: rnd() < .5, nuit: au(MODES), fete: au(['', '', 'an', 'halloween', 'noel', 'amour']), eveil: au(['appels', 'appels', 'ensemble', 'tour']), indices: au(['premier', 'toujours', 'jamais']), rumeur: rnd() < .8, temps: au([8, 10, 15, 20, 30]), sorciere: au(['voit', 'aveugle']), contes: rnd() < .8 }; if (opts.nuit === 'mj') Object.assign(opts, { nuit: 'appels', mj: true });
   const lien = {}, cfg = { noms: Array.from({ length: n }, (_, i) => 'J' + i), compo, opts, graine: Math.floor(rnd() * 2 ** 32), lien };
   const reps = [], it = partie(cfg); let s = it.next(), k = 0; const morts = new Set(); let tenu = null, lap = null, vague = null;
   try {
@@ -78,6 +79,10 @@ for (let g = 0; g < N; g++) {
         reps.push(r); s = it.next(r); continue;
       }
       if (v.k === 'scrutin') { r = {}; ok(v.votants.length && v.secs > 0, 'scrutin vide'); for (const i of v.votants) { ok(table[i].vivant, 'un mort vote'); const l = v.de.filter(x => v.soi || x !== i); if (rnd() < .8 && l.length) r[i] = [au(l)]; else if (rnd() < .5) r[i] = []; } reps.push(r); s = it.next(r); continue; }
+      if (v.k === 'duel') {   // deux votes de suite à égalité : ceux qui s'affrontent sont vivants, et le perdant est vraiment l'un d'eux
+        ok(opts.egalite !== 'capitaine', 'un duel alors que le capitaine tranche', v); ok(v.qui.length > 1 && new Set(v.qui).size === v.qui.length, 'duel à moins de deux', v); for (const i of v.qui) ok(table[i].vivant, 'un mort se bat', v); ok(DUELS.includes(v.jeu) && v.secs > 0, 'jeu de duel', v); ok(!v.face || (v.qui.length === 2 && ['lune', 'porte'].includes(v.jeu) && opts.nuit !== 'chacun'), 'face-à-face impossible', v);
+        passages.duels = (passages.duels || 0) + 1; r = rnd() < .1 ? 1 : rnd() < .1 ? { p: 99 } : { p: au(v.qui), s: Object.fromEntries(v.qui.map(i => [i, rnd() < .1 ? null : Math.floor(rnd() * 9000)])) }; reps.push(r); s = it.next(r); ok(s.done || s.value.k === 'voix' && s.value.condamne, 'le duel ne condamne personne', s.value); continue;
+      }
       if (v.k === 'leve') { ok(v.acteur === null || table[v.acteur].vivant, 'un mort se lève'); r = v.acteur !== null && rnd() < .4 ? 'oui' : 'non'; reps.push(r); s = it.next(r); continue; }
       if (v.main !== undefined && v.k !== 'rendre' && rnd() < .06) { passages.temps++; reps.push('temps'); s = it.next('temps'); ok(s.value && s.value.k === 'rendre' && s.value.main === v.main, 'le temps écoulé ne rend pas le téléphone', s.value); continue; }
       if (v.k === 'cible' || v.k === 'bulletin') {

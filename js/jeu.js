@@ -7,9 +7,11 @@ import { ICONES } from './icones.js';
 import { ecrire, oublier, lire } from './stockage.js';
 import { FONDS } from './son.js';
 import { animer } from './fetes.js';
-import { attribuer, listeBadges, vitrine, meilleurFlair, annonces, suivreAnnonce } from './badges.js';
+import { attribuer, listeBadges, annonces, suivreAnnonce } from './badges.js';
+import { cielDeFin, corpsDeFin } from './fin.js';
 import { vibrer } from './alertes.js';
-import { DEFIS, jouer as jouerDefi, images } from './defis.js';
+import { DEFIS, derniers, images, jouer as jouerDefi, lireScore, MANCHES, scoreIA, tirer } from './defis.js';
+import { affiche, classement, face, regle } from './duel.js';
 import { decider, voter, avis, direAvis, ecrireAvis } from './cerveau.js';
 import { carte, chargerCartes } from './carte.js';
 import { nuitTombe, lettres, fermer, ouvrir, prechargerNuit } from './gravure.js';
@@ -24,7 +26,8 @@ const PATTE = `<svg class="patte" viewBox="0 0 512 512" aria-hidden="true">${ICO
 const MOI = [['Montre au maître du jeu ', 'Montre-moi '], ['montrez votre proie au maître du jeu', 'montrez-moi votre proie'], ['Si le maître du jeu touche', 'Si je touche'], ['Le maître du jeu te montre', 'Je te montre'], ['Je distribue les cartes. Le maître du jeu fait passer', 'Je distribue les cartes, et je fais passer'], ['Le maître du jeu fait passer', 'Je fais passer'], ['Rendez le téléphone au maître du jeu, et montez le son', 'Rendez-moi le téléphone'], ['il montre au maître du jeu', 'il me montre'], ['Le maître du jeu annonce', 'J’annonce'], ['Le maître du jeu la lui montre', 'Je la lui montre'], ['dites-le au maître du jeu', 'dites-le-moi']];
 // Ce que les loups se disent la nuit, d'un doigt : rien à écrire, rien à entendre.
 export const SIGNES = ['D’accord', 'Suis mon choix', 'Pas cette personne', 'Elle a un pouvoir', 'On me soupçonne', 'Demain, on s’ignore', 'Demain, vote comme moi'];
-const NOCTURNES = ['loups', 'solitaire', 'assassin', 'poison', 'exorcisme', 'curiosite', 'feu', 'rouille'];
+// Ce qu'un amoureux relit sur sa carte : avec qui il gagne.
+const CAMP_DES_AMOUREUX = { meute: 'Vous gagnez avec la meute.', nous: 'Ton camp, c’est vous deux, seuls contre tous.', seuls: 'Ton camp, c’est vous deux, seuls contre tous.', selon: 'Camps différents ? Gagnez à deux, seuls contre tous.' };
 
 export class Jeu {
   constructor(app, cfg, reponses = []) {
@@ -151,6 +154,7 @@ export class Jeu {
       if (s.moment !== x.moment || s.nuit !== x.nuit) return -1;
       if (this.mjSeul && s.moment === 'nuit') { if (['cible', 'choix'].includes(x.k)) return i; continue; }
       if (s.moment === 'nuit' && x.role !== s.role) return -1;
+      if (x.k === 'duel') return -1;   // un duel perdu ne se rejoue pas
       if (['cible', 'choix', 'vote', 'bulletin', 'debat'].includes(x.k)) return i;
       if (s.moment === 'nuit' && x.k === 'info') return -1;   // on ne rejoue pas une carte déjà vue
     }
@@ -281,7 +285,7 @@ export class Jeu {
     const r = ROLES[f.role], lignes = [];
     if (f.infecte) lignes.push('Tu as été contaminé : tu joues avec les loups.');
     else if (f.loup && !r.loup) lignes.push('Tu joues maintenant avec les loups.');
-    if (f.amour !== null && f.amour !== undefined && this.jourAtteint()) lignes.push(`Tu es amoureux de ${this.nom(f.amour)}.`);
+    if (f.amour !== null && f.amour !== undefined && this.jourAtteint()) lignes.push(`Tu es amoureux de ${this.nom(f.amour)}. ${CAMP_DES_AMOUREUX[f.couple] || ''}`.trim());
     if (f.charme) lignes.push('Tu es sous le charme de la flûte.');
     if (f.modele !== null && f.modele !== undefined && this.jourAtteint()) lignes.push(`Ton modèle : ${this.nom(f.modele)}.`);
     if (f.choix !== null && f.choix !== undefined) lignes.push(`Tu hériteras de ${this.nom(f.choix)}.`);
@@ -385,7 +389,11 @@ export class Jeu {
     z.classList.add('tiree'); const t = $('.tirage', this.vue); if (t) { t.textContent = typo(s.titre); lettres(t, { toujours: true }); } return this.attendre(1700, jeton);
   }
   async tirerAuSort(s, jeton) { this.dessinerRoue(s); return (await this.dire(s.intro, jeton)) && (await this.attendre(this.r.calme ? 0 : 700, jeton)) && (await this.tournerRoue(s, jeton)); }
-  regleDefi(s, bas = '') { ciel('jour', 'monte'); return this.page(`<img class="objet" src="${roue.vignette(s.jeu)}" alt="" width="132" height="132"><h2>${esc(s.titre)}</h2><p class="regle">${esc(s.txt)}</p>${bas}`, 'narre', s); }
+  // Avec deux gros boutons en bas, la lune s'efface : sur un petit écran, la règle doit se lire en entier sans défiler.
+  regleDefi(s, bas = '') {
+    const serre = /class="bas/.test(bas), x = `<img class="objet" src="${roue.vignette(s.jeu)}" alt="" width="132" height="132"><h2>${esc(s.titre)}</h2><p class="regle">${esc(s.txt)}</p>`;
+    ciel('jour', serre ? 'cachee' : 'monte'); return this.page(serre ? `<div class="voit">${x}</div>${bas}` : x + bas, serre ? '' : 'narre', s);
+  }
   retenirDefi(s) { ecrire('defis', [...lire('defis', []).filter(x => x !== s.jeu), s.jeu]); }   // pour ne pas retomber tout de suite sur le même
   // Autour de la table : le narrateur explique, le village joue, et ce téléphone compte les réussites.
   async s_defi(s, jeton) {
@@ -425,6 +433,42 @@ export class Jeu {
     const p = await this.decompte(s, jeton); if (!p) return null;
     const v = await jouerDefi(s.jeu, p, { graine: s.graine, med, son: (n, x) => this.son.effet(n, x, true), stop: () => jeton !== this.jeton }); return jeton === this.jeton ? v : null;
   }
+
+  // ---------- Le duel : deux votes de suite à égalité ----------
+  afficheDuel(s) { ciel('jour', 'monte'); return this.page(`<h2>${esc(s.titre)}</h2>${affiche(s.qui.map(i => this.nom(i)))}<p data-legende=""></p>`, 'narre duel', s); }
+  resultatDuel(s, l, scores, perdus) { ciel('jour', 'monte'); return this.page(`<h2>${perdus.length > 1 ? 'Égalité' : esc(s.titre)}</h2>${classement(s.jeu, l, scores, perdus, i => this.nom(i))}<p data-legende=""></p>`, 'narre duel', s); }
+  // Un seul téléphone pour tous. Ceux qui finissent derniers ensemble recommencent, entre eux.
+  async s_duel(s, jeton) {
+    const gens = s.qui.filter(i => !this.estIA(i)), tous = {}, hasard = l => this.repondre({ p: tirer(l), s: tous, sort: 1 }, jeton); let l = s.qui.slice();
+    this.afficheDuel(s); if (!(await this.dire(s.dit, jeton))) return;
+    if (gens.length) {
+      const r = regle(s.jeu, s.face, gens.map(i => this.nom(i)), s.qui.filter(i => this.estIA(i)).map(i => this.nom(i))), p = this.regleDefi({ ...s, ...r }, '<div class="bas pleine"><button class="b" data-go>C’est parti</button><button class="b t fin" data-sort>Tirer au sort</button></div>');
+      const va = await new Promise(o => { $('[data-go]', p).onclick = () => o(1); $('[data-sort]', p).onclick = () => o(0); this.dire(r.dit, jeton); }); this.son.taire(); this.legende(''); if (jeton !== this.jeton) return; if (!va) return hasard(l);
+    }
+    for (let m = 0; m < MANCHES && l.length > 1; m++) {
+      if (m && !(await this.dire(['du_encore'], jeton))) return; const x = s.face ? await this.mancheFace(s, l, jeton) : await this.manche(s, l, m, jeton); if (!x || jeton !== this.jeton) return;
+      Object.assign(tous, x.scores); const avant = l; l = x.perdus; if (s.face) continue;
+      this.resultatDuel(s, avant, x.scores, l); this.son.effet('gong', 0.7); if (!(await this.attendre(l.length > 1 ? 1500 : 3000, jeton))) return;
+    }
+    if (l.length > 1) return hasard(l); this.repondre({ p: l[0], s: tous }, jeton);
+  }
+  // À deux : le joueur est en bas, et l'IA, s'il y en a une, en haut.
+  async mancheFace(s, l, jeton) {
+    const o = this.estIA(l[1]) ? [l[1], l[0]] : l; if (this.estIA(o[1])) { const scores = { [l[0]]: scoreIA(s.jeu), [l[1]]: scoreIA(s.jeu) }, perdus = derniers(s.jeu, l, scores); this.resultatDuel(s, l, scores, perdus); return (await this.attendre(2600, jeton)) ? { scores, perdus } : null; }   // deux IA : on regarde
+    const r = await face($('.jeu', this.vue), { jeu: s.jeu, noms: o.map(i => this.nom(i)), ia: o.map(i => this.estIA(i)), son: (n, x) => this.son.effet(n, x, true), stop: () => jeton !== this.jeton });
+    const scores = {}; r.s.forEach((v, k) => { if (v !== undefined) scores[o[k]] = v; }); return { scores, perdus: r.perdu === null ? l : [o[r.perdu]] };
+  }
+  // À trois ou plus : le téléphone passe de main en main. Personne ne voit la même partie que le précédent.
+  async manche(s, l, m, jeton) {
+    const scores = {}; for (const i of l) if (this.estIA(i)) scores[i] = scoreIA(s.jeu);
+    for (const i of l) {
+      if (this.estIA(i)) continue; ciel('jour', 'cachee'); const g = this.page(`<div class="voit"><p>${this.mjSeul ? 'Donne' : 'Passe'} le téléphone à</p><h2 class="geant">${esc(this.nom(i))}</h2><p class="doux">${esc(DEFIS[s.jeu].titre)}</p></div><div class="bas"><button class="b" data-moi>C’est moi</button></div>`, '', s);
+      await new Promise(o => { $('[data-moi]', g).onclick = o; }); if (jeton !== this.jeton) return null; const v = await this.lancerDefi({ ...s, graine: s.graine + i * 131 + m * 7919 }, jeton); if (v === null) return null;
+      scores[i] = v; ciel('jour', 'centre'); this.page(`<h2>${lireScore(s.jeu, v)}</h2><p>${esc(this.nom(i))}</p>`, 'narre', s); if (!(await this.attendre(1700, jeton))) return null;
+    }
+    return { scores, perdus: derniers(s.jeu, l, scores) };
+  }
+
   // « Tous la même idée » : six images, on choisit celle que les autres vont choisir.
   ecranImages(s, choisir) {
     ciel('jour', 'cachee'); const l = images(s.graine), n = s.comptes, p = this.page(`<h2>${n ? 'Dernier essai' : 'Tous la même idée'}</h2><p>${n ? 'Voici ce que tout le monde vient de choisir.' : 'Choisis l’image que les autres vont choisir.'}</p><div class="grille six">${l.map((x, i) => `<button data-i="${i}" aria-pressed="${s.mien === i}">${carte(x, { inerte: 1, fige: 1 })}${n ? `<b>${n[i] || 0}</b>` : ''}</button>`).join('')}</div>`, 'acte', { ...s, chrono: 1 });
@@ -479,7 +523,7 @@ export class Jeu {
   }
   s_info(s, jeton) {
     ciel({ nuit: 'nuit', soir: 'crepuscule' }[s.moment] || 'jour', 'cachee');
-    const p = this.page(`${this.iaReveillee(s) ? '' : this.pourMJ(s)}<div class="voit">${s.voit || s.role ? carte(s.voit || s.role, { inerte: 1, mordue: s.mordu }) : ''}<h2>${esc(s.titre)}</h2>${s.liste ? `<ul>${s.liste.map(i => `<li>${esc(this.nom(i))}</li>`).join('')}</ul>` : ''}${s.mordu === undefined ? `<p>${esc(s.txt)}</p>` : `<p>${esc(nomRole(s.voit))}</p><p class="${s.mordu ? 'mordu' : 'doux'}">${s.mordu ? 'Contaminé : ce joueur est devenu loup.' : 'Pas contaminé.'}</p>`}</div><div class="bas"><button class="b" data-ok>${this.mjSeul ? 'C’est vu' : 'C’est compris'}</button></div>`, '', s);
+    const p = this.page(`${this.iaReveillee(s) ? '' : this.pourMJ(s)}<div class="voit${(s.txt || '').length > 84 ? ' long' : ''}">${s.voit || s.role ? carte(s.voit || s.role, { inerte: 1, mordue: s.mordu }) : ''}<h2>${esc(s.titre)}</h2>${s.liste ? `<ul>${s.liste.map(i => `<li>${esc(this.nom(i))}</li>`).join('')}</ul>` : ''}${s.mordu === undefined ? `<p>${esc(s.txt)}</p>` : `<p>${esc(nomRole(s.voit))}</p><p class="${s.mordu ? 'mordu' : 'doux'}">${s.mordu ? 'Contaminé : ce joueur est devenu loup.' : 'Pas contaminé.'}</p>`}</div><div class="bas"><button class="b" data-ok>${this.mjSeul ? 'C’est vu' : 'C’est compris'}</button></div>`, '', s);
     $('[data-ok]', p).onclick = () => this.repondre(1, jeton);
     this.appeler(s, jeton);
   }
@@ -628,14 +672,11 @@ export class Jeu {
 
   // Fin de partie
   async s_fin(s, jeton) {
-    const T = { village: 'Le village gagne', loups: 'Les loups gagnent', amoureux: 'Les amoureux gagnent', solitaire: 'Le Loup solitaire gagne', flute: 'Le Joueur de flûte gagne', assassin: 'L’Assassin gagne', sectaire: 'Le Sectaire gagne', ange: 'L’Ange gagne', aucun: 'Personne n’a survécu' };
     this.fini = true; this.cloturer(s);   // avant tout le reste : les invités reçoivent les badges et les scores avec la fin
     if (s.gagnant === 'loups') { await fermer(); ouvrir(); if (jeton !== this.jeton) return; }   // les mâchoires se referment sur le village
-    ciel(s.gagnant === 'village' ? 'aube' : s.gagnant === 'loups' || s.gagnant === 'aucun' ? 'sang' : 'crepuscule', 'coin'); animer(this.app.fete(), 10);
-    const jours = []; for (const e of s.journal) { const c = `${e.n}${e.m}`; if (!jours.length || jours[jours.length - 1].c !== c) jours.push({ c, t: e.m === 'soir' ? 'Avant la nuit' : e.m === 'nuit' ? `Nuit ${e.n}` : `Jour ${e.n}`, l: [] }); jours[jours.length - 1].l.push(e.x); }
-    const g = new Set(s.vainqueurs), detail = p => [p.role !== p.carte ? `carte de départ : ${ROLES[p.carte].nom}` : '', p.infecte ? 'contaminé' : p.loup && !ROLES[p.role].loup ? 'passé chez les loups' : '', p.amour !== null ? `amoureux de ${s.joueurs[p.amour].nom}` : '', p.contrat ? 'contrat rempli' : '', p.vivant ? 'en vie' : p.fin ? (p.fin.cause === 'depart' ? `parti le jour ${p.fin.n}` : ['vote', 'bouc'].includes(p.fin.cause) ? `condamné le jour ${p.fin.n}` : NOCTURNES.includes(p.fin.cause) ? `mort la nuit ${p.fin.n}` : `mort le jour ${p.fin.n}`) : ''].filter(Boolean).join(', ');
-    const nez = meilleurFlair(s, this.cfg.robots), pts = s.points || this.points, badges = listeBadges(s, s.badges || this.badges || {});
-    const p = this.page(`${this.mainGagnante(s)}<h2>${T[s.gagnant]}</h2>${s.vainqueurs.length ? `<p class="gagnants">${esc(s.vainqueurs.map(i => s.joueurs[i].nom).join(', '))}</p>` : ''}${badges.length ? vitrine(badges) : ''}${nez && !badges.some(b => b.id === 'flair') ? `<p>Meilleur flair : <b>${esc(nez.nom)}</b>, ${nez.flair[0]} ${nez.flair[0] > 1 ? 'soupçons justes' : 'soupçon juste'} sur ${nez.flair[1]}.</p>` : ''}<ul>${s.joueurs.slice().sort((a, b) => g.has(b.i) - g.has(a.i)).map(j => `<li class="j ${g.has(j.i) ? 'g' : ''}">${med(j.role, 0, !j.vivant)}<div><b>${esc(j.nom)}</b>, ${esc(nomRole(j.role, false))}<br><small>${esc(detail(j))}</small></div></li>`).join('')}</ul>${pts && pts.l.length ? `<section class="soiree"><h3>Scores de la soirée</h3><p class="doux">${pts.parties > 1 ? `Après ${pts.parties} parties.` : 'Première partie.'} Une victoire : 3 points. Rester en vie : 1. Meilleur flair : 1.</p>${lignesDeScores(pts.l)}</section>` : ''}<details><summary>Lire le récit de la partie</summary><div class="recit">${jours.map(x => `<h3>${x.t}</h3>${x.l.map(l => `<p>${esc(l)}</p>`).join('')}`).join('')}</div></details>${this.basDeFin()}`, 'fin', s);
+    ciel(cielDeFin(s.gagnant), 'coin'); animer(this.app.fete(), 10);
+    const robots = s.robots || this.cfg.robots, tous = s.badges || this.badges || {}, badges = listeBadges(s, tous);
+    const p = this.page(corpsDeFin(s, { robots, points: s.points || this.points, badges: tous }) + this.basDeFin(), 'fin', s); this.finAffichee(p);
     const haut = $('.boutons', this.vue); if (haut) haut.hidden = true;
     const sur = (q, f) => { const b = $(q, p); if (b) b.onclick = f; };
     sur('[data-encore]', () => { this.quitter(); this.app.demarrer(this.cfg.noms, this.cfg.compo); });
@@ -647,15 +688,11 @@ export class Jeu {
     if (await this.attendre(2600, jeton)) this.dire([...dit, ...((await voix) ? a : []), ...mot], jeton);
   }
 
-  // Les cartes des gagnants, ouvertes en éventail. Cinq au plus.
-  mainGagnante(s) {
-    if (!s.vainqueurs.length) return `<div class="triomphe">${carte('villageois', { mort: 1, inerte: 1, nom: 'Personne', epitaphe: 'Plus personne pour l’écrire.' })}</div>`;
-    const l = s.vainqueurs.map(i => s.joueurs[i]).sort((a, b) => b.vivant - a.vivant).slice(0, 5), n = l.length, c = (n - 1) / 2; return `<div class="triomphe main-${n}">${l.map((j, k) => `<div style="--a:${(k - c).toFixed(1)};--k:${k}">${carte(j.role, { inerte: 1, nom: j.nom, fige: n > 3 })}</div>`).join('')}</div>`;
-  }
-
   // Ce que le moteur ne sait pas : qui est capitaine à la fin, et qui a brillé ou triché aux mini-jeux.
   bilanDesJeux() { const c = this.lien.table().find(p => p.capitaine); return { capitaine: c ? c.i : null, jeux: this.adresses, sabotages: this.sabotages }; }
-  cloturer(s) { oublier('partie'); this.badges = attribuer(s, this.cfg.robots, this.bilanDesJeux()); this.app.noterPartie(s, this.cfg, this.badges); this.points = this.app.compterPoints(s, this.cfg); }
+  cloturer(s) { oublier('partie'); this.badges = attribuer(s, this.cfg.robots, this.bilanDesJeux()); this.points = this.app.compterPoints(s, this.cfg); this.app.noterPartie(s, this.cfg, this.badges, this.points, this.moi); }
+  get aLaFin() { return !!this.etape && !this.etape.done && this.etape.value.k === 'fin'; }
+  finAffichee() { /* chez un invité, la suite s'annonce en bas */ }
   basDeFin() { return '<div class="bas"><button class="b" data-encore>Rejouer avec les mêmes</button><div class="deux"><button class="b s fin" data-cartes>Changer les cartes</button><button class="b s fin" data-accueil>Accueil</button></div></div>'; }
 
   // ---------- Pause ----------
@@ -725,5 +762,8 @@ export class Jeu {
 }
 
 
-export const lignesDeScores = l => `<div class="lignes">${l.map(x => `<div><span><strong>${esc(x.n)}</strong>${x.g ? ` <span class="plus1">+${x.g}</span>` : ''}</span><b>${x.p} point${x.p > 1 ? 's' : ''}</b></div>`).join('')}</div>`;
-export function partieEnCours() { const p = lire('partie', null); return p && [8, VERSION_MOTEUR].includes(p.v) && p.cfg && p.cfg.noms ? p : null; }   // les nuits de la version 8 n'ont pas changé : sa partie en cours se reprend
+// Les nuits n'ont pas changé depuis la version 8 : une partie commencée avant une mise à jour se reprend. Avant la version 10, c'est le capitaine qui tranchait les égalités.
+export function partieEnCours() {
+  const p = lire('partie', null); if (!p || ![8, 9, VERSION_MOTEUR].includes(p.v) || !p.cfg || !p.cfg.noms) return null;
+  return p.v < 10 ? { ...p, cfg: { ...p.cfg, opts: { egalite: 'capitaine', ...p.cfg.opts } } } : p;
+}

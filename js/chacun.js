@@ -7,7 +7,8 @@ import { VERSION_MOTEUR } from './moteur.js';
 import { MAX } from './roles.js';
 import { cleNom } from './son.js';
 import { decider, voter } from './cerveau.js';
-import { reussi, lireScore } from './defis.js';
+import { DEFIS, derniers, lireScore, MANCHES, REGLES_DUEL, reussi, scoreIA, tirer } from './defis.js';
+import { affiche } from './duel.js';
 import { ombreLune } from './decor.js';
 import { aProposer, retenirSalle, oublierSalle } from './installer.js';
 import { prets } from './prenoms.js';
@@ -53,7 +54,8 @@ export class Salon {
     if (!p || !secret) return x.t === 'ici' ? this.canal.envoyer({ t: 'inconnu' }, { a: id }) : null;
     p.vu = Date.now(); if (p.ici === false) this.battre();
     if (x.t === 'ici') { if (x.v !== p.version || x.e !== this.epoque) this.renvoyer(p); }
-    else if (x.t === 'depart') { if (this.jeu) p.vu = 0; else this.places = this.places.filter(q => q !== p); this.battre(); this.diffuser(); this.app.salonBouge(); }
+    else if (x.t === 'depart') { if (this.jeu) { p.vu = 0; if (this.jeu.fini && !this.jeu.enAttente) { p.parti = true; avis(`${p.nom} a quitté la salle.`); } } else this.places = this.places.filter(q => q !== p);   // parti après la fin : sa place se libère à la partie suivante
+      this.battre(); this.diffuser(); this.app.salonBouge(); }
     else if (this.jeu) this.jeu.recevoir(this.places.indexOf(p), x);
   }
   async accueillir(x, id, p) {
@@ -69,7 +71,7 @@ export class Salon {
       else { p = { id, nom }; this.places.push(p); }
     } else if (nom && !this.jeu && !this.places.some(q => q !== p && memeNom(q.nom, nom))) p.nom = nom;
     await this.canal.partager(id, String(x.pub));
-    const nouveau = !p.ici; Object.assign(p, { vu: Date.now(), ici: true, vib: !!x.vib });
+    const nouveau = !p.ici; Object.assign(p, { vu: Date.now(), ici: true, parti: false, vib: !!x.vib });
     this.canal.envoyer({ t: 'bienvenue', pub: this.canal.pub, nom: p.nom, e: this.epoque }, { a: id });
     if (this.jeu) { this.renvoyer(p); if (nouveau) this.jeu.presence(p, true); } else this.diffuser(p);
     this.app.salonBouge(nouveau ? p : null);
@@ -118,6 +120,16 @@ class JeuPartage extends Jeu {
     const a = $('[data-accord]', this.vue); if (a) { a.textContent = typo(this.accordTexte(s)); a.classList.toggle('oui', !!s.accord); }
   }
   place() { return `<div class="vivants">${this.vivants()}</div>`; }
+  // Le duel, chacun sur son téléphone. Phases : 0 l'affiche, 1 la règle, 2 le jeu, 3 le résultat. « l » : ceux qui jouent cette manche, « finis » : ceux dont le score est arrivé.
+  async ecranDuel(s, jeton, rendre, bas = '') {
+    if (s.phase === 0) return void this.afficheDuel(s);
+    if (s.phase === 1) return void this.regleDefi({ ...s, titre: DEFIS[s.jeu].titre, txt: REGLES_DUEL[s.jeu] }, bas);
+    if (s.phase === 3) return void this.resultatDuel(s, s.l, s.scores, s.perdus);
+    if (!s.joue || s.fait) return void this.attendreDuel(s);
+    const v = await this.lancerDefi(s, jeton); if (v === null || jeton !== this.jeton) return; rendre(v); this.attendreDuel(this.duelIci(), v);
+  }
+  attendreDuel(s, v) { ciel('jour', 'monte'); this.page(`${v === undefined ? (s.fait ? '<h2>C’est joué</h2>' : `<h2>${esc(DEFIS[s.jeu].titre)}</h2>${affiche(s.l.map(i => this.nom(i)))}`) : `<h2>${lireScore(s.jeu, v)}</h2>`}<p data-duel>${esc(this.etatDuel(s, v !== undefined))}</p>`, 'narre duel', s); }
+  etatDuel(s, moi) { const l = s.l.filter(i => !s.finis.includes(i) && !(moi && i === this.moi)); return !l.length ? 'Voici le résultat…' : s.finis.length || moi || s.fait ? `On attend ${this.citer(l)}.` : 'Le duel a commencé.'; }
   // La nuit, le maître du jeu et les morts voient toutes les cartes, et ce que chacun est en train de choisir.
   ecranTableau(s) {
     const soir = s.moment === 'soir', mene = this.mj && s.qui && s.qui.length > 0; ciel(soir ? 'crepuscule' : 'nuit', 'cachee');
@@ -142,6 +154,7 @@ export class JeuHote extends JeuPartage {
       const la = this.estIA(i) || this.salon.present(this.salon.places[i]);
       if (s.k === 'vague') { const l = this.touchDe(i); return s.scenes[i] ? (l && l.length ? `touche ${this.citer(l)}` : la ? (s.moment === 'soir' ? 'lit sa carte' : 'choisit…') : 'ne répond pas') + (SIGNES[this.signes[i]] ? ` « ${SIGNES[this.signes[i]]} »` : '') : s.qui.includes(i) ? 'a fini' : ''; }
       if (s.k === 'scrutin' && s.votants.includes(i)) { const b = this.bulletins[i]; return !b ? (la ? 'réfléchit…' : 'ne répond pas') : secret && !s.election ? 'a voté' : b.length ? `${s.election ? 'pour' : 'contre'} ${this.nom(b[0])}` : 'vote blanc'; }
+      if (s.k === 'duel' && this.duel && this.duel.phase === 2 && this.duel.l.includes(i)) return this.duel.scores[i] !== undefined ? 'a joué' : la ? 'joue…' : 'ne répond pas';
       if (s.k === 'defi' && s.forme === 'tel' && s.qui.includes(i) && this.depart) return s.jeu === 'idee' ? (this.essai && this.essai.choix[i] !== undefined ? 'a choisi' : 'choisit…') : this.scoresDefi[i] === undefined ? 'joue…' : this.scoresDefi[i] ? 'réussi' : 'raté';
       return '';
     });
@@ -156,7 +169,7 @@ export class JeuHote extends JeuPartage {
     $('[data-ok]', p).onclick = () => { this.son.ouvrir(); this.enAttente = false; super.lancer(); }; $('[data-qr]', p).onclick = () => this.voirTelephones(); this.quiManque();
   }
   quiManque() { const a = this.salon.absents(), q = $('[data-qui]', this.vue); if (q) q.textContent = typo(a.length ? `On attend : ${a.join(', ')}.` : 'Tous les téléphones sont là.'); }
-  quitter() { super.quitter(); this.son.partage = null; clearTimeout(this.accord); this.salon.finie = this.cfg; if (this.salon.jeu === this) { this.salon.jeu = null; this.salon.diffuser(); } }
+  quitter() { super.quitter(); this.son.partage = null; clearTimeout(this.accord); this.salon.finie = this.cfg; if (this.salon.jeu === this) { this.salon.jeu = null; this.salon.places = this.salon.places.filter(p => !p.parti); this.salon.diffuser(); } }
   presence(p, ici) {
     if (this.fini && !this.enAttente) return; if (this.enAttente) return this.quiManque();
     if (this.etape.value.moment !== 'nuit') avis(ici ? `${p.nom} est de retour.` : `Le téléphone de ${p.nom} ne répond plus.`, 3500);
@@ -191,6 +204,8 @@ export class JeuHote extends JeuPartage {
     } else if (s.k === 'defi') {
       const tel = s.forme === 'tel', e = this.essai;
       Object.assign(v, { s: { ...extraire(s, ['nuit', 'moment', 'jeu', 'forme', 'titre', 'txt', 'secs', 'roue']), k: 'defi', id: this.idScene, phase: this.phase || 0, joue: s.qui.includes(i), loup: this.lien.fiche(i).loup ? 1 : 0, depart: tel ? this.depart : 0, graine: s.graine, fait: this.scoresDefi[i] !== undefined, ...(s.jeu === 'idee' && e ? { essai: e.n, comptes: e.comptes, mien: e.choix[i] ?? null } : {}), ...(s.jeu === 'message' && s.ordre[0] === i ? { phrase: s.phrase } : {}) }, compte: s.jeu === 'idee' ? chrono() : null, vibre: s.qui.includes(i) ? 'jour' : 0, coup: this.idScene });
+    } else if (s.k === 'duel' && this.duel) {
+      Object.assign(v, { s: this.sceneDuel(i), vibre: s.qui.includes(i) ? 'jour' : 0, coup: this.idScene });
     } else if ((s.k === 'cible' || s.k === 'carte') && s.acteur !== undefined) {
       if (s.acteur === i) Object.assign(v, { s: { ...s, dit: undefined, son: undefined, secret: undefined, id: this.idScene }, vibre: 'jour', coup: this.idScene });
       else v.s = attente(s.k === 'carte' ? 'La Servante' : s.titre, `${this.nom(s.acteur)} ${s.k === 'carte' ? 'découvre sa nouvelle carte.' : this.estIA(s.acteur) ? 'réfléchit…' : 'choisit sur son téléphone.'}`);
@@ -199,7 +214,7 @@ export class JeuHote extends JeuPartage {
       if (s.k === 'debat') { v.s.avis = this.avisDits || []; v.s.lame = s.lame === i; v.s.prets = this.prets.size; v.s.pret = this.prets.has(i); v.s.vivants = t.filter(x => x.vivant).length; }
       if (s.k === 'parole' && s.p === i) Object.assign(v, { vibre: 'jour', coup: this.idScene });
       if (s.k === 'mort' && s.p === i) Object.assign(v, { vibre: 'mort', coup: this.idScene });
-      if (s.k === 'fin') { v.s.points = this.points; v.s.badges = this.badges; Object.assign(v, { vibre: 'fin', coup: this.idScene }); }
+      if (s.k === 'fin') { v.s.points = this.points; v.s.badges = this.badges; v.s.robots = this.cfg.robots || []; Object.assign(v, { vibre: 'fin', coup: this.idScene }); }
     }
     return v;
   }
@@ -213,7 +228,7 @@ export class JeuHote extends JeuPartage {
 
   // ---------- Réponses ----------
   montrer() {
-    clearTimeout(this.accord); finAlerte(); Object.assign(this, { touchesDe: {}, signes: {}, bulletins: {}, accordTrouve: null, debatVu: null, clos: false, cloture: false, avisDits: this.etape.value.k === 'debat' && !this.etape.value.dit ? this.avisDits : [], phase: 0, depart: 0, scoresDefi: {}, essai: null }); this.prets.clear();
+    clearTimeout(this.accord); finAlerte(); Object.assign(this, { touchesDe: {}, signes: {}, bulletins: {}, accordTrouve: null, debatVu: null, clos: false, cloture: false, avisDits: this.etape.value.k === 'debat' && !this.etape.value.dit ? this.avisDits : [], phase: 0, depart: 0, scoresDefi: {}, essai: null, duel: null }); this.prets.clear();
     super.montrer(); this.diffuser(); this.animer(); if (this.etape.value.k !== 'voix') this.premiereVue = true;
   }
   repondre(x, jeton) {
@@ -245,6 +260,7 @@ export class JeuHote extends JeuPartage {
     if (s.k === 'debat') { if (x.t === 'pret' && this.lien.table()[i].vivant) { if (x.r) this.prets.add(i); else this.prets.delete(i); this.voirPrets(); } else if (x.t === 'rasoir' && s.lame === i) super.repondre(s.secs ? `barbier:${this.debatVu ? this.debatVu.reste : s.secs}` : 'barbier', this.jeton); return; }
     if (x.t !== 'rep') return;
     if (s.k === 'defi') { if (!this.depart || !s.qui.includes(i) || !Number.isFinite(x.r)) return; if (s.jeu === 'idee') this.choisirImage(i, x.r); else if (this.scoresDefi[i] === undefined) this.noterScore(i, x.r); return; }
+    if (s.k === 'duel') { if (Array.isArray(x.r) && this.duel && x.r[0] === this.duel.m && Number.isFinite(x.r[1])) this.noterDuel(i, Math.max(0, Math.round(x.r[1]))); return; }
     if (s.k === 'leve' && s.acteur === i) return this.trancher(x.r === 'oui' ? 'oui' : 'non');
     if (s.k === 'parole' && s.p === i) return super.repondre(1, this.jeton);
     if ((s.k === 'cible' || s.k === 'carte') && s.acteur === i) { const r = this.valider(s, x.r); if (r === undefined) return; const j = this.jeton; if (!s.son) return super.repondre(r, j); this.son.taire(); this.son.effet(s.son); this.attendre(1300, j).then(o => o && super.repondre(r, j)); }
@@ -382,6 +398,27 @@ export class JeuHote extends JeuPartage {
   }
   choisirImage(i, k) { if (!this.essai || k < 0 || k > 5) return; this.essai.choix[i] = Math.floor(k); if (this.voitTout) this.majTableau(); }
   compterImages() { const r = [0, 0, 0, 0, 0, 0]; for (const k of Object.values(this.essai.choix)) r[k]++; return r; }
+  // ---------- Le duel : ceux qui sont à égalité jouent au même instant, chacun sur son téléphone. Les autres attendent le résultat. ----------
+  sceneDuel(i) { const s = this.etape.value, { m, phase, l, scores, perdus } = this.duel; return { ...extraire(s, ['nuit', 'moment', 'titre', 'jeu', 'secs', 'qui']), k: 'duel', id: this.idScene, m, phase, l, graine: s.graine + m * 7919, joue: l.includes(i), fait: scores[i] !== undefined, finis: l.filter(j => scores[j] !== undefined), ...(phase === 3 ? { scores, perdus } : {}) }; }
+  duelIci() { return this.sceneDuel(this.moi); }
+  phaseDuel(phase, jeton, plus = {}) {
+    Object.assign(this.duel, { phase, ...plus }); this.diffuser(); if (this.voitTout) this.majTableau();
+    this.ecranDuel(this.sceneDuel(this.moi), jeton, v => this.noterDuel(this.moi, v), '<button class="b t passer" data-passer>Tirer au sort</button>'); const b = $('[data-passer]', this.vue); if (b) b.onclick = () => { this.son.taire(); super.repondre({ p: tirer(this.duel.l), s: this.duel.tous, sort: 1 }, jeton); };
+  }
+  noterDuel(i, v) { const d = this.duel; if (!d || d.phase !== 2 || !d.l.includes(i) || d.scores[i] !== undefined) return; d.scores[i] = v; this.diffuser(); if (this.voitTout) this.majTableau(); const q = $('[data-duel]', this.vue); if (q) q.textContent = typo(this.etatDuel(this.duelIci(), d.scores[this.moi] !== undefined)); }
+  async s_duel(s, jeton) {
+    const d = this.duel = { m: 0, phase: 0, l: s.qui.slice(), scores: {}, tous: {}, perdus: [] }; if (s.qui.includes(this.moi)) signaler(this.app, 'jour');
+    this.phaseDuel(0, jeton); if (!(await this.dire(s.dit, jeton))) return;
+    for (; d.m < MANCHES && d.l.length > 1; d.m++) {
+      this.phaseDuel(1, jeton, { scores: {} }); if (!(await this.dire(d.m ? ['du_encore'] : ['du_' + s.jeu], jeton)) || !(await this.attendre(500, jeton))) return;
+      this.phaseDuel(2, jeton); for (const i of d.l) if (this.estIA(i)) { const v = scoreIA(s.jeu); this.attendre(2200 + ({ lune: 2500 + Math.random() * 3500, porte: 6000 }[s.jeu] ?? v), jeton).then(o => { if (o) this.noterDuel(i, v); }); }   // elle finit quand un joueur aurait fini
+      const absent = i => !this.estIA(i) && !this.salon.present(this.salon.places[i]);   // un téléphone éteint n'empêche pas de finir : il perd
+      for (let t = 0; t < (s.secs + 6) * 1000 && !d.l.every(i => d.scores[i] !== undefined || absent(i)); t += 200) if (!(await this.attendre(200, jeton))) return;
+      if (!(await this.attendre(1100, jeton))) return; for (const i of d.l) d.scores[i] ??= null; Object.assign(d.tous, d.scores); const perdus = derniers(s.jeu, d.l, d.scores), personne = perdus.every(i => d.scores[i] === null);
+      this.son.effet('gong', 0.7); this.phaseDuel(3, jeton, { perdus }); if (!(await this.attendre(perdus.length > 1 ? 2000 : 3400, jeton))) return; d.l = perdus; if (personne) break;
+    }
+    super.repondre(d.l.length > 1 ? { p: tirer(d.l), s: d.tous, sort: 1 } : { p: d.l[0], s: d.tous }, jeton);
+  }
   s_carte(s, jeton) { if (s.acteur === undefined || s.acteur === this.moi) return super.s_carte(s, jeton); return this.s_attente({ ...s, titre: 'La Servante' }, jeton, `${this.nom(s.acteur)} découvre sa nouvelle carte.`, () => super.s_carte(s, jeton)); }
   montrerAvis(l) { super.montrerAvis(l); this.diffuser(); }
   async s_attente(s, jeton, txt, ici) {
@@ -443,7 +480,7 @@ export class Invite {
     if (this.fil) this.fil.postMessage({ id: this.id, qui: this.moi });
   }
   ceder() { this.arreter(); this.app.placePrise(); }
-  arreter() { this.ferme = true; const son = this.app.son; son.taire(); son.ambiance(null); son.partage = null; clearInterval(this.pouls); if (this.fil) { this.fil.close(); this.fil = null; } try { sessionStorage.removeItem('hurlelune:invite'); } catch { /* rien */ } if (this.canal) this.canal.fermer(); }
+  arreter() { this.ferme = true; this.entre = false; const son = this.app.son; son.taire(); son.ambiance(null); son.partage = null; clearInterval(this.pouls); if (this.fil) { this.fil.close(); this.fil = null; } try { sessionStorage.removeItem('hurlelune:invite'); } catch { /* rien */ } if (this.canal) this.canal.fermer(); }
   saluer() { this.canal.envoyer({ t: 'coucou', nom: this.nom, pub: this.canal.pub, vib: PEUT_VIBRER, v: VERSION_MOTEUR }); }
   battre() {
     const t = Date.now(); if (this.demande && !this.entre) { this.saluer(); if (t - this.debut > 12000) this.app.inviteBouge(); }
@@ -482,7 +519,7 @@ export class Invite {
   repondre(id, r) { this.enVol = { x: { t: 'rep', id, r }, t: Date.now() }; this.canal.envoyer(this.enVol.x, { secret: 1 }); }
   dire(x) { this.canal.envoyer(x, { secret: 1 }); }
   reveiller() { if (this.canal) { this.canal.reveiller(); setTimeout(() => this.battre(), 700); } }
-  partir() { oublierSalle(); if (this.canal && this.entre) this.dire({ t: 'depart' }); this.arreter(); }
+  partir() { if (this.ferme) return; oublierSalle(); if (this.canal && this.entre) this.dire({ t: 'depart' }); this.arreter(); }
 }
 
 // ---------- L'écran d'un joueur ----------
@@ -503,6 +540,7 @@ export class JeuInvite extends JeuPartage {
     if (s.commun) return this.actualiserMeute(s);
     if (s.k === 'scrutin') { if (!s.peut || s.choix) { if (JSON.stringify(a.s.choix) !== JSON.stringify(s.choix)) this.montrerVote(s); else { const q = $('[data-attente]', this.vue); if (q) q.textContent = this.attenteVotes(s); } } else if (!a.compte !== !vue.compte) this.montrerVote(s); return; }
     if (s.k === 'debat') { this.montrerAvis(s.avis || []); return this.voirPrets(s); }
+    if (s.k === 'duel') { if (s.phase !== a.s.phase || s.m !== a.s.m) return this.montrer(); const q = $('[data-duel]', this.vue); if (q) q.textContent = typo(this.etatDuel(s, s.fait)); return; }
     if (s.k === 'salon' || (s.k === 'defi' && (s.phase !== a.s.phase || (s.depart && !a.s.depart) || s.essai !== a.s.essai))) this.montrer();
   }
   montrer() {
@@ -567,6 +605,8 @@ export class JeuInvite extends JeuPartage {
     if (s.fait) return this.apresDefi(s); const v = await this.lancerDefi(s, jeton); if (v === null || jeton !== this.jeton) return; this.invite.repondre(s.id, v); this.v = { ...this.v, s: { ...this.v.s, fait: true } }; this.apresDefi(s, v);
   }
   apresDefi(s, v) { ciel('jour', 'centre'); this.page(`<h2>${v === undefined ? esc(s.titre) : reussi(s.jeu, v) ? 'Réussi' : 'Raté'}</h2><p>${v === undefined ? '' : `${esc(lireScore(s.jeu, v))}. Toi seul le sais. `}On attend les autres.</p>`, 'narre', s); }
+  duelIci() { return this.etape.value; }
+  s_duel(s, jeton) { return this.ecranDuel(s, jeton, v => this.invite.repondre(s.id, [s.m, v])); }
   s_parole(s, jeton) {
     ciel('jour', 'centre'); const moi = s.p === this.moi, p = this.page(`<div class="temps mots">${moi ? 'À toi' : esc(this.nom(s.p))}</div><p>${moi ? 'Tu as la parole.' : 'a la parole.'}</p>${moi ? '<div class="bas"><button class="b" data-ok>J’ai fini</button></div>' : ''}`, 'cadran', s);
     const b = $('[data-ok]', p); if (b) b.onclick = () => this.repondre(1, jeton);
@@ -582,9 +622,22 @@ export class JeuInvite extends JeuPartage {
   s_scores(s, jeton) { super.s_scores({ ...s }, jeton); const b = $('[data-ok]', this.vue); if (b) b.hidden = true; }
   async raconter(s, jeton) { await this.dire(s.dit, jeton); }   // c'est l'hôte qui passe à la suite
   titreDe(r) { return this.app.nomRole(r); }
-  cloturer(s) { if (lire('derniereFin', 0) === this.v.partie) return; ecrire('derniereFin', this.v.partie); this.app.noterPartie(s, this.cfg, s.badges); }
-  basDeFin() { return '<p class="doux">Reste sur cette page si vous rejouez.</p><div class="bas"><button class="b s" data-accueil>Quitter</button></div>'; }
+  cloturer(s) { if (lire('derniereFin', 0) === this.v.partie) return; ecrire('derniereFin', this.v.partie); this.app.noterPartie(s, { ...this.cfg, robots: s.robots || [] }, s.badges, s.points, this.moi); }
+  // ---------- La fin : l'écran reste tant que le joueur le lit. Rien ne le chasse, sauf la nuit d'une nouvelle partie. ----------
+  basDeFin() { return '<div class="bas"><p data-suite aria-live="polite"></p><button class="b rouge" data-rejoindre hidden></button><button class="b s fin" data-accueil>Retour au menu</button></div>'; }
   s_fin(s, jeton) { super.s_fin(s, jeton); this.fini = false; }
+  finAffichee(p) { $('[data-rejoindre]', p).onclick = () => this.app.jouerLaSuite(); this.majSuite(); }
+  // L'hôte est passé à autre chose : on garde sa vue de côté, et on propose d'y aller. Une nouvelle partie attend que chacun ait lu sa carte ; si la nuit tombe sans nous, on y va.
+  retenir(vue) {
+    const neuve = this.autrePartie(vue); if (!this.aLaFin || (!neuve && vue.s.k === 'fin') || (neuve && vue.s.moment !== 'soir')) return false;
+    const deja = this.apres && this.apres.partie === vue.partie; this.apres = vue; if (neuve && !deja) signaler(this.app, 'jour'); this.majSuite(); return true;
+  }
+  salleFermee() { this.apres = null; this.fermee = true; this.majSuite(); }
+  majSuite() {
+    const t = $('[data-suite]', this.vue), b = $('[data-rejoindre]', this.vue), v = this.apres; if (!t) return; const neuve = !!v && v.s.k !== 'salon';
+    t.textContent = typo(this.fermee ? 'L’hôte a fermé la salle.' : neuve ? 'La partie suivante commence. On t’attend !' : v ? `${v.hote || 'Le maître du jeu'} prépare la partie suivante.` : 'Reste autant que tu veux. La partie est gardée.');
+    b.hidden = !v; b.textContent = neuve ? 'Jouer' : 'Retourner dans la salle';
+  }
 
   // ---------- Options ----------
   pause(auto) {
